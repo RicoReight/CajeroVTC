@@ -1130,10 +1130,10 @@ function calcularProximoReset(){
 }
 
 // Detector de deslizamiento desde el borde izquierdo
-/* ==================== GESTOS TÁCTILES (SWIPE MEJORADO) ==================== */
+/* ==================== GESTOS TÁCTILES (SWIPE) BLINDADO ==================== */
 let touchStartX = 0;
 let touchStartY = 0;
-const umbralDeslizamiento = 60; // Un poco más sensible
+const umbralDeslizamiento = 60; 
 
 document.addEventListener('touchstart', e => {
   touchStartX = e.changedTouches[0].screenX;
@@ -1149,24 +1149,41 @@ document.addEventListener('touchend', e => {
   const absX = Math.abs(deltaX);
   const absY = Math.abs(deltaY);
 
-  // 👇 CLAVE: Si el movimiento horizontal es mayor que el vertical, es un swipe.
-  // Si haces una diagonal perfecta (X=60, Y=60), no saltará (evita conflictos con el scroll).
-  // Pero si es X=80, Y=30 (diagonal suave), SÍ saltará.
+  // 1. Ignorar si el toque fue en el mapa, en un input, en un select o en un slider (range)
+  const touchInMap = e.target.closest('#mapa-leaflet');
+  const esInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT';
+  const esSlider = e.target.type === 'range';
+
+  if (touchInMap || esInput || esSlider) return;
+
+  // 2. Ignorar si estamos dentro de una pantalla secundaria (que tienen su propio botón "Volver")
+  const pantallasSecundarias = [
+    'mapaPantalla', 'diasPantalla', 'pinesPantalla', 'huchaPantalla', 
+    'peajePantalla', 'cierrePantalla', 'movimientoPantalla', 'diagnosticoPantalla', 
+    'limitePantalla', 'cambioPantalla', 'reponerPantalla', 'sonidosPantalla', 
+    'jornadaPantalla', 'precioPantalla'
+  ];
+  
+  for (const id of pantallasSecundarias) {
+    const pantalla = document.getElementById(id);
+    if (pantalla && pantalla.style.display === 'block') {
+      return; // Si estamos en una de estas pantallas, NO hacer el gesto
+    }
+  }
+
+  // 3. Si hemos llegado aquí, estamos en el Menú Principal. Evaluamos el gesto.
   if (absX > absY) {
     const mitadPantalla = window.innerWidth / 2;
 
-    // 1. Deslizar de IZQUIERDA a DERECHA (Estados)
+    // Deslizar de IZQUIERDA a DERECHA (Abre Estado)
     if (deltaX > umbralDeslizamiento && touchStartX < mitadPantalla) {
       if (typeof abrirMenuEstado === 'function') {
         abrirMenuEstado(); 
       }
     }
 
-    // 2. Deslizar de DERECHA a IZQUIERDA (Cajas)
-    const touchInInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
-    const touchInMap = e.target.closest('#mapa-leaflet');
-    
-    if (!touchInInput && !touchInMap && deltaX < -umbralDeslizamiento && touchStartX > mitadPantalla) {
+    // Deslizar de DERECHA a IZQUIERDA (Abre Menú de Caja)
+    if (deltaX < -umbralDeslizamiento && touchStartX > mitadPantalla) {
       const drawer = document.getElementById("drawer");
       if (drawer && !drawer.classList.contains("active")) {
         toggleMenu(); 

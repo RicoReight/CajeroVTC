@@ -1191,3 +1191,8 @@ document.addEventListener('touchend', e => {
     }
   }
 }, { passive: true });
+
+// Activar modo escritorio si la pantalla es grande
+if (window.innerWidth >= 768) {
+  document.body.classList.add('modo-desktop');
+}

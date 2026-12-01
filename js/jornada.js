@@ -94,6 +94,7 @@ function abrirMenuEstado() {
   };
 
   const horasApp = sLibre + sOcupado;
+  // El Total Jornada ya NO cuenta el descanso
   const jornadaTotal = horasApp + sIncidencia + sFuera;
 
   drawer.innerHTML = `
@@ -109,7 +110,6 @@ function abrirMenuEstado() {
         <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="font-size:12px; color:#4ade80; font-weight:700;">🟢 Libre:</span><span style="font-size:12px; color:#fff; font-weight:900;">${formatT(sLibre)}</span></div>
         <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="font-size:12px; color:#f87171; font-weight:700;">🔴 Ocupado:</span><span style="font-size:12px; color:#fff; font-weight:900;">${formatT(sOcupado)}</span></div>
         <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="font-size:12px; color:#fbbf24; font-weight:700;">🟠 Incidencia:</span><span style="font-size:12px; color:#fff; font-weight:900;">${formatT(sIncidencia)}</span></div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="font-size:12px; color:#c084fc; font-weight:700;">🟣 Descanso:</span><span style="font-size:12px; color:#fff; font-weight:900;">${formatT(sDescanso)}</span></div>
         <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="font-size:12px; color:#94a3b8; font-weight:700;">⚫ Fuera App:</span><span style="font-size:12px; color:#fff; font-weight:900;">${formatT(sFuera)}</span></div>
 
         <div style="display:flex; justify-content:space-between; border-top:1px solid #334155; padding-top:6px; margin-top:6px;">
@@ -120,6 +120,8 @@ function abrirMenuEstado() {
           <span style="font-size:12px; color:#e2e8f0; font-weight:800;">⏱️ Total Jornada:</span>
           <span style="font-size:12px; color:#e2e8f0; font-weight:900;">${formatT(jornadaTotal)}</span>
         </div>
+        
+        <!-- 👇 AQUÍ ESTÁ EL ÚNICO Y VERDADERO DESCANSO 👇 -->
         <div style="display:flex; justify-content:space-between; margin-top:6px; padding-top:6px; border-top:1px dashed #334155;">
           <span style="font-size:12px; color:#c084fc; font-weight:800;">🟣 Descanso:</span>
           <span style="font-size:12px; color:#c084fc; font-weight:900;">${formatT(sDescanso)}</span>
@@ -398,7 +400,18 @@ function cambiarEstadoApp(nuevoEstado) {
   if(typeof actualizarMapaVisual === 'function') actualizarMapaVisual();
   if(typeof guardarJornadaEnHistorial === 'function') guardarJornadaEnHistorial();
 
-  // 👇 AQUÍ ESTÁ LO QUE FALTABA: Se ejecuta al final, con los tiempos y el estado ya actualizados 👇
+  // 👇 6. AUTO-GESTIÓN DEL GPS 👇
+  // Solo se enciende si tienes coche asignado Y el GPS está apagado.
+  // Los estados que encienden el GPS son: Libre, Ocupado, Incidencia y Fuera.
+  if (typeof cocheActual !== 'undefined' && cocheActual) {
+    if (nuevoEstado === 'libre' || nuevoEstado === 'ocupado' || nuevoEstado === 'incidencia' || nuevoEstado === 'fuera') {
+      if (typeof geoActivo !== 'undefined' && !geoActivo && typeof iniciarGeolocalizacion === 'function') {
+        setTimeout(() => { iniciarGeolocalizacion(); }, 500);
+      }
+    }
+  }
+
+  // Programar los avisos nativos
   programarAvisosNativosJornada();
 }
 

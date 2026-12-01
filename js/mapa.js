@@ -341,7 +341,6 @@ async function abrirMapaPantalla(){
   const sl = document.getElementById("rutaSlider"); if(sl) sl.value = 100;
   const slF = document.getElementById("rutaSliderFull"); if(slF) slF.value = 100;
   
-  // Reiniciar Auto-Zoom a ON
   autoZoomMapa = true;
   const btnAZ = document.getElementById("btnAutoZoom");
   if(btnAZ) { btnAZ.textContent = "AUTO-ZOOM: ON"; btnAZ.style.background = "#1e3a8a"; btnAZ.style.color = "#38bdf8"; }
@@ -741,14 +740,11 @@ function dibujarRecorridoEnMapa(fechaStr) {
     });
   }
   
-  // 👇 ZOOM RESPETANDO EL BOTÓN DE AUTO-ZOOM 👇
   if (autoZoomMapa) {
     if (pct < 100 && puntoActual) {
-      // Mantenemos el zoom actual (si lo has cambiado con los dedos) y solo centramos
       const zoomActual = mapaInstance.getZoom();
       mapaInstance.setView([puntoActual.lat, puntoActual.lon], zoomActual, { animate: true });
     } else if (grupoRutaActual.getLayers().length > 0) {
-      // Al 100%, encuadra todo
       mapaInstance.fitBounds(grupoRutaActual.getBounds(), { padding: [30, 30], maxZoom: 12 });
     }
   }

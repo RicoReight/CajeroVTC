@@ -215,9 +215,74 @@ async function cancelarAvisoDescanso() {
   } catch(e) {}
 }
 
+async function programarAvisosNativosJornada() {
+  try {
+    const Cap = window.Capacitor;
+    if(!Cap || !Cap.Plugins || !Cap.Plugins.LocalNotifications) return;
+    const LN = Cap.Plugins.LocalNotifications;
+    
+    // 1. Cancelar avisos anteriores de jornada (IDs 800002 y 800003)
+    const pending = await LN.getPending();
+    const aBorrar = pending.notifications.filter(n => n.id === 800002 || n.id === 800003);
+    if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
+
+    if(estadoApp === 'offline' || estadoApp === 'fuera') return;
+
+    const ahora = Date.now();
+    const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
+    
+    let sLibre = segundosLibreHoy;
+    let sOcupado = segundosOcupadoHoy;
+    if (estadoApp === 'libre') sLibre += segsActuales;
+    if (estadoApp === 'ocupado') sOcupado += segsActuales;
+    
+    const tiempoEfectivoHoy = sLibre + sOcupado;
+    const tiempoTotalJornada = tiempoEfectivoHoy + segundosIncidenciaHoy + segundosFueraHoy;
+
+    const notificacionesAProgramar = [];
+
+    // --- A) AVISO DE 6 HORAS (15 min antes = 5h 45m = 20700 seg) ---
+    const objetivo6h = 20700; 
+    const restante6h = objetivo6h - tiempoEfectivoHoy;
+    if (restante6h > 0) {
+      notificacionesAProgramar.push({
+        id: 800002,
+        title: "⚠️ Descanso Obligatorio",
+        body: "Te quedan 15 minutos para llegar a las 6 horas. Recuerda activar el modo Descanso.",
+        channelId: 'recordatorios-alta',
+        schedule: { at: new Date(ahora + (restante6h * 1000)), allowWhileIdle: true },
+        actions: [{ id: 'libre', title: '🟢 Modo Libre' }]
+      });
+    }
+
+    // --- B) AVISO DE FIN DE JORNADA (Configurable en ajustes) ---
+    const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
+    const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
+    const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
+    
+    const restanteFin = segundosAvisoFin - tiempoTotalJornada;
+    if (restanteFin > 0) {
+      notificacionesAProgramar.push({
+        id: 800003,
+        title: "⏰ Hora de plegar",
+        body: `Llevas ${hhAviso}h y ${mmAviso}m de jornada total. Ve pensando en cerrar el día.`,
+        channelId: 'recordatorios-alta',
+        schedule: { at: new Date(ahora + (restanteFin * 1000)), allowWhileIdle: true },
+        actions: [{ id: 'fuera', title: '⚫ Fuera APP' }]
+      });
+    }
+
+    if (notificacionesAProgramar.length > 0) {
+      await LN.schedule({ notifications: notificacionesAProgramar });
+      console.log("⏰ Notificaciones nativas de jornada programadas");
+    }
+  } catch(e) { console.warn("Error programando avisos nativos", e); }
+}
+
 function cambiarEstadoApp(nuevoEstado) {
   cerrarMenuEstado();
   
+  // 1. Si pulsas el mismo estado (ej. Ocupado -> Ocupado)
   if(estadoApp === nuevoEstado) {
     if (nuevoEstado === 'ocupado' && typeof ultimaPosicion !== 'undefined' && ultimaPosicion) {
       const hoy = fechaLocalStr();
@@ -233,6 +298,7 @@ function cambiarEstadoApp(nuevoEstado) {
     return; 
   }
 
+  // 2. Gestión de puntos (A, B, D, I)
   if(typeof ultimaPosicion !== 'undefined' && ultimaPosicion) {
     const hoy = fechaLocalStr();
     let marcadores = {};
@@ -263,22 +329,23 @@ function cambiarEstadoApp(nuevoEstado) {
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
     }
 
-    // 👇 NUEVO: Guardar punto de Descanso (D) AL SALIR del descanso (donde has aparcado) 👇
+    // Punto de Descanso (D)
     if (estadoApp === 'descanso' && nuevoEstado !== 'descanso') {
       marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'D', time: Date.now() });
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
     }
-    // Lo mismo para Incidencia (Repostar)
+    
+    // Punto de Incidencia (I)
     if (estadoApp === 'incidencia' && nuevoEstado !== 'incidencia') {
-      // 👇 Solo guardamos el punto si ha durado MÁS de 10 minutos (600 segundos)
       const duracion = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-      if (duracion >= 600) {
+      if (duracion >= 600) { // Solo si dura más de 10 min
         marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'I', time: Date.now() });
         safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
       }
     }
   }
 
+  // 3. Cálculo de tiempos
   const ahora = Date.now();
   const segundosTranscurridos = Math.floor((ahora - tiempoInicioEstado) / 1000);
   
@@ -295,10 +362,11 @@ function cambiarEstadoApp(nuevoEstado) {
   safeStorage.set("uberCambioTiempoDescanso_" + hoy, segundosDescansoHoy);
   safeStorage.set("uberCambioTiempoFuera_" + hoy, segundosFueraHoy);
 
+  // 4. Lógica de avisos de descanso
   if (nuevoEstado === 'descanso') {
-    programarAvisoDescanso(); // 👈 Programa el aviso nativo a los 30m
+    programarAvisoDescanso(); 
   } else if (estadoApp === 'descanso' && nuevoEstado !== 'descanso') {
-    cancelarAvisoDescanso();  // 👈 Cancela el aviso si sales del descanso antes de tiempo
+    cancelarAvisoDescanso();  
   }
 
   if (nuevoEstado === 'descanso') {
@@ -318,6 +386,7 @@ function cambiarEstadoApp(nuevoEstado) {
   safeStorage.set("uberCambioNotificado6h", notificado6h ? "1" : "0");
   safeStorage.set("uberCambioNotificadoDescanso30m", notificadoDescanso30m ? "1" : "0");
 
+  // 5. Actualizar estado y UI
   estadoApp = nuevoEstado;
   tiempoInicioEstado = ahora;
   safeStorage.set("uberCambioEstadoApp", estadoApp);
@@ -328,6 +397,9 @@ function cambiarEstadoApp(nuevoEstado) {
   if(typeof renderResumenJornada === 'function') renderResumenJornada();
   if(typeof actualizarMapaVisual === 'function') actualizarMapaVisual();
   if(typeof guardarJornadaEnHistorial === 'function') guardarJornadaEnHistorial();
+
+  // 👇 AQUÍ ESTÁ LO QUE FALTABA: Se ejecuta al final, con los tiempos y el estado ya actualizados 👇
+  programarAvisosNativosJornada();
 }
 
 /* ==================== VIGILANTE DE AVISOS (Se ejecuta cada minuto) ==================== */
@@ -481,13 +553,20 @@ function obtenerBotonEstadoHTML() {
     crono = `${h}:${m}`; 
   }
 
-  // 👇 INFO EXTRA: Cuánto queda para las 6 horas o último estado 👇
+  // 👇 INFO EXTRA: Cuánto queda para las 6 horas 👇
   let infoExtra = "Pulsa aquí para cambiar de estado";
   
   if (estadoApp === 'libre' || estadoApp === 'ocupado') {
-    const ahora = Date.now();
-    const tiempoTrabajadoContinuo = (ahora - tiempoInicioTramoContinuo) / 1000;
-    const restante6h = (6 * 3600) - tiempoTrabajadoContinuo;
+    // Calculamos el total de horas efectivas hoy (Libre + Ocupado)
+    let sLibreTotal = segundosLibreHoy;
+    let sOcupadoTotal = segundosOcupadoHoy;
+    
+    // Sumamos el tiempo del estado actual
+    if (estadoApp === 'libre') sLibreTotal += segundosTranscurridosActuales;
+    if (estadoApp === 'ocupado') sOcupadoTotal += segundosTranscurridosActuales;
+    
+    const tiempoEfectivoHoy = sLibreTotal + sOcupadoTotal;
+    const restante6h = (6 * 3600) - tiempoEfectivoHoy;
     
     if (restante6h > 0) {
       const rh = Math.floor(restante6h / 3600);

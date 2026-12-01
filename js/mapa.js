@@ -81,6 +81,7 @@ let grupoRutaActual = null;
 const ZONA_CONFIRMACION_MUESTRAS = 2;
 const ZONA_COOLDOWN_MS = 20000;
 let ultimoCambioZonaMs = 0;
+let autoZoomMapa = true;
 
 const BUFFER_ZONA_METROS = 50;
 
@@ -211,7 +212,6 @@ async function abrirMapaPantalla(){
   const p=document.getElementById("mapaPantalla"); if(p)p.style.display="block";
   const cont = document.getElementById("mapaContenido");
   
-  // 👇 MAGIA: Si ya cargó al inicio de la app, nos saltamos el Loading 👇
   if (!leafletLoaded || !geoAMB || !geoZBE || !geoPROV) {
     cont.innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;text-align:center;">
@@ -245,11 +245,9 @@ async function abrirMapaPantalla(){
     setLoad("¡Listo!", 100);
     await new Promise(r => setTimeout(r, 400)); 
   } else {
-    // Si ya está todo cargado, vaciamos el contenedor y pasamos directo al mapa
     cont.innerHTML = "";
   }
 
-  // PANTALLA REAL DEL MAPA
   cont.innerHTML = `
     <div id="geoEstadoBadge" style="text-align:center;margin-bottom:12px;padding:14px;border-radius:12px;border:2px solid #475569;background:linear-gradient(135deg,#1e293b,#0f172a);color:#94a3b8;font-size:15px;font-weight:900;letter-spacing:0.5px;transition:all 0.3s">⚫ RASTREO DETENIDO<div style='font-size:11px;font-weight:600;color:#94a3b8;margin-top:4px'>Pulsa INICIAR para empezar</div></div>
     <div id="resumenJornadaBox" style="display:flex; justify-content:center; gap:8px; margin-bottom:12px;"></div>
@@ -281,7 +279,10 @@ async function abrirMapaPantalla(){
           <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_descanso" checked onchange="actualizarMapaVisual()"> 🟣 Desc.</label>
           <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_fuera" checked onchange="actualizarMapaVisual()"> ⚫ Fuera</label>
         </div>
-        <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-bottom:8px;">REPRODUCIR RECORRIDO:</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="font-size:11px;color:#94a3b8;font-weight:800;">REPRODUCIR RECORRIDO:</div>
+          <button type="button" id="btnAutoZoom" onclick="toggleAutoZoom()" style="background:#1e3a8a;color:#38bdf8;border:1px solid #3b82f6;padding:4px 8px;border-radius:6px;font-size:10px;font-weight:900;cursor:pointer;">AUTO-ZOOM: ON</button>
+        </div>
         <input type="range" id="rutaSlider" min="0" max="100" value="100" oninput="actualizarMapaVisual()" style="width:100%;accent-color:#38bdf8;cursor:pointer;">
       </div>
     </div>
@@ -339,6 +340,11 @@ async function abrirMapaPantalla(){
   
   const sl = document.getElementById("rutaSlider"); if(sl) sl.value = 100;
   const slF = document.getElementById("rutaSliderFull"); if(slF) slF.value = 100;
+  
+  // Reiniciar Auto-Zoom a ON
+  autoZoomMapa = true;
+  const btnAZ = document.getElementById("btnAutoZoom");
+  if(btnAZ) { btnAZ.textContent = "AUTO-ZOOM: ON"; btnAZ.style.background = "#1e3a8a"; btnAZ.style.color = "#38bdf8"; }
 
   renderListaRutasHistorial();
   aplicarEstadoHistorialRutas();
@@ -351,6 +357,24 @@ async function abrirMapaPantalla(){
 function cerrarMapaPantalla(){
   const p = document.getElementById("mapaPantalla"); if(p) p.style.display = "none";
   mapaInstance = null; mapaMarker = null;
+}
+
+function toggleAutoZoom() {
+  autoZoomMapa = !autoZoomMapa;
+  const btn = document.getElementById("btnAutoZoom");
+  if (btn) {
+    if (autoZoomMapa) {
+      btn.textContent = "AUTO-ZOOM: ON";
+      btn.style.background = "#1e3a8a";
+      btn.style.color = "#38bdf8";
+      btn.style.borderColor = "#3b82f6";
+    } else {
+      btn.textContent = "AUTO-ZOOM: OFF";
+      btn.style.background = "#334155";
+      btn.style.color = "#94a3b8";
+      btn.style.borderColor = "#475569";
+    }
+  }
 }
 
 /* ==================== DETECCIÓN DE ZONA ==================== */
@@ -576,6 +600,7 @@ function obtenerRecorrido(fechaStr) {
 
 let puntosRutaActualGlobal = [];
 let puntosRutaFechaCache = null;
+let autoZoomMapa = true;
 let timeoutMapaVisual = null;
 function actualizarMapaVisual() {
   const slFull = document.getElementById("rutaSliderFull");
@@ -716,10 +741,16 @@ function dibujarRecorridoEnMapa(fechaStr) {
     });
   }
   
-  if (pct < 100 && puntoActual) {
-    mapaInstance.setView([puntoActual.lat, puntoActual.lon], 10, { animate: true });
-  } else if (grupoRutaActual.getLayers().length > 0) {
-    mapaInstance.fitBounds(grupoRutaActual.getBounds(), { padding: [30, 30], maxZoom: 10 });
+  // 👇 ZOOM RESPETANDO EL BOTÓN DE AUTO-ZOOM 👇
+  if (autoZoomMapa) {
+    if (pct < 100 && puntoActual) {
+      // Mantenemos el zoom actual (si lo has cambiado con los dedos) y solo centramos
+      const zoomActual = mapaInstance.getZoom();
+      mapaInstance.setView([puntoActual.lat, puntoActual.lon], zoomActual, { animate: true });
+    } else if (grupoRutaActual.getLayers().length > 0) {
+      // Al 100%, encuadra todo
+      mapaInstance.fitBounds(grupoRutaActual.getBounds(), { padding: [30, 30], maxZoom: 12 });
+    }
   }
 }
 

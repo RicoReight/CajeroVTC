@@ -599,7 +599,6 @@ function obtenerRecorrido(fechaStr) {
 
 let puntosRutaActualGlobal = [];
 let puntosRutaFechaCache = null;
-let autoZoomMapa = true;
 let timeoutMapaVisual = null;
 function actualizarMapaVisual() {
   const slFull = document.getElementById("rutaSliderFull");

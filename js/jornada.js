@@ -832,6 +832,21 @@ function mostrarResumenFinJornada() {
 function abrirJornadaPantalla() { const p = document.getElementById("jornadaPantalla"); if(p) p.style.display = "block"; renderJornadaHistorial(); }
 function cerrarJornadaPantalla() { const p = document.getElementById("jornadaPantalla"); if(p) p.style.display = "none"; }
 
+function obtenerCochesDelDia(fechaStr) {
+  try {
+    const h = (typeof loadHistorialCoches === 'function') ? loadHistorialCoches() : [];
+    const delDia = h.filter(item => item && item.fecha === fechaStr);
+    const mats = [];
+    // Quitamos duplicados consecutivos para que no salga "1234MMM > 1234MMM"
+    delDia.forEach(item => {
+      if (mats.length === 0 || mats[mats.length - 1] !== item.mat) {
+        mats.push(item.mat);
+      }
+    });
+    return mats;
+  } catch(e) { return []; }
+}
+
 function renderJornadaHistorial() {
   const cont = document.getElementById("jornadaContenido"); if(!cont) return;
   let historial = [];

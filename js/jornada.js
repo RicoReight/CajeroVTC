@@ -63,7 +63,6 @@ function abrirMenuEstado() {
   let drawer = document.getElementById("drawerEstado");
   let overlay = document.getElementById("overlayEstado");
 
-  // Si no existe, lo creamos
   if (!drawer) {
     overlay = document.createElement("div");
     overlay.id = "overlayEstado";
@@ -77,7 +76,7 @@ function abrirMenuEstado() {
     document.body.appendChild(drawer);
   }
 
-  // Calculamos los tiempos
+  // Calculamos los tiempos (igual que antes)
   let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
   const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
   
@@ -94,8 +93,16 @@ function abrirMenuEstado() {
   };
 
   const horasApp = sLibre + sOcupado;
-  // El Total Jornada ya NO cuenta el descanso
   const jornadaTotal = horasApp + sIncidencia + sFuera;
+
+  // Comprobamos si el GPS está activo para pintar los botones
+  const gpsOn = (typeof geoActivo !== 'undefined' && geoActivo);
+  const btnIniciarStyle = gpsOn 
+    ? "background:#1e293b; color:#475569; border:1px solid #334155; cursor:not-allowed;"
+    : "background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:none; cursor:pointer; box-shadow:0 4px 10px rgba(16,185,129,0.3);";
+  const btnDetenerStyle = gpsOn 
+    ? "background:linear-gradient(135deg,#7f1d1d,#991b1b); color:#fca5a5; border:1px solid #ef4444; cursor:pointer;"
+    : "background:#1e293b; color:#475569; border:1px solid #334155; cursor:not-allowed;";
 
   drawer.innerHTML = `
     <div style="padding:20px; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; background:#0f172a;">
@@ -121,7 +128,6 @@ function abrirMenuEstado() {
           <span style="font-size:12px; color:#e2e8f0; font-weight:900;">${formatT(jornadaTotal)}</span>
         </div>
         
-        <!-- 👇 AQUÍ ESTÁ EL ÚNICO Y VERDADERO DESCANSO 👇 -->
         <div style="display:flex; justify-content:space-between; margin-top:6px; padding-top:6px; border-top:1px dashed #334155;">
           <span style="font-size:12px; color:#c084fc; font-weight:800;">🟣 Descanso:</span>
           <span style="font-size:12px; color:#c084fc; font-weight:900;">${formatT(sDescanso)}</span>
@@ -135,10 +141,19 @@ function abrirMenuEstado() {
       <button onclick="cambiarEstadoApp('incidencia')" style="width:100%;padding:14px;margin-bottom:8px;border-radius:10px;border:none;background:#f59e0b;color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 10px rgba(245,158,11,0.3);">🟠 INCIDENCIA (Repostar)</button>
       <button onclick="cambiarEstadoApp('descanso')" style="width:100%;padding:14px;margin-bottom:8px;border-radius:10px;border:none;background:#a855f7;color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 10px rgba(168,85,247,0.3);">🟣 DESCANSO (Pausa)</button>
       <button onclick="cambiarEstadoApp('fuera')" style="width:100%;padding:14px;margin-bottom:16px;border-radius:10px;border:none;background:#475569;color:#fff;font-weight:900;font-size:15px;cursor:pointer;">⚫ FUERA DE LA APP (Extras)</button>
+
+      <!-- 👇 NUEVOS BOTONES DE GPS AL FINAL DEL MENÚ 👇 -->
+      <div style="border-top: 1px solid #334155; padding-top: 16px; margin-top: 8px;">
+        <div style="font-size:11px; color:#64748b; font-weight:800; text-align:center; margin-bottom:8px;">CONTROL DE RASTREO GPS</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <button onclick="iniciarGeolocalizacion(); cerrarMenuEstado();" ${gpsOn ? 'disabled' : ''} style="width:100%; padding:12px; border-radius:10px; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; gap:6px; ${btnIniciarStyle}">▶ INICIAR</button>
+          <button onclick="detenerGeolocalizacion(); cerrarMenuEstado();" ${!gpsOn ? 'disabled' : ''} style="width:100%; padding:12px; border-radius:10px; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; gap:6px; ${btnDetenerStyle}">⏹ DETENER</button>
+        </div>
+      </div>
+
     </div>
   `;
 
-  // Animación de apertura
   overlay.style.display = "block";
   setTimeout(() => { overlay.style.opacity = "1"; drawer.style.transform = "translateX(0)"; }, 10);
 }
@@ -566,44 +581,60 @@ function obtenerBotonEstadoHTML() {
     crono = `${h}:${m}`; 
   }
 
-  // 👇 INFO EXTRA: Cuánto queda para las 6 horas 👇
-  let infoExtra = "Pulsa aquí para cambiar de estado";
+  // 👇 CÁLCULO DINÁMICO DE TIEMPOS Y ESTADÍSTICAS 👇
+  const hoy = fechaLocalStr();
   
-  if (estadoApp === 'libre' || estadoApp === 'ocupado') {
-    // Calculamos el total de horas efectivas hoy (Libre + Ocupado)
-    let sLibreTotal = segundosLibreHoy;
-    let sOcupadoTotal = segundosOcupadoHoy;
-    
-    // Sumamos el tiempo del estado actual
-    if (estadoApp === 'libre') sLibreTotal += segundosTranscurridosActuales;
-    if (estadoApp === 'ocupado') sOcupadoTotal += segundosTranscurridosActuales;
-    
-    const tiempoEfectivoHoy = sLibreTotal + sOcupadoTotal;
-    const restante6h = (6 * 3600) - tiempoEfectivoHoy;
-    
-    if (restante6h > 0) {
-      const rh = Math.floor(restante6h / 3600);
-      const rm = Math.floor((restante6h % 3600) / 60);
-      infoExtra = `⏳ Te quedan ${rh}h ${rm}m para el descanso obligatorio`;
-    } else {
-      infoExtra = `⚠️ ¡Has superado las 6h! Deberías descansar.`;
-    }
-  } else if (estadoApp === 'descanso') {
-    infoExtra = `☕ Aprovecha para estirar las piernas`;
-  } else if (estadoApp === 'fuera') {
-    infoExtra = `🚗 Limpiando, repostando o en la base`;
+  // 1. Tiempo restante para el descanso de 6h
+  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy;
+  const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
+  if (estadoApp === 'libre') sLibre += segsActuales;
+  if (estadoApp === 'ocupado') sOcupado += segsActuales;
+  
+  const tiempoEfectivoHoy = sLibre + sOcupado;
+  const restante6h = (6 * 3600) - tiempoEfectivoHoy;
+  
+  let txtDescanso = "Completado";
+  if (restante6h > 0) {
+    txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
   }
 
+  // 2. Tiempo restante para el fin de jornada (Configurado en ajustes)
+  const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
+  const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
+  const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
+  
+  // Sumamos toda la jornada (sin contar descanso)
+  let sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
+  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+  if (estadoApp === 'fuera') sFuera += segsActuales;
+  const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
+  
+  const restanteFin = segundosAvisoFin - totalJornadaHoy;
+  let txtFin = "Completado";
+  if (restanteFin > 0) {
+    txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
+  }
+
+  // 3. Viajes y KMs
+  const viajesHoy = (typeof contarViajesDia === 'function') ? contarViajesDia(hoy) : 0;
+  const kmsHoy = (typeof calcularKmsTotales === 'function') ? calcularKmsTotales(hoy) : "0.0";
+
   return `
-    <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
+    <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
       
       <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
         <span style="font-size: 16px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap;">${texto}</span>
         <span style="font-size: 18px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: rgba(0,0,0,0.2); padding: 2px 8px; border-radius: 8px;">${crono}</span>
       </div>
       
-      <div style="font-size: 11px; color: rgba(255,255,255,0.9); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;">
-        ${infoExtra}
+      <div style="font-size: 12px; color: #fff; font-weight: 700; display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 6px;">
+        <span>⏳ Descanso: ${txtDescanso}</span>
+        <span>🏁 Fin: ${txtFin}</span>
+      </div>
+      
+      <div style="font-size: 11px; color: rgba(255,255,255,0.9); font-weight: 600; display: flex; justify-content: space-between;">
+        <span>🛣️ ${kmsHoy} km</span>
+        <span>📍 ${viajesHoy} viajes</span>
       </div>
 
     </div>`;

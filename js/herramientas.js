@@ -551,6 +551,21 @@ function loadHistorialCoches() {
   return [];
 }
 
+function obtenerCochesDelDia(fechaStr) {
+  try {
+    const h = (typeof loadHistorialCoches === 'function') ? loadHistorialCoches() : [];
+    const delDia = h.filter(item => item && item.fecha === fechaStr);
+    const mats = [];
+    // Quitamos duplicados consecutivos (si el coche fue el mismo todo el día, sale 1 sola vez)
+    delDia.forEach(item => {
+      if (mats.length === 0 || mats[mats.length - 1] !== item.mat) {
+        mats.push(item.mat);
+      }
+    });
+    return mats;
+  } catch(e) { return []; }
+}
+
 function abrirHistorialCoches() {
   const h = loadHistorialCoches();
   const prev = document.getElementById("modalHistorialCoches");

@@ -800,6 +800,10 @@ function renderListaRutasHistorial() {
       numParadas = marcadoresViajes[f].filter(m => m.tipo === 'A').length;
     }
 
+    // 👇 OBTENEMOS LOS COCHES DEL DÍA 👇
+    const coches = (typeof obtenerCochesDelDia === 'function') ? obtenerCochesDelDia(f) : [];
+    const txtCoches = coches.length > 0 ? coches.join(" > ") : "";
+
     const bgCaja = esActual ? "#1e3a8a" : "#0f172a";
     const bordeCaja = esActual ? "2px solid #3b82f6" : "1px solid #334155";
     const textoBoton = esActual ? "✅ Activo" : "Ver";
@@ -808,6 +812,7 @@ function renderListaRutasHistorial() {
     html += `<div style="display:flex; justify-content:space-between; align-items:center; background:${bgCaja}; border:${bordeCaja}; border-radius:8px; padding:10px; transition:all 0.2s; box-shadow:${esActual ? '0 0 10px rgba(59,130,246,0.3)' : 'none'};">
       <div>
         <div style="font-size:14px; font-weight:800; color:#fff;">${fechaBonita} ${tieneMatched ? '<span title="Mapa dibujado" style="font-size:10px; color:#4ade80; border:1px solid #4ade80; padding:2px 4px; border-radius:4px; margin-left:4px;">MAPA</span>' : ''}</div>
+        ${txtCoches ? `<div style="font-size:10px; color:#94a3b8; font-weight:700; margin-top:4px;">🚗 ${txtCoches}</div>` : ''}
         <div style="font-size:11px; color:#38bdf8; font-weight:800; margin-top:4px;">
           🛣️ ${kms} km <span style="color:#64748b; margin:0 4px;">·</span> 📍 ${numParadas} parada${numParadas !== 1 ? 's' : ''}
         </div>

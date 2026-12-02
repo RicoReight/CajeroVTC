@@ -837,6 +837,13 @@ function renderJornadaHistorial() {
   let historial = [];
   try { const raw = safeStorage.get("uberCambioHistorialJornadas"); const parsed = raw ? JSON.parse(raw) : []; if (Array.isArray(parsed)) historial = parsed; } catch(e) { historial = []; }
 
+  // Filtro para ocultar días en 0 (residuos del bug antiguo)
+  historial = historial.filter(h => {
+    if(!h) return false;
+    const totalT = (h.sLibre||0) + (h.sOcupado||0) + (h.sIncidencia||0) + (h.sDescanso||0) + (h.sFuera||0);
+    return totalT > 0 || (h.efectivo||0) > 0 || (h.propinas||0) > 0 || (h.kms||0) > 0 || (h.viajes||0) > 0;
+  });
+
   let html = `<div style="text-align:center;margin-bottom:16px;"><div style="font-size:32px;margin-bottom:8px;">📅</div><div style="font-size:16px;font-weight:900;color:#fff;">HISTORIAL DE JORNADAS</div><div style="font-size:12px;color:#94a3b8;">Se guardan los últimos 31 días</div></div>`;
 
   if (historial.length === 0) {
@@ -849,12 +856,17 @@ function renderJornadaHistorial() {
       const p = (dia.fecha || "").split("-");
       const fechaBonita = p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dia.fecha;
       
-      // 👇 NUEVO DISEÑO MÁS LIMPIO Y CLICLEABLE 👇
+      const coches = obtenerCochesDelDia(dia.fecha);
+      const txtCoches = coches.length > 0 ? coches.join(" > ") : "";
+      
       html += `
       <div onclick="abrirDetalleJornada('${dia.fecha}')" style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px; margin-bottom:12px; cursor:pointer; transition:all 0.2s;" onmouseover="this.style.borderColor='#38bdf8'" onmouseout="this.style.borderColor='#334155'">
         
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:10px;">
-          <div style="font-size:16px;font-weight:900;color:#38bdf8;">📅 ${fechaBonita}</div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:10px;">
+          <div>
+            <div style="font-size:16px;font-weight:900;color:#38bdf8;">📅 ${fechaBonita}</div>
+            ${txtCoches ? `<div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:4px;background:#0f172a;padding:2px 6px;border-radius:4px;display:inline-block;">🚗 ${txtCoches}</div>` : ''}
+          </div>
           <div style="font-size:12px;font-weight:800;color:#4ade80;background:#064e3b;padding:4px 8px;border-radius:6px;">🛣️ ${dia.kms || 0} km</div>
         </div>
 
@@ -894,6 +906,9 @@ function abrirDetalleJornada(fechaStr) {
   const p = fechaStr.split("-");
   const fechaBonita = `${p[2]}/${p[1]}/${p[0]}`;
 
+  const coches = obtenerCochesDelDia(fechaStr);
+  const txtCoches = coches.length > 0 ? coches.join(" > ") : "Sin coche asignado";
+
   const m = document.createElement("div");
   m.id = "modalDetalleJornada";
   m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
@@ -902,6 +917,7 @@ function abrirDetalleJornada(fechaStr) {
       <div style="text-align:center;margin-bottom:16px;">
         <div style="font-size:24px;margin-bottom:4px;">📅</div>
         <div style="font-size:16px;font-weight:900;color:#38bdf8;">${fechaBonita}</div>
+        <div style="font-size:12px;color:#e2e8f0;font-weight:700;margin-top:6px;background:#0f172a;padding:6px 10px;border-radius:8px;display:inline-block;border:1px solid #334155;">🚗 ${txtCoches}</div>
       </div>
       
       <div style="background:#0f172a; border:1px solid #334155; border-radius:12px; padding:14px; text-align:center; margin-bottom:16px;">

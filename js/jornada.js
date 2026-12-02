@@ -2,7 +2,7 @@
 
 // Estados: 'fuera', 'libre', 'ocupado', 'incidencia', 'descanso'
 let estadoApp = safeStorage.get("uberCambioEstadoApp") || "fuera"; 
-let tiempoInicioEstado = Date.now();
+let tiempoInicioEstado = parseInt(safeStorage.get("uberCambioTiempoInicioEstado")) || Date.now();
 
 // Variables de tiempo diario
 let fechaJornadaActual = fechaLocalStr();
@@ -16,6 +16,29 @@ let segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + fecha
 let tiempoInicioTramoContinuo = parseInt(safeStorage.get("uberCambioTramoContinuoStart")) || Date.now();
 let notificado6h = safeStorage.get("uberCambioNotificado6h") === "1";
 let notificadoDescanso30m = safeStorage.get("uberCambioNotificadoDescanso30m") === "1";
+
+// Recuperar tiempo transcurrido si la app estuvo cerrada
+if (estadoApp !== 'offline' && fechaLocalStr() === fechaJornadaActual) {
+  const ahora = Date.now();
+  const segsApagado = Math.floor((ahora - tiempoInicioEstado) / 1000);
+  if (segsApagado > 0 && segsApagado < 86400) { // Si estuvo cerrado menos de 24h
+    if (estadoApp === 'libre') segundosLibreHoy += segsApagado;
+    if (estadoApp === 'ocupado') segundosOcupadoHoy += segsApagado;
+    if (estadoApp === 'incidencia') segundosIncidenciaHoy += segsApagado;
+    if (estadoApp === 'descanso') segundosDescansoHoy += segsApagado;
+    if (estadoApp === 'fuera') segundosFueraHoy += segsApagado;
+    
+    // Guardamos los nuevos tiempos
+    safeStorage.set("uberCambioTiempoLibre_" + fechaJornadaActual, segundosLibreHoy);
+    safeStorage.set("uberCambioTiempoOcupado_" + fechaJornadaActual, segundosOcupadoHoy);
+    safeStorage.set("uberCambioTiempoIncidencia_" + fechaJornadaActual, segundosIncidenciaHoy);
+    safeStorage.set("uberCambioTiempoDescanso_" + fechaJornadaActual, segundosDescansoHoy);
+    safeStorage.set("uberCambioTiempoFuera_" + fechaJornadaActual, segundosFueraHoy);
+  }
+  tiempoInicioEstado = Date.now(); // Reiniciamos el contador al momento actual
+  safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
+}
+
 
 /* ==================== NOTIFICACIONES NATIVAS CON BOTONES ==================== */
 async function lanzarNotificacionJornada(title, body, actions = []) {
@@ -150,6 +173,10 @@ function abrirMenuEstado() {
           <button onclick="detenerGeolocalizacion(); cerrarMenuEstado();" ${!gpsOn ? 'disabled' : ''} style="width:100%; padding:12px; border-radius:10px; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; gap:6px; ${btnDetenerStyle}">⏹ DETENER</button>
         </div>
       </div>
+      <!-- Botón de Cambio de Coche -->
+      <button onclick="cerrarMenuEstado(); if(typeof abrirPinesPantalla === 'function') abrirPinesPantalla();" style="width:100%; padding:12px; margin-bottom:16px; border-radius:10px; border:1px solid #475569; background:#1e293b; color:#fff; font-weight:800; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
+        🚗 CAMBIAR COCHE
+      </button>
 
     </div>
   `;
@@ -180,13 +207,7 @@ function calcularDistanciaAproxMetros(lat1, lon1, lat2, lon2) {
 }
 
 function contarViajesDia(fechaStr) {
-  try {
-    const marcadores = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}");
-    if (marcadores[fechaStr]) {
-      return marcadores[fechaStr].filter(m => m.tipo === 'A').length;
-    }
-  } catch(e) {}
-  return 0;
+  return parseInt(safeStorage.get("uberCambioViajes_" + fechaStr)) || 0;
 }
 
 async function programarAvisoDescanso() {
@@ -332,11 +353,14 @@ function cambiarEstadoApp(nuevoEstado) {
         }
       }
       if (esMismoSitio) {
-        marcadores[hoy][marcadores[hoy].length - 1].tipo = 'A';
-        marcadores[hoy][marcadores[hoy].length - 1].time = Date.now(); 
+        // Si es el mismo sitio, sumamos un viaje extra al contador
+        let viajesHoy = parseInt(safeStorage.get("uberCambioViajes_" + hoy)) || 0;
+        safeStorage.set("uberCambioViajes_" + hoy, (viajesHoy + 1).toString());
         mostrarToast("📍 Mismo punto: Unificando recogida");
       } else {
         marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'A', time: Date.now() });
+        let viajesHoy = parseInt(safeStorage.get("uberCambioViajes_" + hoy)) || 0;
+        safeStorage.set("uberCambioViajes_" + hoy, (viajesHoy + 1).toString());
       }
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
     }
@@ -406,7 +430,7 @@ function cambiarEstadoApp(nuevoEstado) {
   // 5. Actualizar estado y UI
   estadoApp = nuevoEstado;
   tiempoInicioEstado = ahora;
-  safeStorage.set("uberCambioEstadoApp", estadoApp);
+  safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
 
   mostrarToast("Estado cambiado a: " + estadoApp.toUpperCase());
   
@@ -419,7 +443,7 @@ function cambiarEstadoApp(nuevoEstado) {
   // Solo se enciende si tienes coche asignado Y el GPS está apagado.
   // Los estados que encienden el GPS son: Libre, Ocupado, Incidencia y Fuera.
   if (typeof cocheActual !== 'undefined' && cocheActual) {
-    if (nuevoEstado === 'libre' || nuevoEstado === 'ocupado' || nuevoEstado === 'incidencia' || nuevoEstado === 'fuera') {
+    if (nuevoEstado === 'libre' || nuevoEstado === 'ocupado' || nuevoEstado === 'incidencia') {
       if (typeof geoActivo !== 'undefined' && !geoActivo && typeof iniciarGeolocalizacion === 'function') {
         setTimeout(() => { iniciarGeolocalizacion(); }, 500);
       }
@@ -581,10 +605,7 @@ function obtenerBotonEstadoHTML() {
     crono = `${h}:${m}`; 
   }
 
-  // 👇 CÁLCULO DINÁMICO DE TIEMPOS Y ESTADÍSTICAS 👇
   const hoy = fechaLocalStr();
-  
-  // 1. Tiempo restante para el descanso de 6h
   let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy;
   const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
   if (estadoApp === 'libre') sLibre += segsActuales;
@@ -594,16 +615,12 @@ function obtenerBotonEstadoHTML() {
   const restante6h = (6 * 3600) - tiempoEfectivoHoy;
   
   let txtDescanso = "Completado";
-  if (restante6h > 0) {
-    txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
-  }
+  if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
 
-  // 2. Tiempo restante para el fin de jornada (Configurado en ajustes)
   const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
   const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
   const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
   
-  // Sumamos toda la jornada (sin contar descanso)
   let sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
   if (estadoApp === 'incidencia') sIncidencia += segsActuales;
   if (estadoApp === 'fuera') sFuera += segsActuales;
@@ -611,28 +628,32 @@ function obtenerBotonEstadoHTML() {
   
   const restanteFin = segundosAvisoFin - totalJornadaHoy;
   let txtFin = "Completado";
-  if (restanteFin > 0) {
-    txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
-  }
+  if (restanteFin > 0) txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
 
-  // 3. Viajes y KMs
   const viajesHoy = (typeof contarViajesDia === 'function') ? contarViajesDia(hoy) : 0;
   const kmsHoy = (typeof calcularKmsTotales === 'function') ? calcularKmsTotales(hoy) : "0.0";
 
   return `
-    <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
+    <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
       
       <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <span style="font-size: 16px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap;">${texto}</span>
-        <span style="font-size: 18px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: rgba(0,0,0,0.2); padding: 2px 8px; border-radius: 8px;">${crono}</span>
+        <span style="font-size: 18px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap;">${texto}</span>
+        <span style="font-size: 20px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 10px;">${crono}</span>
       </div>
       
-      <div style="font-size: 12px; color: #fff; font-weight: 700; display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 6px;">
-        <span>⏳ Descanso: ${txtDescanso}</span>
-        <span>🏁 Fin: ${txtFin}</span>
+      <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.15); padding: 6px 10px; border-radius: 8px;">
+        <div style="display:flex; flex-direction:column; align-items:flex-start;">
+          <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">Faltan para descanso</span>
+          <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtDescanso}</span>
+        </div>
+        <div style="width: 1px; background: rgba(255,255,255,0.2); margin: 0 8px;"></div>
+        <div style="display:flex; flex-direction:column; align-items:flex-end;">
+          <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">Faltan para plegar</span>
+          <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtFin}</span>
+        </div>
       </div>
-      
-      <div style="font-size: 11px; color: rgba(255,255,255,0.9); font-weight: 600; display: flex; justify-content: space-between;">
+
+      <div style="font-size: 12px; color: #fff; font-weight: 700; display: flex; justify-content: space-between;">
         <span>🛣️ ${kmsHoy} km</span>
         <span>📍 ${viajesHoy} viajes</span>
       </div>
@@ -709,7 +730,7 @@ function guardarJornadaEnHistorial() {
     } catch(e) {}
 
     const kms = (typeof calcularKmsTotales === "function") ? calcularKmsTotales(hoy) : "0.00";
-    const viajes = (typeof contarViajesDia === "function") ? contarViajesDia(hoy) : 0; // 👈 NUEVO
+    const viajes = contarViajesDia(hoy); 
     const totalHorasApp = sLibre + sOcupado;
     const totalJornada = totalHorasApp + sIncidencia + sFuera;
 

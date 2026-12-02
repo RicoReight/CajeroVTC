@@ -432,8 +432,10 @@ function seleccionarCoche(mat){
   cocheActual = mat; timestampSeleccionCoche = Date.now(); saveCocheActual();
   registrarCocheDia(mat); renderPinesResultados(); actualizarBotonCochePrincipal(); mostrarToast("✅ Coche actual: " + mat);
   
-  if(typeof iniciarJornada === 'function') iniciarJornada();
-  // NO encendemos el GPS aquí. Se encenderá cuando pulses Libre/Ocupado/Incidencia.
+  // Solo iniciamos si estábamos Offline (para no resetear los contadores si cambiamos de coche a media jornada)
+  if(typeof estadoApp !== 'undefined' && estadoApp === 'offline') {
+    if(typeof iniciarJornada === 'function') iniciarJornada();
+  }
 }
 
 function liberarCoche(){

@@ -259,30 +259,39 @@ async function programarAvisosNativosJornada() {
     if(!Cap || !Cap.Plugins || !Cap.Plugins.LocalNotifications) return;
     const LN = Cap.Plugins.LocalNotifications;
     
-    // 1. Cancelar avisos anteriores de jornada (IDs 800002 y 800003)
+    // 1. PRIMERO: Cancelamos CUALQUIER aviso anterior de jornada para que no salte por error
     const pending = await LN.getPending();
     const aBorrar = pending.notifications.filter(n => n.id === 800002 || n.id === 800003);
     if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
 
+    // Si estamos offline o fuera, no programamos nada de jornada
     if(estadoApp === 'offline' || estadoApp === 'fuera') return;
 
     const ahora = Date.now();
     const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
     
+    // 2. Calculamos el tiempo EXACTO de hoy (incluyendo el tiempo en vivo)
     let sLibre = segundosLibreHoy;
     let sOcupado = segundosOcupadoHoy;
+    let sIncidencia = segundosIncidenciaHoy;
+    let sFuera = segundosFueraHoy;
+    
     if (estadoApp === 'libre') sLibre += segsActuales;
     if (estadoApp === 'ocupado') sOcupado += segsActuales;
+    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+    if (estadoApp === 'fuera') sFuera += segsActuales;
     
     const tiempoEfectivoHoy = sLibre + sOcupado;
-    const tiempoTotalJornada = tiempoEfectivoHoy + segundosIncidenciaHoy + segundosFueraHoy;
+    const tiempoTotalJornada = tiempoEfectivoHoy + sIncidencia + sFuera;
 
     const notificacionesAProgramar = [];
 
-    // --- A) AVISO DE 6 HORAS (15 min antes = 5h 45m = 20700 seg) ---
-    const objetivo6h = 20700; 
+    // --- A) AVISO DE 6 HORAS (15 min antes = 5h 45m) ---
+    const objetivo6h = 20700; // 5h 45m en segundos
     const restante6h = objetivo6h - tiempoEfectivoHoy;
-    if (restante6h > 0) {
+    
+    // Solo lo programamos si no hemos llegado a la meta y no está ya notificado
+    if (restante6h > 0 && !notificado6h) {
       notificacionesAProgramar.push({
         id: 800002,
         title: "⚠️ Descanso Obligatorio",
@@ -293,13 +302,16 @@ async function programarAvisosNativosJornada() {
       });
     }
 
-    // --- B) AVISO DE FIN DE JORNADA (Configurable en ajustes) ---
+    // --- B) AVISO DE FIN DE JORNADA ---
     const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
     const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
     const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
     
     const restanteFin = segundosAvisoFin - tiempoTotalJornada;
-    if (restanteFin > 0) {
+    const notificadoFinJornada = safeStorage.get("uberCambioNotificadoFinJornada") === "1";
+    
+    // Solo lo programamos si no hemos llegado a la meta y no está ya notificado
+    if (restanteFin > 0 && !notificadoFinJornada) {
       notificacionesAProgramar.push({
         id: 800003,
         title: "⏰ Hora de plegar",
@@ -312,7 +324,9 @@ async function programarAvisosNativosJornada() {
 
     if (notificacionesAProgramar.length > 0) {
       await LN.schedule({ notifications: notificacionesAProgramar });
-      console.log("⏰ Notificaciones nativas de jornada programadas");
+      console.log("⏰ Notificaciones programadas para dentro de " + Math.floor(restanteFin/60) + " minutos");
+    } else {
+      console.log("⏰ No hay notificaciones nuevas que programar");
     }
   } catch(e) { console.warn("Error programando avisos nativos", e); }
 }
@@ -978,17 +992,25 @@ setInterval(() => {
 setInterval(() => {
   const hoy = fechaLocalStr();
   if (hoy !== fechaJornadaActual) {
+    console.log("🌙 Cambio de día detectado. Reiniciando contadores...");
     fechaJornadaActual = hoy;
+    
+    // Forzamos la carga limpia de los tiempos del nuevo día
     segundosLibreHoy = parseInt(safeStorage.get("uberCambioTiempoLibre_" + hoy)) || 0;
     segundosOcupadoHoy = parseInt(safeStorage.get("uberCambioTiempoOcupado_" + hoy)) || 0;
     segundosIncidenciaHoy = parseInt(safeStorage.get("uberCambioTiempoIncidencia_" + hoy)) || 0;
     segundosDescansoHoy = parseInt(safeStorage.get("uberCambioTiempoDescanso_" + hoy)) || 0;
     segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + hoy)) || 0;
     
-    // 👇 CLAVE: Reiniciamos el cronómetro interno para que no cuente lo de ayer
+    // Reiniciamos reloj y avisos
     tiempoInicioEstado = Date.now(); 
+    safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
+    
     notificado6h = false;
     safeStorage.set("uberCambioNotificado6h", "0");
     safeStorage.set("uberCambioNotificadoFinJornada", "0");
+
+    // Cancelamos los avisos viejos
+    if (typeof programarAvisosNativosJornada === 'function') programarAvisosNativosJornada();
   }
 }, 60000);

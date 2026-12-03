@@ -259,18 +259,16 @@ async function programarAvisosNativosJornada() {
     if(!Cap || !Cap.Plugins || !Cap.Plugins.LocalNotifications) return;
     const LN = Cap.Plugins.LocalNotifications;
     
-    // 1. PRIMERO: Cancelamos CUALQUIER aviso anterior de jornada para que no salte por error
+    // 1. CANCELAR CUALQUIER AVISO ANTERIOR
     const pending = await LN.getPending();
     const aBorrar = pending.notifications.filter(n => n.id === 800002 || n.id === 800003);
     if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
 
-    // Si estamos offline o fuera, no programamos nada de jornada
     if(estadoApp === 'offline' || estadoApp === 'fuera') return;
 
     const ahora = Date.now();
     const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
     
-    // 2. Calculamos el tiempo EXACTO de hoy (incluyendo el tiempo en vivo)
     let sLibre = segundosLibreHoy;
     let sOcupado = segundosOcupadoHoy;
     let sIncidencia = segundosIncidenciaHoy;
@@ -286,11 +284,10 @@ async function programarAvisosNativosJornada() {
 
     const notificacionesAProgramar = [];
 
-    // --- A) AVISO DE 6 HORAS (15 min antes = 5h 45m) ---
-    const objetivo6h = 20700; // 5h 45m en segundos
+    // A) AVISO DE 6 HORAS
+    const objetivo6h = 20700; // 5h 45m
     const restante6h = objetivo6h - tiempoEfectivoHoy;
     
-    // Solo lo programamos si no hemos llegado a la meta y no está ya notificado
     if (restante6h > 0 && !notificado6h) {
       notificacionesAProgramar.push({
         id: 800002,
@@ -302,7 +299,7 @@ async function programarAvisosNativosJornada() {
       });
     }
 
-    // --- B) AVISO DE FIN DE JORNADA ---
+    // B) AVISO DE FIN DE JORNADA
     const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
     const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
     const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
@@ -310,7 +307,6 @@ async function programarAvisosNativosJornada() {
     const restanteFin = segundosAvisoFin - tiempoTotalJornada;
     const notificadoFinJornada = safeStorage.get("uberCambioNotificadoFinJornada") === "1";
     
-    // Solo lo programamos si no hemos llegado a la meta y no está ya notificado
     if (restanteFin > 0 && !notificadoFinJornada) {
       notificacionesAProgramar.push({
         id: 800003,
@@ -324,9 +320,6 @@ async function programarAvisosNativosJornada() {
 
     if (notificacionesAProgramar.length > 0) {
       await LN.schedule({ notifications: notificacionesAProgramar });
-      console.log("⏰ Notificaciones programadas para dentro de " + Math.floor(restanteFin/60) + " minutos");
-    } else {
-      console.log("⏰ No hay notificaciones nuevas que programar");
     }
   } catch(e) { console.warn("Error programando avisos nativos", e); }
 }
@@ -620,25 +613,28 @@ function obtenerBotonEstadoHTML() {
   }
 
   const hoy = fechaLocalStr();
-  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy;
-  const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-  if (estadoApp === 'libre') sLibre += segsActuales;
-  if (estadoApp === 'ocupado') sOcupado += segsActuales;
   
-  const tiempoEfectivoHoy = sLibre + sOcupado;
-  const restante6h = (6 * 3600) - tiempoEfectivoHoy;
+  // 1. Tiempo restante para el descanso (usando el tramo continuo, no el total del día)
+  const ahora = Date.now();
+  const segsContinuos = Math.floor((ahora - tiempoInicioTramoContinuo) / 1000);
+  const restante6h = (6 * 3600) - segsContinuos;
   
   let txtDescanso = "Completado";
   if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
 
+  // 2. Tiempo restante para el fin de jornada (usando el total del día)
+  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
+  const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
+  if (estadoApp === 'libre') sLibre += segsActuales;
+  if (estadoApp === 'ocupado') sOcupado += segsActuales;
+  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+  if (estadoApp === 'fuera') sFuera += segsActuales;
+  
+  const totalJornadaHoy = sLibre + sOcupado + sIncidencia + sFuera;
+
   const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
   const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
   const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
-  
-  let sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
-  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-  if (estadoApp === 'fuera') sFuera += segsActuales;
-  const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
   
   const restanteFin = segundosAvisoFin - totalJornadaHoy;
   let txtFin = "Completado";
@@ -724,17 +720,30 @@ function detenerJornada() {
 function guardarJornadaEnHistorial() {
   try {
     const hoy = fechaLocalStr();
-    let sLibre = parseInt(safeStorage.get("uberCambioTiempoLibre_" + hoy)) || 0;
-    let sOcupado = parseInt(safeStorage.get("uberCambioTiempoOcupado_" + hoy)) || 0;
-    let sIncidencia = parseInt(safeStorage.get("uberCambioTiempoIncidencia_" + hoy)) || 0;
-    let sDescanso = parseInt(safeStorage.get("uberCambioTiempoDescanso_" + hoy)) || 0;
-    let sFuera = parseInt(safeStorage.get("uberCambioTiempoFuera_" + hoy)) || 0;
+    const ahora = Date.now();
+    
+    // 1. Calculamos el tiempo EN VIVO del estado actual
+    const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
+
+    let sLibre = segundosLibreHoy;
+    let sOcupado = segundosOcupadoHoy;
+    let sIncidencia = segundosIncidenciaHoy;
+    let sDescanso = segundosDescansoHoy;
+    let sFuera = segundosFueraHoy;
+
+    // Sumamos el tiempo en vivo al estado correspondiente
+    if (estadoApp === 'libre') sLibre += segsActuales;
+    if (estadoApp === 'ocupado') sOcupado += segsActuales;
+    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+    if (estadoApp === 'descanso') sDescanso += segsActuales;
+    if (estadoApp === 'fuera') sFuera += segsActuales;
 
     let efectivoHoy = 0, propinasHoy = 0;
     try {
       const ops = (typeof loadHistorialOps === 'function') ? loadHistorialOps() : [];
       if (Array.isArray(ops)) {
         ops.forEach(op => {
+          // Comprobamos que la fecha empiece por el día de hoy (YYYY-MM-DD)
           if (op && op.fecha && op.fecha.startsWith(hoy)) {
             efectivoHoy += (op.precio || 0);
             propinasHoy += (op.propina || 0);
@@ -744,26 +753,41 @@ function guardarJornadaEnHistorial() {
     } catch(e) {}
 
     const kms = (typeof calcularKmsTotales === "function") ? calcularKmsTotales(hoy) : "0.00";
-    const viajes = contarViajesDia(hoy); 
+    const viajes = (typeof contarViajesDia === "function") ? contarViajesDia(hoy) : 0;
+    
     const totalHorasApp = sLibre + sOcupado;
     const totalJornada = totalHorasApp + sIncidencia + sFuera;
 
+    // Si no hay nada de nada, no guardamos (para evitar días vacíos)
+    if (totalJornada === 0 && sDescanso === 0 && efectivoHoy === 0 && propinasHoy === 0 && kms == 0 && viajes === 0) return;
+
     const registroHoy = {
-      fecha: hoy, 
-      kms: parseFloat(kms), 
-      viajes: viajes, // 👈 NUEVO
-      efectivo: efectivoHoy, 
-      propinas: propinasHoy,
-      totalUberOn: totalHorasApp, 
-      totalJornada, 
-      sLibre, sOcupado, sIncidencia, sDescanso, sFuera
+      fecha: hoy, kms: parseFloat(kms), viajes: viajes, efectivo: efectivoHoy, propinas: propinasHoy,
+      totalUberOn: totalHorasApp, totalJornada, sLibre, sOcupado, sIncidencia, sDescanso, sFuera
     };
 
     let historial = [];
     try { const raw = safeStorage.get("uberCambioHistorialJornadas"); const parsed = raw ? JSON.parse(raw) : []; if (Array.isArray(parsed)) historial = parsed; } catch(e) {}
     
     const idx = historial.findIndex(h => h && h.fecha === hoy);
-    if (idx >= 0) historial[idx] = registroHoy; else historial.push(registroHoy);
+    if (idx >= 0) {
+      // Si ya existía, nos aseguramos de no sobreescribir con números más bajos
+      const existing = historial[idx];
+      registroHoy.sLibre = Math.max(existing.sLibre || 0, registroHoy.sLibre);
+      registroHoy.sOcupado = Math.max(existing.sOcupado || 0, registroHoy.sOcupado);
+      registroHoy.sIncidencia = Math.max(existing.sIncidencia || 0, registroHoy.sIncidencia);
+      registroHoy.sDescanso = Math.max(existing.sDescanso || 0, registroHoy.sDescanso);
+      registroHoy.sFuera = Math.max(existing.sFuera || 0, registroHoy.sFuera);
+      registroHoy.totalUberOn = registroHoy.sLibre + registroHoy.sOcupado;
+      registroHoy.totalJornada = registroHoy.totalUberOn + registroHoy.sIncidencia + registroHoy.sFuera;
+      registroHoy.kms = Math.max(existing.kms || 0, registroHoy.kms);
+      registroHoy.viajes = Math.max(existing.viajes || 0, registroHoy.viajes);
+      
+      historial[idx] = registroHoy;
+    } else {
+      historial.push(registroHoy);
+    }
+    
     if (historial.length > 31) historial = historial.slice(-31);
     safeStorage.set("uberCambioHistorialJornadas", JSON.stringify(historial));
   } catch(err) { console.error("Error al guardar jornada:", err); }

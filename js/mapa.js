@@ -842,9 +842,18 @@ function verRutaHistorial(fechaStr) {
     inp.value = fechaStr; 
     puntosRutaActualGlobal = [];
     puntosRutaFechaCache = null;
+    
     const sl = document.getElementById("rutaSlider"); if(sl) sl.value = 100;
     const slF = document.getElementById("rutaSliderFull"); if(slF) slF.value = 100;
+    
+    // Forzamos el dibujado
     dibujarRecorridoEnMapa(fechaStr); 
+    
+    // Si aún así no se selecciona, comprobamos que haya puntos
+    if(!capaRecorridoActual){
+       mostrarToast("⚠️ No hay puntos GPS guardados para este día");
+       inp.value = "";
+    }
   }
   renderListaRutasHistorial();
 }

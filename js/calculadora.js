@@ -295,6 +295,7 @@ function calculate(){
   resultDiv.style.display="block";
 }
 
+
 function confirmTransaction(){
   if(!pendingTransaction){
     alert("Introduce un precio y el dinero recibido.");
@@ -307,13 +308,9 @@ function confirmTransaction(){
   const propina = pendingTransaction.tip || 0;
   const cambio = dado - precio - propina;
 
-  // 1. Actualizamos el stock
   for(let i=0;i<stock.length;i++) stock[i]+=pendingTransaction.incoming[i]-pendingTransaction.used[i];
-  
-  // 2. Actualizamos propinas
   if(pendingTransaction.tip>0){ totalTips+=pendingTransaction.tip; saveTips(); }
   
-  // 3. Actualizamos estadísticas
   statsOps.operations++;
   for(let i=0;i<denominations.length;i++){
     statsOps.received[i]+=pendingTransaction.incoming[i]||0;
@@ -322,9 +319,9 @@ function confirmTransaction(){
   saveStats();
   saveStock();
 
-  // 👇 AQUÍ ESTÁ EL CAMBIO. Añadimos estadoJornada y esViajeUber al historial 👇
+  // 👇 CORRECCIÓN: Usamos fechaLocalStr() para evitar el bug de UTC 👇
   añadirHistorialOp({ 
-    fecha: new Date().toISOString(), 
+    fecha: fechaLocalStr() + "T" + new Date().toTimeString().slice(0,8), 
     precio, 
     dado, 
     propina, 
@@ -336,7 +333,6 @@ function confirmTransaction(){
   if(typeof renderStockList === "function") renderStockList();
   if(typeof actualizarBotonCochePrincipal === "function") actualizarBotonCochePrincipal();
   
-  // 4. Limpiamos la pantalla para el siguiente viaje
   received=[];
   pendingTransaction=null;
   propinasDelCambio = {};
@@ -345,9 +341,7 @@ function confirmTransaction(){
   document.getElementById("tip").value="";
   document.getElementById("changeResult").style.display="none";
   updateReceived();
-  
   alert("¡Operación guardada!");
-  
   try { programarAvisosDeposito(); } catch(e){}
 }
 

@@ -830,6 +830,7 @@ function verRutaHistorial(fechaStr) {
   const inp = document.getElementById("fechaRutaInput"); if (!inp || !mapaInstance) return;
   
   if (inp.value === fechaStr && grupoRutaActual) { 
+    // Deseleccionar
     inp.value = ""; 
     if (grupoRutaActual) { mapaInstance.removeLayer(grupoRutaActual); grupoRutaActual = null; }
     capasSegmentosRuta = [];
@@ -839,20 +840,24 @@ function verRutaHistorial(fechaStr) {
     const sl = document.getElementById("rutaSlider"); if(sl) sl.value = 100;
     const slF = document.getElementById("rutaSliderFull"); if(slF) slF.value = 100;
   } else { 
+    // Seleccionar nueva ruta
     inp.value = fechaStr; 
     puntosRutaActualGlobal = [];
     puntosRutaFechaCache = null;
-    
     const sl = document.getElementById("rutaSlider"); if(sl) sl.value = 100;
     const slF = document.getElementById("rutaSliderFull"); if(slF) slF.value = 100;
     
-    // Forzamos el dibujado
-    dibujarRecorridoEnMapa(fechaStr); 
+    // 👇 COMPROBACIÓN CLAVE: Ver si realmente hay puntos grabados 👇
+    const claveMatched = "uberCambioRecorridoMatched_" + fechaStr;
+    let puntosStr = safeStorage.get(claveMatched);
+    let puntos = puntosStr ? JSON.parse(puntosStr) : obtenerRecorrido(fechaStr);
     
-    // Si aún así no se selecciona, comprobamos que haya puntos
-    if(!capaRecorridoActual){
-       mostrarToast("⚠️ No hay puntos GPS guardados para este día");
-       inp.value = "";
+    if (!puntos || puntos.length < 2) {
+       // Si hay menos de 2 puntos, no se puede dibujar una línea
+       mostrarToast("⚠️ No hay trayecto grabado de este día (el GPS no guardó la ruta)");
+       inp.value = ""; // Desmarcamos el día para que no parezca que está seleccionado
+    } else {
+       dibujarRecorridoEnMapa(fechaStr); 
     }
   }
   renderListaRutasHistorial();

@@ -614,31 +614,58 @@ function obtenerBotonEstadoHTML() {
 
   const hoy = fechaLocalStr();
   
-  // 1. Tiempo restante para el descanso (usando el tramo continuo, no el total del día)
-  const ahora = Date.now();
-  const segsContinuos = Math.floor((ahora - tiempoInicioTramoContinuo) / 1000);
-  const restante6h = (6 * 3600) - segsContinuos;
-  
-  let txtDescanso = "Completado";
-  if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
+  // Valores por defecto si no hay coche
+  let txtDescanso = "Libre";
+  let txtFin = "Libre";
 
-  // 2. Tiempo restante para el fin de jornada (usando el total del día)
-  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
-  const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
-  if (estadoApp === 'libre') sLibre += segsActuales;
-  if (estadoApp === 'ocupado') sOcupado += segsActuales;
-  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-  if (estadoApp === 'fuera') sFuera += segsActuales;
-  
-  const totalJornadaHoy = sLibre + sOcupado + sIncidencia + sFuera;
+  // Comprobamos si hoy es festivo (leyendo el calendario)
+  let esFestivoHoy = false;
+  try {
+    if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
+      esFestivoHoy = festivos.some(f => f.fecha === hoy && f.trabajado);
+    }
+  } catch(e){}
 
-  const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
-  const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
-  const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
-  
-  const restanteFin = segundosAvisoFin - totalJornadaHoy;
-  let txtFin = "Completado";
-  if (restanteFin > 0) txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
+  if (!tieneCoche) {
+    // Si no hay coche asignado, mostramos si es Festivo o Libre
+    txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
+    txtFin = esFestivoHoy ? "Festivo" : "Libre";
+  } else if (estadoApp !== 'offline') {
+    // Si hay coche y estamos trabajando, calculamos
+    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy;
+    const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
+    if (estadoApp === 'libre') sLibre += segsActuales;
+    if (estadoApp === 'ocupado') sOcupado += segsActuales;
+    
+    const tiempoEfectivoHoy = sLibre + sOcupado;
+    const restante6h = (6 * 3600) - tiempoEfectivoHoy;
+    
+    if (restante6h > 0) {
+      txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
+    } else {
+      txtDescanso = "Completado";
+    }
+
+    const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
+    const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
+    const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
+    
+    let sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
+    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+    if (estadoApp === 'fuera') sFuera += segsActuales;
+    const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
+    
+    const restanteFin = segundosAvisoFin - totalJornadaHoy;
+    if (restanteFin > 0) {
+      txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
+    } else {
+      txtFin = "Finalizado"; // 👈 Ahora pone Finalizado en vez de Completado
+    }
+  } else {
+    // Si está Offline pero con coche asignado (ej. ha terminado de trabajar)
+    txtDescanso = "Libre";
+    txtFin = "Libre";
+  }
 
   const viajesHoy = (typeof contarViajesDia === 'function') ? contarViajesDia(hoy) : 0;
   const kmsHoy = (typeof calcularKmsTotales === 'function') ? calcularKmsTotales(hoy) : "0.0";

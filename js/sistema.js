@@ -314,10 +314,16 @@ function abrirModalHistorialManual() {
   m.innerHTML = `
     <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;">
       <div style="font-size:16px;font-weight:900;color:#10b981;text-align:center;margin-bottom:16px;">📝 Añadir Viaje Manual</div>
+      
+      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px;">FECHA DEL VIAJE</div>
+      <input type="date" id="manFecha" value="${fechaLocalStr()}" style="width:100%;font-size:16px;font-weight:800;padding:10px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:12px;outline:none;">
+      
       <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px;">PRECIO (€)</div>
       <input type="number" id="manPrecio" placeholder="Ej. 14.50" style="width:100%;font-size:20px;font-weight:900;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:12px;outline:none;">
+      
       <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px;">PROPINA (€) - OPCIONAL</div>
       <input type="number" id="manPropina" placeholder="Ej. 1.00" style="width:100%;font-size:20px;font-weight:900;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#4ade80;margin-bottom:16px;outline:none;">
+      
       <div style="display:flex;gap:8px;">
         <button type="button" onclick="document.getElementById('modalHistManual').remove()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">Cancelar</button>
         <button type="button" onclick="guardarHistorialManual()" style="flex:1;background:#10b981;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✅ Guardar</button>
@@ -327,13 +333,18 @@ function abrirModalHistorialManual() {
 }
 
 function guardarHistorialManual() {
+  const fechaSeleccionada = document.getElementById("manFecha").value;
   const precio = Math.round(parseFloat(document.getElementById("manPrecio").value) * 100) || 0;
   const propina = Math.round(parseFloat(document.getElementById("manPropina").value) * 100) || 0;
+  
+  if (!fechaSeleccionada) { alert("Selecciona una fecha."); return; }
   if (precio <= 0) { alert("Escribe un precio válido."); return; }
   
   try {
+    const fechaCompleta = fechaSeleccionada + "T12:00:00"; 
+    
     añadirHistorialOp({ 
-      fecha: new Date().toISOString(), 
+      fecha: fechaCompleta, 
       precio, 
       dado: precio + propina, 
       propina, 
@@ -343,6 +354,10 @@ function guardarHistorialManual() {
       esManual: true
     });
     
+    if (typeof guardarJornadaEnHistorial === 'function') {
+       guardarJornadaEnHistorial(fechaSeleccionada); 
+    }
+
     document.getElementById('modalHistManual').remove();
     cerrarHistorialOps();
     abrirHistorialOpsPantalla();

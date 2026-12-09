@@ -1048,7 +1048,7 @@ async function detenerGeolocalizacion(){
     if(!Cap || !Cap.Plugins || !Cap.Plugins.BackgroundGeolocation) return;
     const BG = Cap.Plugins.BackgroundGeolocation;
 
-    guardarRecorridoActualForzado(); // 👈 GUARDADO INSTANTÁNEO
+    guardarRecorridoActualForzado();
 
     if(geoWatcherId){
       await BG.removeWatcher({ id: geoWatcherId });

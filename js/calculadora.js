@@ -319,10 +319,9 @@ function confirmTransaction(){
   saveStats();
   saveStock();
 
-  // 👇 GUARDADO BLINDADO 👇
   try {
     añadirHistorialOp({ 
-      fecha: new Date().toISOString(), // Formato universal
+      fecha: new Date().toISOString(), 
       precio, 
       dado, 
       propina, 
@@ -331,6 +330,10 @@ function confirmTransaction(){
       esViajeUber: (typeof estadoApp !== 'undefined' && estadoApp === 'ocupado'),
       esManual: false
     });
+
+    if (typeof guardarJornadaEnHistorial === 'function') {
+       guardarJornadaEnHistorial();
+    }
   } catch(e) {
     console.error("Error al guardar:", e);
     alert("⚠️ Error al guardar en el historial: " + e.message);

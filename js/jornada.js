@@ -591,55 +591,57 @@ function obtenerBotonEstadoHTML() {
 
   let crono = "00:00";
   const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);
+  const ahora = Date.now();
+  const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
   
   if (estadoApp !== 'offline' && tieneCoche) {
-    const segs = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-    const h = Math.floor(segs / 3600).toString().padStart(2, '0');
-    const m = Math.floor((segs % 3600) / 60).toString().padStart(2, '0');
+    const h = Math.floor(segsActuales / 3600).toString().padStart(2, '0');
+    const m = Math.floor((segsActuales % 3600) / 60).toString().padStart(2, '0');
     crono = `${h}:${m}`; 
   }
 
   const hoy = fechaLocalStr();
+  
+  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
+  
+  if (estadoApp === 'libre') sLibre += segsActuales;
+  if (estadoApp === 'ocupado') sOcupado += segsActuales;
+  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+  if (estadoApp === 'fuera') sFuera += segsActuales;
+
+  const tiempoEfectivoHoy = sLibre + sOcupado;
+  const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
+
   let txtDescanso = "Libre";
   let txtFin = "Libre";
-  let esFestivoHoy = false;
-  
-  try {
-    if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
-      esFestivoHoy = festivos.some(f => f.fecha === hoy && f.trabajado);
-    }
-  } catch(e){}
 
-  if (!tieneCoche) {
+  if (tiempoEfectivoHoy === 0 && totalJornadaHoy === 0) {
+    let esFestivoHoy = false;
+    try {
+      if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
+        esFestivoHoy = festivos.some(f => f.fecha === hoy && f.trabajado);
+      }
+    } catch(e){}
     txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
     txtFin = esFestivoHoy ? "Festivo" : "Libre";
-  } else if (estadoApp !== 'offline') {
-    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy;
-    const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-    if (estadoApp === 'libre') sLibre += segsActuales;
-    if (estadoApp === 'ocupado') sOcupado += segsActuales;
-    
-    const tiempoEfectivoHoy = sLibre + sOcupado;
+  } else {
     const restante6h = (6 * 3600) - tiempoEfectivoHoy;
-    
-    if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
-    else txtDescanso = "Completado";
+    if (restante6h > 0) {
+      txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
+    } else {
+      txtDescanso = "Completado";
+    }
 
     const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
     const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
     const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
     
-    let sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
-    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-    if (estadoApp === 'fuera') sFuera += segsActuales;
-    const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
-    
     const restanteFin = segundosAvisoFin - totalJornadaHoy;
-    if (restanteFin > 0) txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
-    else txtFin = "Finalizado";
-  } else {
-    txtDescanso = "Libre";
-    txtFin = "Libre";
+    if (restanteFin > 0) {
+      txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
+    } else {
+      txtFin = "Finalizado";
+    }
   }
 
   const viajesHoy = (typeof contarViajesDia === 'function') ? contarViajesDia(hoy) : 0;
@@ -715,34 +717,31 @@ function detenerJornada() {
   }
 }
 
-function guardarJornadaEnHistorial() {
+function guardarJornadaEnHistorial(fechaObjetivo = null) {
   try {
     const hoy = fechaLocalStr();
-    const ahora = Date.now();
+    const fechaCalculo = fechaObjetivo || hoy; 
     
-    // 1. Calculamos el tiempo EN VIVO del estado actual
+    const ahora = Date.now();
     const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
+    const sumarTiempoVivo = (fechaCalculo === hoy);
 
-    let sLibre = segundosLibreHoy;
-    let sOcupado = segundosOcupadoHoy;
-    let sIncidencia = segundosIncidenciaHoy;
-    let sDescanso = segundosDescansoHoy;
-    let sFuera = segundosFueraHoy;
-
-    // Sumamos el tiempo en vivo al estado correspondiente
-    if (estadoApp === 'libre') sLibre += segsActuales;
-    if (estadoApp === 'ocupado') sOcupado += segsActuales;
-    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-    if (estadoApp === 'descanso') sDescanso += segsActuales;
-    if (estadoApp === 'fuera') sFuera += segsActuales;
+    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
+    
+    if (sumarTiempoVivo) {
+      if (estadoApp === 'libre') sLibre += segsActuales;
+      if (estadoApp === 'ocupado') sOcupado += segsActuales;
+      if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+      if (estadoApp === 'descanso') sDescanso += segsActuales;
+      if (estadoApp === 'fuera') sFuera += segsActuales;
+    }
 
     let efectivoHoy = 0, propinasHoy = 0;
     try {
       const ops = (typeof loadHistorialOps === 'function') ? loadHistorialOps() : [];
       if (Array.isArray(ops)) {
         ops.forEach(op => {
-          // Comprobamos que la fecha empiece por el día de hoy (YYYY-MM-DD)
-          if (op && op.fecha && op.fecha.startsWith(hoy)) {
+          if (op && op.fecha && op.fecha.startsWith(fechaCalculo)) {
             efectivoHoy += (op.precio || 0);
             propinasHoy += (op.propina || 0);
           }
@@ -750,26 +749,21 @@ function guardarJornadaEnHistorial() {
       }
     } catch(e) {}
 
-    const kms = (typeof calcularKmsTotales === "function") ? calcularKmsTotales(hoy) : "0.00";
-    const viajes = (typeof contarViajesDia === "function") ? contarViajesDia(hoy) : 0;
+    const kms = (typeof calcularKmsTotales === "function") ? calcularKmsTotales(fechaCalculo) : "0.00";
+    const viajes = (typeof contarViajesDia === "function") ? contarViajesDia(fechaCalculo) : 0;
     
     const totalHorasApp = sLibre + sOcupado;
     const totalJornada = totalHorasApp + sIncidencia + sFuera;
 
-    // Si no hay nada de nada, no guardamos (para evitar días vacíos)
     if (totalJornada === 0 && sDescanso === 0 && efectivoHoy === 0 && propinasHoy === 0 && kms == 0 && viajes === 0) return;
 
-    const registroHoy = {
-      fecha: hoy, kms: parseFloat(kms), viajes: viajes, efectivo: efectivoHoy, propinas: propinasHoy,
-      totalUberOn: totalHorasApp, totalJornada, sLibre, sOcupado, sIncidencia, sDescanso, sFuera
-    };
+    const registroHoy = { fecha: fechaCalculo, kms: parseFloat(kms), viajes: viajes, efectivo: efectivoHoy, propinas: propinasHoy, totalUberOn: totalHorasApp, totalJornada, sLibre, sOcupado, sIncidencia, sDescanso, sFuera };
 
     let historial = [];
     try { const raw = safeStorage.get("uberCambioHistorialJornadas"); const parsed = raw ? JSON.parse(raw) : []; if (Array.isArray(parsed)) historial = parsed; } catch(e) {}
     
-    const idx = historial.findIndex(h => h && h.fecha === hoy);
+    const idx = historial.findIndex(h => h && h.fecha === fechaCalculo);
     if (idx >= 0) {
-      // Si ya existía, nos aseguramos de no sobreescribir con números más bajos
       const existing = historial[idx];
       registroHoy.sLibre = Math.max(existing.sLibre || 0, registroHoy.sLibre);
       registroHoy.sOcupado = Math.max(existing.sOcupado || 0, registroHoy.sOcupado);
@@ -780,6 +774,9 @@ function guardarJornadaEnHistorial() {
       registroHoy.totalJornada = registroHoy.totalUberOn + registroHoy.sIncidencia + registroHoy.sFuera;
       registroHoy.kms = Math.max(existing.kms || 0, registroHoy.kms);
       registroHoy.viajes = Math.max(existing.viajes || 0, registroHoy.viajes);
+      
+      registroHoy.efectivo = efectivoHoy;
+      registroHoy.propinas = propinasHoy;
       
       historial[idx] = registroHoy;
     } else {

@@ -358,12 +358,18 @@ function guardarHistorialManual() {
        guardarJornadaEnHistorial(fechaSeleccionada); 
     }
 
+    // 👇 AÑADE ESTA LÍNEA PARA ACTUALIZAR LAS NOTIFICACIONES 👇
+    if (typeof programarAvisosDeposito === 'function') {
+       programarAvisosDeposito();
+    }
+
     document.getElementById('modalHistManual').remove();
     cerrarHistorialOps();
     abrirHistorialOpsPantalla();
     mostrarToast("✅ Viaje añadido manualmente");
   } catch(e) { alert("Error al guardar: " + e.message); }
 }
+
 function cerrarHistorialOps(){ const m = document.getElementById("modalHistorialOps"); if(m) m.remove(); }
 function borrarHistorialOps(){ if(!confirm("¿Borrar TODO el historial de operaciones?\n\nNo afecta a propinas ni a la caja.")) return; saveHistorialOps([]); cerrarHistorialOps(); abrirHistorialOpsPantalla(); mostrarToast("🗑️ Historial borrado"); }
 

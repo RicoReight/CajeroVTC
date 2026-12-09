@@ -1032,19 +1032,23 @@ async function procesarRutaFinalDia() {
   }
 }
 
+function guardarRecorridoActualForzado() {
+  if(typeof cacheRecorridoHoy !== 'undefined' && cacheRecorridoHoy && typeof cacheFechaHoy !== 'undefined' && cacheFechaHoy){
+    try {
+      safeStorage.set(obtenerClaveRecorrido(cacheFechaHoy), JSON.stringify(cacheRecorridoHoy));
+      safeStorage.remove("uberCambioRecorridoMatched_" + cacheFechaHoy);
+      console.log("💾 Guardado forzado desde liberarCoche");
+    } catch(e){ console.warn("Error guardando recorrido forzado", e); }
+  }
+}
+
 async function detenerGeolocalizacion(){
   try {
     const Cap = window.Capacitor;
     if(!Cap || !Cap.Plugins || !Cap.Plugins.BackgroundGeolocation) return;
     const BG = Cap.Plugins.BackgroundGeolocation;
 
-    // 👇 FORZAR GUARDADO FINAL antes de apagar el GPS
-    if(cacheRecorridoHoy && cacheFechaHoy){
-      try {
-        safeStorage.set(obtenerClaveRecorrido(cacheFechaHoy), JSON.stringify(cacheRecorridoHoy));
-        console.log("💾 Guardado final de " + cacheRecorridoHoy.length + " puntos");
-      } catch(e){ console.warn("Error en guardado forzado:", e); }
-    }
+    guardarRecorridoActualForzado(); // 👈 GUARDADO INSTANTÁNEO
 
     if(geoWatcherId){
       await BG.removeWatcher({ id: geoWatcherId });
@@ -1054,9 +1058,7 @@ async function detenerGeolocalizacion(){
     geoActivo = false;
     safeStorage.set("uberCambioGeoActivo", "0");
     actualizarEstadoGeo();
-
     procesarRutaFinalDia();
-
   } catch(e){
     console.warn('Error deteniendo:', e);
     geoActivo = false;

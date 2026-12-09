@@ -319,16 +319,22 @@ function confirmTransaction(){
   saveStats();
   saveStock();
 
-  // 👇 CORRECCIÓN: Usamos fechaLocalStr() para evitar el bug de UTC 👇
-  añadirHistorialOp({ 
-    fecha: fechaLocalStr() + "T" + new Date().toTimeString().slice(0,8), 
-    precio, 
-    dado, 
-    propina, 
-    cambio,
-    estadoJornada: (typeof estadoApp !== 'undefined') ? estadoApp : "offline",
-    esViajeUber: (typeof estadoApp !== 'undefined' && estadoApp === 'ocupado')
-  });
+  // 👇 GUARDADO BLINDADO 👇
+  try {
+    añadirHistorialOp({ 
+      fecha: new Date().toISOString(), // Formato universal
+      precio, 
+      dado, 
+      propina, 
+      cambio,
+      estadoJornada: (typeof estadoApp !== 'undefined') ? estadoApp : "offline",
+      esViajeUber: (typeof estadoApp !== 'undefined' && estadoApp === 'ocupado'),
+      esManual: false
+    });
+  } catch(e) {
+    console.error("Error al guardar:", e);
+    alert("⚠️ Error al guardar en el historial: " + e.message);
+  }
 
   if(typeof renderStockList === "function") renderStockList();
   if(typeof actualizarBotonCochePrincipal === "function") actualizarBotonCochePrincipal();
@@ -342,6 +348,7 @@ function confirmTransaction(){
   document.getElementById("changeResult").style.display="none";
   updateReceived();
   alert("¡Operación guardada!");
+  
   try { programarAvisosDeposito(); } catch(e){}
 }
 

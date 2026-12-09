@@ -444,11 +444,10 @@ function liberarCoche(){
   cocheActual = ""; timestampSeleccionCoche = 0; saveCocheActual(); 
   renderPinesResultados(); actualizarBotonCochePrincipal(); mostrarToast("🔓 Coche liberado");
 
-  // 👇 AUTO-STOP GPS al liberar coche 👇
+  if (typeof guardarRecorridoActualForzado === 'function') guardarRecorridoActualForzado(); 
   if (typeof geoActivo !== 'undefined' && geoActivo && typeof detenerGeolocalizacion === 'function') {
     detenerGeolocalizacion();
   }
-
   if(typeof detenerJornada === 'function') detenerJornada();
 }
 

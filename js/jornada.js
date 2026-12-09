@@ -326,30 +326,30 @@ async function programarAvisosNativosJornada() {
 
 function cambiarEstadoApp(nuevoEstado) {
   cerrarMenuEstado();
+  const hoy = fechaLocalStr();
   
-  // 1. Si pulsas el mismo estado (ej. Ocupado -> Ocupado)
   if(estadoApp === nuevoEstado) {
-    if (nuevoEstado === 'ocupado' && typeof ultimaPosicion !== 'undefined' && ultimaPosicion) {
-      const hoy = fechaLocalStr();
-      let marcadores = {};
-      try { marcadores = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}"); } catch(e){}
-      if(!marcadores[hoy]) marcadores[hoy] = [];
-      marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'A', time: Date.now() });
-      safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
+    if (nuevoEstado === 'ocupado') {
+      let viajesHoy = parseInt(safeStorage.get("uberCambioViajes_" + hoy)) || 0;
+      safeStorage.set("uberCambioViajes_" + hoy, (viajesHoy + 1).toString());
       mostrarToast("🔄 Nuevo cliente en el mismo sitio");
+      if (typeof ultimaPosicion !== 'undefined' && ultimaPosicion) {
+        let marcadores = {};
+        try { marcadores = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}"); } catch(e){}
+        if(!marcadores[hoy]) marcadores[hoy] = [];
+        marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'A', time: Date.now() });
+        safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
+      }
       if(typeof renderResumenJornada === 'function') renderResumenJornada();
-      if(typeof actualizarMapaVisual === 'function') actualizarMapaVisual();
+      if(typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
     }
     return; 
   }
 
-  // 2. Gestión de puntos (A, B, D, I)
   if(typeof ultimaPosicion !== 'undefined' && ultimaPosicion) {
-    const hoy = fechaLocalStr();
     let marcadores = {};
     try { marcadores = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}"); } catch(e){}
     if(!marcadores[hoy]) marcadores[hoy] = [];
-
     if (nuevoEstado === 'ocupado' && estadoApp !== 'ocupado') {
       let esMismoSitio = false;
       if (marcadores[hoy].length > 0) {
@@ -360,40 +360,37 @@ function cambiarEstadoApp(nuevoEstado) {
         }
       }
       if (esMismoSitio) {
-        // Si es el mismo sitio, sumamos un viaje extra al contador
-        let viajesHoy = parseInt(safeStorage.get("uberCambioViajes_" + hoy)) || 0;
-        safeStorage.set("uberCambioViajes_" + hoy, (viajesHoy + 1).toString());
+        marcadores[hoy][marcadores[hoy].length - 1].tipo = 'A';
+        marcadores[hoy][marcadores[hoy].length - 1].time = Date.now(); 
         mostrarToast("📍 Mismo punto: Unificando recogida");
       } else {
         marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'A', time: Date.now() });
-        let viajesHoy = parseInt(safeStorage.get("uberCambioViajes_" + hoy)) || 0;
-        safeStorage.set("uberCambioViajes_" + hoy, (viajesHoy + 1).toString());
       }
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
     }
-
     if (estadoApp === 'ocupado' && nuevoEstado !== 'ocupado') {
       marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'B', time: Date.now() });
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
     }
-
-    // Punto de Descanso (D)
     if (estadoApp === 'descanso' && nuevoEstado !== 'descanso') {
       marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'D', time: Date.now() });
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
     }
-    
-    // Punto de Incidencia (I)
     if (estadoApp === 'incidencia' && nuevoEstado !== 'incidencia') {
       const duracion = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-      if (duracion >= 600) { // Solo si dura más de 10 min
+      if (duracion >= 600) { 
         marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'I', time: Date.now() });
         safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
       }
     }
   }
 
-  // 3. Cálculo de tiempos
+  // 👇 SUMA DE VIAJES INDEPENDIENTE DEL GPS 👇
+  if (nuevoEstado === 'ocupado' && estadoApp !== 'ocupado') {
+    let viajesHoy = parseInt(safeStorage.get("uberCambioViajes_" + hoy)) || 0;
+    safeStorage.set("uberCambioViajes_" + hoy, (viajesHoy + 1).toString());
+  }
+
   const ahora = Date.now();
   const segundosTranscurridos = Math.floor((ahora - tiempoInicioEstado) / 1000);
   
@@ -403,20 +400,17 @@ function cambiarEstadoApp(nuevoEstado) {
   if (estadoApp === 'descanso') segundosDescansoHoy += segundosTranscurridos;
   if (estadoApp === 'fuera') segundosFueraHoy += segundosTranscurridos;
 
-  const hoy = fechaLocalStr();
   safeStorage.set("uberCambioTiempoLibre_" + hoy, segundosLibreHoy);
   safeStorage.set("uberCambioTiempoOcupado_" + hoy, segundosOcupadoHoy);
   safeStorage.set("uberCambioTiempoIncidencia_" + hoy, segundosIncidenciaHoy);
   safeStorage.set("uberCambioTiempoDescanso_" + hoy, segundosDescansoHoy);
   safeStorage.set("uberCambioTiempoFuera_" + hoy, segundosFueraHoy);
 
-  // 4. Lógica de avisos de descanso
   if (nuevoEstado === 'descanso') {
     programarAvisoDescanso(); 
   } else if (estadoApp === 'descanso' && nuevoEstado !== 'descanso') {
     cancelarAvisoDescanso();  
   }
-
   if (nuevoEstado === 'descanso') {
     tiempoInicioTramoContinuo = Date.now();
     notificado6h = false;
@@ -434,9 +428,9 @@ function cambiarEstadoApp(nuevoEstado) {
   safeStorage.set("uberCambioNotificado6h", notificado6h ? "1" : "0");
   safeStorage.set("uberCambioNotificadoDescanso30m", notificadoDescanso30m ? "1" : "0");
 
-  // 5. Actualizar estado y UI
   estadoApp = nuevoEstado;
   tiempoInicioEstado = ahora;
+  safeStorage.set("uberCambioEstadoApp", estadoApp);
   safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
 
   mostrarToast("Estado cambiado a: " + estadoApp.toUpperCase());
@@ -446,9 +440,6 @@ function cambiarEstadoApp(nuevoEstado) {
   if(typeof actualizarMapaVisual === 'function') actualizarMapaVisual();
   if(typeof guardarJornadaEnHistorial === 'function') guardarJornadaEnHistorial();
 
-  // 👇 6. AUTO-GESTIÓN DEL GPS 👇
-  // Solo se enciende si tienes coche asignado Y el GPS está apagado.
-  // Los estados que encienden el GPS son: Libre, Ocupado, Incidencia y Fuera.
   if (typeof cocheActual !== 'undefined' && cocheActual) {
     if (nuevoEstado === 'libre' || nuevoEstado === 'ocupado' || nuevoEstado === 'incidencia') {
       if (typeof geoActivo !== 'undefined' && !geoActivo && typeof iniciarGeolocalizacion === 'function') {
@@ -456,8 +447,6 @@ function cambiarEstadoApp(nuevoEstado) {
       }
     }
   }
-
-  // Programar los avisos nativos
   programarAvisosNativosJornada();
 }
 
@@ -540,9 +529,7 @@ function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
 }
 
 function calcularKmsTotales(fechaStr) {
-  const claveMatched = "uberCambioRecorridoMatched_" + fechaStr;
-  let puntosStr = safeStorage.get(claveMatched);
-  let puntos = puntosStr ? JSON.parse(puntosStr) : obtenerRecorrido(fechaStr);
+  let puntos = (typeof obtenerRecorrido === 'function') ? obtenerRecorrido(fechaStr) : [];
   let kms = 0;
   for (let i = 1; i < puntos.length; i++) {
     kms += calcularDistanciaKm(puntos[i-1].lat, puntos[i-1].lon, puntos[i].lat, puntos[i].lon);
@@ -613,13 +600,10 @@ function obtenerBotonEstadoHTML() {
   }
 
   const hoy = fechaLocalStr();
-  
-  // Valores por defecto si no hay coche
   let txtDescanso = "Libre";
   let txtFin = "Libre";
-
-  // Comprobamos si hoy es festivo (leyendo el calendario)
   let esFestivoHoy = false;
+  
   try {
     if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
       esFestivoHoy = festivos.some(f => f.fecha === hoy && f.trabajado);
@@ -627,11 +611,9 @@ function obtenerBotonEstadoHTML() {
   } catch(e){}
 
   if (!tieneCoche) {
-    // Si no hay coche asignado, mostramos si es Festivo o Libre
     txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
     txtFin = esFestivoHoy ? "Festivo" : "Libre";
   } else if (estadoApp !== 'offline') {
-    // Si hay coche y estamos trabajando, calculamos
     let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy;
     const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
     if (estadoApp === 'libre') sLibre += segsActuales;
@@ -640,11 +622,8 @@ function obtenerBotonEstadoHTML() {
     const tiempoEfectivoHoy = sLibre + sOcupado;
     const restante6h = (6 * 3600) - tiempoEfectivoHoy;
     
-    if (restante6h > 0) {
-      txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
-    } else {
-      txtDescanso = "Completado";
-    }
+    if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
+    else txtDescanso = "Completado";
 
     const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
     const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
@@ -656,13 +635,9 @@ function obtenerBotonEstadoHTML() {
     const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
     
     const restanteFin = segundosAvisoFin - totalJornadaHoy;
-    if (restanteFin > 0) {
-      txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
-    } else {
-      txtFin = "Finalizado"; // 👈 Ahora pone Finalizado en vez de Completado
-    }
+    if (restanteFin > 0) txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
+    else txtFin = "Finalizado";
   } else {
-    // Si está Offline pero con coche asignado (ej. ha terminado de trabajar)
     txtDescanso = "Libre";
     txtFin = "Libre";
   }
@@ -672,12 +647,10 @@ function obtenerBotonEstadoHTML() {
 
   return `
     <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
-      
       <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
         <span style="font-size: 18px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap;">${texto}</span>
         <span style="font-size: 20px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 10px;">${crono}</span>
       </div>
-      
       <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.15); padding: 6px 10px; border-radius: 8px;">
         <div style="display:flex; flex-direction:column; align-items:flex-start;">
           <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">Faltan para descanso</span>
@@ -689,12 +662,10 @@ function obtenerBotonEstadoHTML() {
           <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtFin}</span>
         </div>
       </div>
-
       <div style="font-size: 12px; color: #fff; font-weight: 700; display: flex; justify-content: space-between;">
         <span>🛣️ ${kmsHoy} km</span>
         <span>📍 ${viajesHoy} viajes</span>
       </div>
-
     </div>`;
 }
 

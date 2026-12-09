@@ -1064,3 +1064,31 @@ setInterval(() => {
     if (typeof programarAvisosNativosJornada === 'function') programarAvisosNativosJornada();
   }
 }, 60000);
+
+// 👇 GUARDADO DE SEGURIDAD CADA MINUTO 👇
+setInterval(() => {
+  const hoy = fechaLocalStr();
+  if (estadoApp !== 'offline' && typeof cocheActual !== 'undefined' && cocheActual) {
+    // Guardamos en memoria el tiempo transcurrido en el estado actual
+    const ahora = Date.now();
+    const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
+    
+    let sLibre = segundosLibreHoy;
+    let sOcupado = segundosOcupadoHoy;
+    let sIncidencia = segundosIncidenciaHoy;
+    let sDescanso = segundosDescansoHoy;
+    let sFuera = segundosFueraHoy;
+
+    if (estadoApp === 'libre') sLibre += segsActuales;
+    if (estadoApp === 'ocupado') sOcupado += segsActuales;
+    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+    if (estadoApp === 'descanso') sDescanso += segsActuales;
+    if (estadoApp === 'fuera') sFuera += segsActuales;
+
+    safeStorage.set("uberCambioTiempoLibre_" + hoy, sLibre);
+    safeStorage.set("uberCambioTiempoOcupado_" + hoy, sOcupado);
+    safeStorage.set("uberCambioTiempoIncidencia_" + hoy, sIncidencia);
+    safeStorage.set("uberCambioTiempoDescanso_" + hoy, sDescanso);
+    safeStorage.set("uberCambioTiempoFuera_" + hoy, sFuera);
+  }
+}, 60000);

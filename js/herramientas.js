@@ -487,13 +487,29 @@ function actualizarBotonCochePrincipal(){
     target.parentNode.insertBefore(widget, target);
   }
 
-  // --- COCHE ---
+  // --- COCHE CON ICONOS ---
   let carHtml = "";
   if(cocheActual){
+    const cocheData = pinesLista.find(x => x.mat === cocheActual);
+    const cb = cocheData ? cocheData.combustible : false;
+    const pb = cocheData ? cocheData.pinturaBarca : false;
+    const sp = cocheData ? cocheData.sinPeaje : false;
+    
+    const svgCombustible = !cb ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M3 22V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v18"/><path d="M3 13h10"/><path d="M13 8h2a2 2 0 0 1 2 2v6a2 2 0 0 0 4 0V9l-3-3"/></svg>` : "";
+    const svgBarca = pb ? `<svg viewBox="0 0 20 13" width="14" height="10" style="vertical-align:middle; border-radius:2px; box-shadow:0 0 0 1px rgba(255,255,255,0.35);"><rect width="20" height="13" fill="#004d98"/><rect x="4" width="4" height="13" fill="#a50044"/><rect x="12" width="4" height="13" fill="#a50044"/></svg>` : "";
+    const svgSinPeaje = sp ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M2 20 V10 L6 6 L10 10 V20"/><path d="M14 20 V9"/><path d="M14 9 L22 5"/><path d="M1 20 H23"/></svg>` : "";
+    
+    let iconosHtml = "";
+    if(!cb || pb || sp) {
+      iconosHtml = `<div style="display: flex; gap: 6px; align-items: center; border-left: 1px solid rgba(255,255,255,0.2); padding-left: 8px; margin-left: 2px;">${svgCombustible}${svgBarca}${svgSinPeaje}</div>`;
+    }
+    
+    // 👇 AQUÍ ESTÁ LA CORRECCIÓN: Se incluye ${iconosHtml} en el HTML 👇
     carHtml = `
       <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: linear-gradient(135deg, #064e3b, #065f46); border: 1px solid #10b981; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
         <span style="font-size: 16px;">🚗</span>
         <span style="font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cocheActual}</span>
+        ${iconosHtml}
       </div>`;
   } else {
     carHtml = `
@@ -503,7 +519,7 @@ function actualizarBotonCochePrincipal(){
       </div>`;
   }
 
-  // --- MAPA, AUDIO Y CAMPANA (Mismo tamaño) ---
+  // --- MAPA, AUDIO Y CAMPANA ---
   const btnStyle = "width: 44px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; flex-shrink: 0;";
   
   const mapaHtml = `<button onclick="abrirMapaPantalla()" style="${btnStyle} background:#1e293b; border:1px solid #475569; color:#38bdf8;">🗺️</button>`;

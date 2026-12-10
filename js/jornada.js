@@ -99,7 +99,6 @@ function abrirMenuEstado() {
     document.body.appendChild(drawer);
   }
 
-  // Calculamos los tiempos (igual que antes)
   let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
   const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
   
@@ -118,7 +117,6 @@ function abrirMenuEstado() {
   const horasApp = sLibre + sOcupado;
   const jornadaTotal = horasApp + sIncidencia + sFuera;
 
-  // Comprobamos si el GPS está activo para pintar los botones
   const gpsOn = (typeof geoActivo !== 'undefined' && geoActivo);
   const btnIniciarStyle = gpsOn 
     ? "background:#1e293b; color:#475569; border:1px solid #334155; cursor:not-allowed;"
@@ -165,18 +163,21 @@ function abrirMenuEstado() {
       <button onclick="cambiarEstadoApp('descanso')" style="width:100%;padding:14px;margin-bottom:8px;border-radius:10px;border:none;background:#a855f7;color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 10px rgba(168,85,247,0.3);">🟣 DESCANSO (Pausa)</button>
       <button onclick="cambiarEstadoApp('fuera')" style="width:100%;padding:14px;margin-bottom:16px;border-radius:10px;border:none;background:#475569;color:#fff;font-weight:900;font-size:15px;cursor:pointer;">⚫ FUERA DE LA APP (Extras)</button>
 
-      <!-- 👇 NUEVOS BOTONES DE GPS AL FINAL DEL MENÚ 👇 -->
       <div style="border-top: 1px solid #334155; padding-top: 16px; margin-top: 8px;">
         <div style="font-size:11px; color:#64748b; font-weight:800; text-align:center; margin-bottom:8px;">CONTROL DE RASTREO GPS</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
           <button onclick="iniciarGeolocalizacion(); cerrarMenuEstado();" ${gpsOn ? 'disabled' : ''} style="width:100%; padding:12px; border-radius:10px; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; gap:6px; ${btnIniciarStyle}">▶ INICIAR</button>
           <button onclick="detenerGeolocalizacion(); cerrarMenuEstado();" ${!gpsOn ? 'disabled' : ''} style="width:100%; padding:12px; border-radius:10px; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; gap:6px; ${btnDetenerStyle}">⏹ DETENER</button>
         </div>
       </div>
-      <!-- Botón de Cambio de Coche -->
-      <button onclick="cerrarMenuEstado(); if(typeof abrirPinesPantalla === 'function') abrirPinesPantalla();" style="width:100%; padding:12px; margin-bottom:16px; border-radius:10px; border:1px solid #475569; background:#1e293b; color:#fff; font-weight:800; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
-        🚗 CAMBIAR COCHE
-      </button>
+
+      <!-- 👇 NUEVO BOTÓN DE FINALIZAR JORNADA 👇 -->
+      <div style="border-top: 1px solid #334155; padding-top: 16px; margin-top: 12px;">
+        <button onclick="finalizarJornadaCompleta()" style="width:100%; padding:14px; border-radius:10px; border:none; background:linear-gradient(135deg,#dc2626,#991b1b); color:#fff; font-weight:900; font-size:15px; cursor:pointer; box-shadow:0 4px 10px rgba(220,38,38,0.4); display:flex; align-items:center; justify-content:center; gap:8px;">
+          🏁 FINALIZAR JORNADA
+        </button>
+        <div style="font-size:10px; color:#64748b; text-align:center; margin-top:6px; font-weight:700;">Detiene el GPS y libera el coche automáticamente</div>
+      </div>
 
     </div>
   `;
@@ -615,7 +616,16 @@ function obtenerBotonEstadoHTML() {
   let txtDescanso = "Libre";
   let txtFin = "Libre";
 
-  if (tiempoEfectivoHoy === 0 && totalJornadaHoy === 0) {
+  // 👇 NUEVA LÓGICA: Si estamos en descanso, mostramos cuenta atrás de 30min 👇
+  if (estadoApp === 'descanso') {
+    const restanteDescanso = (30 * 60) - segsActuales; // 30 minutos en segundos
+    if (restanteDescanso > 0) {
+      txtDescanso = `Te quedan ${Math.ceil(restanteDescanso / 60)}min`;
+    } else {
+      txtDescanso = "Completado";
+    }
+  } else if (tiempoEfectivoHoy === 0 && totalJornadaHoy === 0) {
+    // Si no hemos trabajado NADA en el día, mostramos Festivo o Libre
     let esFestivoHoy = false;
     try {
       if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
@@ -625,6 +635,7 @@ function obtenerBotonEstadoHTML() {
     txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
     txtFin = esFestivoHoy ? "Festivo" : "Libre";
   } else {
+    // Si ya hemos trabajado algo, calculamos el restante para las 6h
     const restante6h = (6 * 3600) - tiempoEfectivoHoy;
     if (restante6h > 0) {
       txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
@@ -655,7 +666,7 @@ function obtenerBotonEstadoHTML() {
       </div>
       <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.15); padding: 6px 10px; border-radius: 8px;">
         <div style="display:flex; flex-direction:column; align-items:flex-start;">
-          <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">Faltan para descanso</span>
+          <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">${estadoApp === 'descanso' ? 'Tiempo de descanso' : 'Faltan para descanso'}</span>
           <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtDescanso}</span>
         </div>
         <div style="width: 1px; background: rgba(255,255,255,0.2); margin: 0 8px;"></div>
@@ -982,6 +993,34 @@ function abrirDetalleJornada(fechaStr) {
     </div>`;
   document.body.appendChild(m);
   m.addEventListener("click", e => { if(e.target === m) m.remove(); });
+}
+
+async function finalizarJornadaCompleta() {
+  if (!confirm("¿Finalizar la jornada actual?\n\nSe guardará la ruta del día y se liberará el coche.")) return;
+  
+  // 1. Detenemos el GPS para guardar la ruta
+  if (typeof guardarRecorridoActualForzado === 'function') guardarRecorridoActualForzado();
+  if (typeof detenerGeolocalizacion === 'function' && typeof geoActivo !== 'undefined' && geoActivo) {
+    detenerGeolocalizacion();
+  }
+  
+  // 2. Detenemos la jornada y guardamos el resumen
+  if (typeof detenerJornada === 'function') {
+    detenerJornada();
+  }
+  
+  // 3. Liberamos el coche automáticamente
+  if (typeof cocheActual !== 'undefined' && cocheActual) {
+    cocheActual = ""; 
+    timestampSeleccionCoche = 0; 
+    if (typeof saveCocheActual === 'function') saveCocheActual();
+    if (typeof renderPinesResultados === 'function') renderPinesResultados();
+    if (typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
+  }
+  
+  // 4. Cerramos el menú si está abierto
+  cerrarMenuEstado();
+  mostrarToast("🏁 Jornada finalizada y coche liberado");
 }
 
 setInterval(() => {

@@ -260,9 +260,9 @@ async function programarAvisosNativosJornada() {
     if(!Cap || !Cap.Plugins || !Cap.Plugins.LocalNotifications) return;
     const LN = Cap.Plugins.LocalNotifications;
     
-    // 1. CANCELAR CUALQUIER AVISO ANTERIOR
+    // 1. CANCELAR CUALQUIER AVISO ANTERIOR DE JORNADA
     const pending = await LN.getPending();
-    const aBorrar = pending.notifications.filter(n => n.id === 800002 || n.id === 800003);
+    const aBorrar = pending.notifications.filter(n => n.id >= 800000 && n.id < 900000);
     if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
 
     if(estadoApp === 'offline' || estadoApp === 'fuera') return;
@@ -285,8 +285,8 @@ async function programarAvisosNativosJornada() {
 
     const notificacionesAProgramar = [];
 
-    // A) AVISO DE 6 HORAS
-    const objetivo6h = 20700; // 5h 45m
+    // --- A) AVISO DE 6 HORAS (15 min antes = 5h 45m) ---
+    const objetivo6h = 20700; 
     const restante6h = objetivo6h - tiempoEfectivoHoy;
     
     if (restante6h > 0 && !notificado6h) {
@@ -300,7 +300,7 @@ async function programarAvisosNativosJornada() {
       });
     }
 
-    // B) AVISO DE FIN DE JORNADA
+    // --- B) AVISO DE FIN DE JORNADA ---
     const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
     const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
     const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
@@ -321,6 +321,7 @@ async function programarAvisosNativosJornada() {
 
     if (notificacionesAProgramar.length > 0) {
       await LN.schedule({ notifications: notificacionesAProgramar });
+      console.log("⏰ Notificaciones programadas correctamente");
     }
   } catch(e) { console.warn("Error programando avisos nativos", e); }
 }
@@ -451,72 +452,6 @@ function cambiarEstadoApp(nuevoEstado) {
   programarAvisosNativosJornada();
 }
 
-/* ==================== VIGILANTE DE AVISOS (Se ejecuta cada minuto) ==================== */
-setInterval(() => {
-  const ahora = Date.now();
-  
-  // 1. Aviso de 15 min antes de las 6 Horas continuas
-  if ((estadoApp === 'libre' || estadoApp === 'ocupado') && !notificado6h) {
-    const diffHoras = (ahora - tiempoInicioTramoContinuo) / (1000 * 60 * 60);
-    
-    if (diffHoras >= 5.75) { // 5h 45m
-      notificado6h = true;
-      safeStorage.set("uberCambioNotificado6h", "1");
-      
-      const acciones = [
-        { id: 'libre', title: '🟢 Modo Libre' },
-        { id: 'fuera', title: '⚫ Fuera APP' }
-      ];
-
-      if (estadoApp === 'ocupado') {
-        lanzarNotificacionJornada("⚠️ Recuerda descansar", "Estás a punto de llegar a las 6 horas. Recuerda hacer descanso después de este viaje.", acciones);
-      } else {
-        lanzarNotificacionJornada("⏰ Te quedan 15 minutos", "Llevas casi 6 horas seguidas. Por favor, activa el modo Descanso para cumplir con la normativa.", acciones);
-      }
-    }
-  }
-  
-  // 2. Aviso de Fin de Jornada (Configurable)
-  const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);
-  let notificadoFinJornada = safeStorage.get("uberCambioNotificadoFinJornada") === "1";
-
-  if (tieneCoche && estadoApp !== 'offline' && !notificadoFinJornada) {
-    // Calculamos el total actual
-    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
-    const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
-    
-    if (estadoApp === 'libre') sLibre += segsActuales;
-    if (estadoApp === 'ocupado') sOcupado += segsActuales;
-    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-    if (estadoApp === 'descanso') sDescanso += segsActuales;
-    if (estadoApp === 'fuera') sFuera += segsActuales;
-
-    // Jornada total SIN contar el descanso
-    const totalJornada = sLibre + sOcupado + sIncidencia + sFuera;
-
-    // 👇 LEEMOS LA HORA CONFIGURADA (Por defecto 06:30) 👇
-    const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
-    const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
-    const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
-
-    if (totalJornada >= segundosAvisoFin) { 
-      safeStorage.set("uberCambioNotificadoFinJornada", "1");
-      
-      const acciones = [
-        { id: 'libre', title: '🟢 Modo Libre' },
-        { id: 'fuera', title: '⚫ Fuera APP' }
-      ];
-
-      const textoTiempo = `Llevas ${hhAviso}h y ${mmAviso}m de jornada total.`;
-
-      if (estadoApp === 'ocupado') {
-        lanzarNotificacionJornada("⏰ Hora de plegar", `${textoTiempo} Termina este viaje y ve pensando en cerrar el día.`, acciones);
-      } else {
-        lanzarNotificacionJornada("⏰ Hora de plegar", `${textoTiempo} Ve pensando en ir a incidencias y cerrar el día.`, acciones);
-      }
-    }
-  }
-}, 60000);
 
 /* ==================== CÁLCULOS DE LA JORNADA ==================== */
 

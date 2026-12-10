@@ -325,7 +325,7 @@ async function programarAvisosNativosJornada() {
     }
   } catch(e) { console.warn("Error programando avisos nativos", e); }
 }
-
+e
 function cambiarEstadoApp(nuevoEstado) {
   cerrarMenuEstado();
   const hoy = fechaLocalStr();

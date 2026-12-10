@@ -251,7 +251,11 @@ async function abrirMapaPantalla(){
   cont.innerHTML = `
     <div id="geoEstadoBadge" style="text-align:center;margin-bottom:12px;padding:14px;border-radius:12px;border:2px solid #475569;background:linear-gradient(135deg,#1e293b,#0f172a);color:#94a3b8;font-size:15px;font-weight:900;letter-spacing:0.5px;transition:all 0.3s">⚫ RASTREO DETENIDO<div style='font-size:11px;font-weight:600;color:#94a3b8;margin-top:4px'>Pulsa INICIAR para empezar</div></div>
     <div id="resumenJornadaBox" style="display:flex; justify-content:center; gap:8px; margin-bottom:12px;"></div>
-    
+    <div style="margin-bottom:12px;">
+      <button type="button" onclick="abrirZonasCalientes()" style="width:100%;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 10px rgba(234,88,12,0.3);display:flex;align-items:center;justify-content:center;gap:8px;">
+        🔥 VER ZONAS CALIENTES (Demanda)
+      </button>
+    </div>
     <div id="mapaWrapper" style="position:relative; margin-bottom:12px; transition:all 0.3s;">
       <div id="mapa-leaflet" style="width:100%;height:50vh;min-height:300px;border-radius:12px;background:#1e293b;border:1px solid #334155;"></div>
       <button type="button" onclick="toggleFullscreenMapa()" style="position:absolute;right:10px;top:10px;z-index:500;width:40px;height:40px;border-radius:8px;background:rgba(30,41,59,0.8);backdrop-filter:blur(4px);border:1px solid #475569;color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;">⛶</button>
@@ -1186,4 +1190,97 @@ function togglePlayRuta() {
       
     }, 100);
   }
+}
+
+/* ==================== ZONAS CALIENTES (DEMANDA) ==================== */
+
+function obtenerZonasCalientes() {
+  let puntosA = [];
+  // 1. Extraer todos los puntos de recogida (A) del historial
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("uberCambioMarcadoresViajes")) {
+      try {
+        const marcadores = JSON.parse(localStorage.getItem(k));
+        Object.values(marcadores).forEach(dia => {
+          if(Array.isArray(dia)){
+            dia.forEach(p => {
+              if (p.tipo === 'A') puntosA.push({ lat: p.lat, lon: p.lon });
+            });
+          }
+        });
+      } catch(e){}
+    }
+  }
+
+  // 2. Agrupar puntos cercanos (Clustering básico)
+  let clusters = [];
+  puntosA.forEach(p => {
+    let encontrado = false;
+    for (let c of clusters) {
+      // Calculamos distancia en metros
+      const dist = (typeof calcularDistanciaAproxMetros === 'function') 
+        ? calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) 
+        : 9999;
+        
+      if (dist < 300) { // Si está a menos de 300m, es la misma zona
+        c.count++;
+        // Actualizamos el centro de la zona para que sea la media
+        c.lat = (c.lat + p.lat) / 2; 
+        c.lon = (c.lon + p.lon) / 2;
+        encontrado = true;
+        break;
+      }
+    }
+    if (!encontrado) {
+      clusters.push({ lat: p.lat, lon: p.lon, count: 1 });
+    }
+  });
+
+  // 3. Ordenar de mayor a menor demanda y devolver el Top 5
+  clusters.sort((a,b) => b.count - a.count);
+  return clusters.slice(0, 5);
+}
+
+function abrirEnGoogleMaps(lat, lon) {
+  // Este enlace universal abre la app de Google Maps directamente en modo navegación
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+  window.open(url, '_blank');
+}
+
+function abrirZonasCalientes() {
+  const zonas = obtenerZonasCalientes();
+  if (zonas.length === 0) {
+    mostrarToast("⚠️ Aún no hay suficientes datos de recogidas.");
+    return;
+  }
+
+  const m = document.createElement("div");
+  m.id = "modalZonasCalientes";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
+  
+  let html = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155;max-height:85vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div style="font-size:16px;font-weight:900;color:#f59e0b;">🔥 ZONAS CALIENTES</div>
+      <button onclick="document.getElementById('modalZonasCalientes').remove()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
+    </div>
+    <div style="font-size:12px;color:#94a3b8;margin-bottom:16px;line-height:1.4;">Basado en tus recogidas de clientes. Aquí es donde más demanda tienes:</div>`;
+
+  zonas.forEach((z, idx) => {
+    html += `
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:14px;font-weight:900;color:#fff;">Zona ${idx + 1}</div>
+          <div style="font-size:12px;color:#38bdf8;font-weight:700;margin-top:2px;">📍 ${z.count} recogidas</div>
+        </div>
+        <button onclick="abrirEnGoogleMaps(${z.lat}, ${z.lon})" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:10px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(16,185,129,0.3);">
+          📍 Ir en Google Maps
+        </button>
+      </div>`;
+  });
+
+  html += `</div>`;
+  m.innerHTML = html;
+  document.body.appendChild(m);
+  m.addEventListener("click", e => { if(e.target === m) m.remove(); });
 }

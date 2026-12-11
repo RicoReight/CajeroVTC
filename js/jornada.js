@@ -813,7 +813,6 @@ function renderJornadaHistorial() {
   let historial = [];
   try { const raw = safeStorage.get("uberCambioHistorialJornadas"); const parsed = raw ? JSON.parse(raw) : []; if (Array.isArray(parsed)) historial = parsed; } catch(e) { historial = []; }
 
-  // Filtro para ocultar días en 0 (residuos del bug antiguo)
   historial = historial.filter(h => {
     if(!h) return false;
     const totalT = (h.sLibre||0) + (h.sOcupado||0) + (h.sIncidencia||0) + (h.sDescanso||0) + (h.sFuera||0);
@@ -833,15 +832,40 @@ function renderJornadaHistorial() {
       const fechaBonita = p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dia.fecha;
       
       const coches = obtenerCochesDelDia(dia.fecha);
-      const txtCoches = coches.length > 0 ? coches.join(" > ") : "";
       
+      // 👇 COMPROBAMOS SI HAY CHECKLIST/VIDEO PARA ESTE DÍA 👇
+      let cochesHtml = "";
+      if (coches.length > 0) {
+        coches.forEach(mat => {
+          let tieneVideo = false;
+          let tieneChecks = false;
+          try {
+            const checkData = safeStorage.get("uberCambioCheck_" + dia.fecha + "_" + mat);
+            if(checkData) {
+              const parsed = JSON.parse(checkData);
+              if(parsed.video) tieneVideo = true;
+              if(parsed.checks && (parsed.checks.sucio || parsed.checks.rayones || parsed.checks.golpes || parsed.checks.combustible)) tieneChecks = true;
+            }
+          } catch(e){}
+
+          const iconoAviso = tieneVideo ? "📹" : (tieneChecks ? "⚠️" : "📋");
+          const colorAviso = tieneVideo ? "#38bdf8" : (tieneChecks ? "#ef4444" : "#64748b");
+
+          cochesHtml += `
+            <button onclick="event.stopPropagation(); abrirChecklistCoche('${mat}', '${dia.fecha}')" style="background:#1e293b; border:1px solid ${colorAviso}; border-radius:6px; padding:4px 8px; color:#fff; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-right:4px; margin-top:4px;">
+              🚗 ${mat} <span style="color:${colorAviso}; font-size:14px;">${iconoAviso}</span>
+            </button>
+          `;
+        });
+      }
+
       html += `
       <div onclick="abrirDetalleJornada('${dia.fecha}')" style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px; margin-bottom:12px; cursor:pointer; transition:all 0.2s;" onmouseover="this.style.borderColor='#38bdf8'" onmouseout="this.style.borderColor='#334155'">
         
         <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:10px;">
           <div>
             <div style="font-size:16px;font-weight:900;color:#38bdf8;">📅 ${fechaBonita}</div>
-            ${txtCoches ? `<div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:4px;background:#0f172a;padding:2px 6px;border-radius:4px;display:inline-block;">🚗 ${txtCoches}</div>` : ''}
+            <div style="margin-top:4px;">${cochesHtml}</div>
           </div>
           <div style="font-size:12px;font-weight:800;color:#4ade80;background:#064e3b;padding:4px 8px;border-radius:6px;">🛣️ ${dia.kms || 0} km</div>
         </div>

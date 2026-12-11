@@ -1720,7 +1720,8 @@ function abrirChecklistCoche(mat, fecha) {
         ${datos.video ? `
           <div style="font-size:12px; color:#10b981; font-weight:800; margin-bottom:8px;">✅ Vídeo guardado el ${new Date(datos.video.fecha).toLocaleTimeString()}</div>
           <div style="display:flex; gap:6px;">
-            <button onclick="window.open('${datos.video.uri}', '_blank')" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #3b82f6; padding:8px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">▶ Ver Vídeo</button>
+            <!-- 👇 AQUÍ LLAMAMOS A reproducirVideo 👇 -->
+            <button onclick="reproducirVideo('${mat}', '${fecha}')" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #3b82f6; padding:8px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">▶ Ver Vídeo</button>
             <button onclick="borrarVideoCoche('${mat}', '${fecha}')" style="background:#7f1d1d; color:#fca5a5; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">🗑️</button>
           </div>
         ` : `
@@ -1760,26 +1761,58 @@ function guardarChecklistCoche(mat) {
   mostrarToast("✅ Checklist guardado");
 }
 
-function subirVideoCoche(e, mat) {
+async function subirVideoCoche(e, mat, fecha) {
   const file = e.target.files && e.target.files[0];
   if(!file) return;
   
-  const uri = URL.createObjectURL(file);
-  const hoy = fechaLocalStr();
-  const clave = "uberCambioCheck_" + hoy + "_" + mat;
-  
-  let datos = { checks: {}, video: null };
-  try {
-    const guardado = safeStorage.get(clave);
-    if(guardado) datos = JSON.parse(guardado);
-  } catch(e){}
+  const clave = "uberCambioCheck_" + fecha + "_" + mat;
+  mostrarToast("⏳ Guardando vídeo...");
 
-  datos.video = { uri: uri, fecha: new Date().toISOString() };
-  safeStorage.set(clave, JSON.stringify(datos));
-  
-  mostrarToast("✅ Vídeo guardado para hoy");
-  document.getElementById('modalChecklistCoche').remove();
-  abrirChecklistCoche(mat);
+  const fileName = `video_${fecha}_${mat}_${Date.now()}.mp4`;
+
+  try {
+    const Cap = window.Capacitor;
+    let uriGuardado = "";
+    
+    if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
+      const Fs = Cap.Plugins.Filesystem;
+      // Leer archivo como base64
+      const base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      
+      const result = await Fs.writeFile({
+        path: 'Documents/CambioVTC/videos/' + fileName,
+        data: base64Data,
+        directory: 'DOCUMENTS',
+        recursive: true
+      });
+      uriGuardado = result.uri;
+    } else {
+      // En web (sin Capacitor), usamos un Blob temporal
+      uriGuardado = URL.createObjectURL(file);
+    }
+
+    let datos = { checks: {}, video: null };
+    try {
+      const guardado = safeStorage.get(clave);
+      if(guardado) datos = JSON.parse(guardado);
+    } catch(e){}
+
+    datos.video = { uri: uriGuardado, path: fileName, fecha: new Date().toISOString() };
+    safeStorage.set(clave, JSON.stringify(datos));
+    
+    mostrarToast("✅ Vídeo guardado correctamente");
+    document.getElementById('modalChecklistCoche').remove();
+    abrirChecklistCoche(mat, fecha);
+    
+  } catch(err) {
+    console.error(err);
+    mostrarToast("❌ Error al guardar el vídeo");
+  }
 }
 
 function borrarVideoCoche(mat) {
@@ -1799,4 +1832,48 @@ function borrarVideoCoche(mat) {
   document.getElementById('modalChecklistCoche').remove(); 
   abrirChecklistCoche(mat);
   mostrarToast("🗑️ Vídeo borrado");
+}
+
+async function reproducirVideo(mat, fecha) {
+  const clave = "uberCambioCheck_" + fecha + "_" + mat;
+  let datos = null;
+  try { datos = JSON.parse(safeStorage.get(clave)); } catch(e){}
+  
+  if(!datos || !datos.video) return;
+
+  const m = document.createElement("div");
+  m.id = "modalVideoPlayer";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;";
+  
+  let videoUrl = datos.video.uri;
+  
+  // Si el vídeo fue guardado con Capacitor Filesystem, lo leemos como Base64
+  if(datos.video.path) {
+    try {
+      const Cap = window.Capacitor;
+      if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
+        mostrarToast("⏳ Cargando vídeo...");
+        const Fs = Cap.Plugins.Filesystem;
+        const res = await Fs.readFile({
+          path: 'Documents/CambioVTC/videos/' + datos.video.path,
+          directory: 'DOCUMENTS'
+        });
+        if(res && res.data) {
+          videoUrl = "data:video/mp4;base64," + res.data;
+        }
+      }
+    } catch(e) {
+      console.warn("Error leyendo archivo:", e);
+    }
+  }
+
+  m.innerHTML = `
+    <video id="player" controls autoplay playsinline style="max-width:100%; max-height:80vh; border-radius:12px; border:1px solid #334155; background:#000;">
+      <source src="${videoUrl}" type="video/mp4">
+      Tu móvil no soporta este formato de vídeo.
+    </video>
+    <button onclick="document.getElementById('modalVideoPlayer').remove(); document.getElementById('player').pause();" style="margin-top:16px; background:#334155; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">✖ Cerrar Vídeo</button>
+  `;
+  
+  document.body.appendChild(m);
 }

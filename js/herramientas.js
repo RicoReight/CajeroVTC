@@ -505,13 +505,6 @@ function actualizarBotonCochePrincipal(){
     
     let btnChecklist = `<button onclick="abrirChecklistCoche('${cocheActual}')" style="background:#334155; border:none; color:#f8fafc; border-radius:6px; padding:4px 8px; font-size:12px; font-weight:900; cursor:pointer; margin-left:6px; display:flex; align-items:center; gap:4px;">📋</button>`;
     
-    carHtml = `
-      <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: linear-gradient(135deg, #064e3b, #065f46); border: 1px solid #10b981; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
-        <span style="font-size: 16px;">🚗</span>
-        <span style="font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cocheActual}</span>
-        ${iconosHtml}
-        ${btnChecklist}
-      </div>`;
   } else {
     carHtml = `
       <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: #1e293b; border: 1px dashed #475569; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
@@ -1670,9 +1663,8 @@ function usarChuletaDeposito(centavos){
 }
 
 /* ==================== CHECKLIST Y VÍDEO DEL COCHE ==================== */
-function abrirChecklistCoche(mat) {
-  const hoy = fechaLocalStr();
-  const clave = "uberCambioCheck_" + hoy + "_" + mat;
+function abrirChecklistCoche(mat, fecha) {
+  const clave = "uberCambioCheck_" + fecha + "_" + mat;
   
   let datos = { checks: {}, video: null };
   try {
@@ -1687,7 +1679,7 @@ function abrirChecklistCoche(mat) {
   m.innerHTML = `
     <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;max-height:90vh;overflow-y:auto;">
       <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:4px;">📋 Revisión del Coche</div>
-      <div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:16px;">Matrícula: ${mat}</div>
+      <div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:16px;">Matrícula: <b>${mat}</b> · Fecha: <b>${fecha.split('-').reverse().join('/')}</b></div>
 
       <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px;">ESTADO DEL VEHÍCULO</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;">
@@ -1715,18 +1707,18 @@ function abrirChecklistCoche(mat) {
           <div style="font-size:12px; color:#10b981; font-weight:800; margin-bottom:8px;">✅ Vídeo guardado el ${new Date(datos.video.fecha).toLocaleTimeString()}</div>
           <div style="display:flex; gap:6px;">
             <button onclick="window.open('${datos.video.uri}', '_blank')" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #3b82f6; padding:8px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">▶ Ver Vídeo</button>
-            <button onclick="borrarVideoCoche('${mat}')" style="background:#7f1d1d; color:#fca5a5; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">🗑️</button>
+            <button onclick="borrarVideoCoche('${mat}', '${fecha}')" style="background:#7f1d1d; color:#fca5a5; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">🗑️</button>
           </div>
         ` : `
-          <div style="font-size:12px; color:#94a3b8; text-align:center; margin-bottom:8px;">No hay vídeo grabado hoy</div>
-          <input type="file" id="videoInput" accept="video/*" style="display:none" onchange="subirVideoCoche(event, '${mat}')">
+          <div style="font-size:12px; color:#94a3b8; text-align:center; margin-bottom:8px;">No hay vídeo grabado</div>
+          <input type="file" id="videoInput" accept="video/*" style="display:none" onchange="subirVideoCoche(event, '${mat}', '${fecha}')">
           <button onclick="document.getElementById('videoInput').click()" style="width:100%; background:#334155; color:#fff; border:none; padding:10px; border-radius:6px; font-weight:800; font-size:13px; cursor:pointer;">📷 Grabar / Subir Vídeo</button>
         `}
       </div>
 
       <div style="display:flex;gap:8px;">
         <button onclick="document.getElementById('modalChecklistCoche').remove()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">Cerrar</button>
-        <button onclick="guardarChecklistCoche('${mat}')" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✅ Guardar</button>
+        <button onclick="guardarChecklistCoche('${mat}', '${fecha}')" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✅ Guardar</button>
       </div>
     </div>`;
   document.body.appendChild(m);

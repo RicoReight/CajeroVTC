@@ -1251,14 +1251,18 @@ function obtenerZonasCalientes() {
   let puntosA = [];
   let totalViajes = 0;
   
-  // Eliminamos el filtro de días, leemos todo el historial (o el que quieras dejar fijo, usaremos todo)
+  // 1. Obtener todos los puntos con su fecha
   try {
     const marcadoresGlobales = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}");
     Object.keys(marcadoresGlobales).forEach(fecha => {
        const dia = marcadoresGlobales[fecha];
        if(Array.isArray(dia)){
          dia.forEach(p => {
-           if (p.tipo === 'A') { puntosA.push({ lat: p.lat, lon: p.lon }); totalViajes++; }
+           if (p.tipo === 'A') { 
+             // Guardamos la fecha junto al punto para el peso reciente
+             puntosA.push({ lat: p.lat, lon: p.lon, fecha: fecha }); 
+             totalViajes++; 
+           }
          });
        }
     });
@@ -1267,50 +1271,82 @@ function obtenerZonasCalientes() {
   let zonasExcluidas = [];
   try { zonasExcluidas = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]"); } catch(e){}
 
+  // 2. Clustering con Peso Reciente
+  // Los viajes de los últimos 3 días valen x3, los de la última semana x2, los antiguos x1
+  const hoy = new Date();
+  const hace3Dias = new Date(); hace3Dias.setDate(hoy.getDate() - 3);
+  const hace7Dias = new Date(); hace7Dias.setDate(hoy.getDate() - 7);
+
   let clusters = [];
   puntosA.forEach(p => {
+    let peso = 1;
+    const fechaP = new Date(p.fecha);
+    if (fechaP >= hace3Dias) peso = 3;
+    else if (fechaP >= hace7Dias) peso = 2;
+
     let encontrado = false;
     for (let c of clusters) {
       const dist = (typeof calcularDistanciaAproxMetros === 'function') 
         ? calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) : 9999;
       
-      if (dist < 300) { // 300m de radio
+      if (dist < 300) { // Radio de 300m
         c.count++;
-        c.lat = (c.lat + p.lat) / 2; 
-        c.lon = (c.lon + p.lon) / 2;
+        c.pesoTotal += peso;
+        // La coordenada se mueve más rápido si el viaje es reciente
+        c.lat = ((c.lat * (c.pesoTotal - peso)) + (p.lat * peso)) / c.pesoTotal;
+        c.lon = ((c.lon * (c.pesoTotal - peso)) + (p.lon * peso)) / c.pesoTotal;
         encontrado = true;
         break;
       }
     }
-    if (!encontrado) clusters.push({ lat: p.lat, lon: p.lon, count: 1 });
+    if (!encontrado) {
+      clusters.push({ lat: p.lat, lon: p.lon, count: 1, pesoTotal: peso, fechas: [p.fecha] });
+    } else {
+      // Añadimos la fecha al cluster encontrado
+      clusters.find(c => calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) <= 300).fechas.push(p.fecha);
+    }
   });
 
   clusters = clusters.filter(c => !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500));
-  clusters.sort((a,b) => b.count - a.count);
   
-  // Clasificar estado
-  clusters.forEach(c => {
-    if (c.count >= 5) c.estado = "Óptima";
-    else if (c.count >= 3) c.estado = "Buena";
-    else if (c.count >= 2) c.estado = "Normal";
-    else c.estado = "Menos óptima";
+  // Ordenamos por el PESO (los viajes recientes valen más)
+  clusters.sort((a,b) => b.pesoTotal - a.pesoTotal);
+  
+  let zonasValidas = clusters.filter(c => c.count >= 2).slice(0, 5);
+  
+  // 3. Detección de Eventos (Picos en un mismo día)
+  zonasValidas.forEach(c => {
+    c.estado = "Recopilando";
+    c.evento = null;
+
+    // Contamos cuántos viajes hubo cada día en esta zona
+    let conteoPorDia = {};
+    c.fechas.forEach(f => { conteoPorDia[f] = (conteoPorDia[f] || 0) + 1; });
+    
+    // Si algún día hubo 3 o más recogidas (pico), lo marcamos como Evento
+    let pico = Object.keys(conteoPorDia).find(f => conteoPorDia[f] >= 3);
+    if (pico) {
+      c.evento = pico; // Guardamos la fecha del pico
+      c.estado = "Evento Detectado";
+    } else if (c.count >= 4) {
+      c.estado = "Calibrada"; // Estable (no es evento, simplemente mucha demanda)
+    }
   });
 
-  // 👇 CÁLCULO DE FIABILIDAD POR CONCENTRACIÓN 👇
+  // 4. Fiabilidad Dinámica (Porcentaje puro)
   let fiabilidad = 0;
   let mensajeFiabilidad = "0% (Sin datos)";
   
-  if (totalViajes > 0 && clusters.length > 0) {
-    const recogidasZona1 = clusters[0].count;
-    // Fiabilidad = Porcentaje de viajes que caen en la Zona 1 respecto al total
+  if (totalViajes > 0 && zonasValidas.length > 0) {
+    const recogidasZona1 = zonasValidas[0].count;
     fiabilidad = Math.round((recogidasZona1 / totalViajes) * 100);
     
-    if (fiabilidad >= 80) mensajeFiabilidad = `${fiabilidad}% (Muy concentrado en Zona 1)`;
-    else if (fiabilidad >= 50) mensajeFiabilidad = `${fiabilidad}% (Bastante fiable)`;
+    if (fiabilidad >= 70) mensajeFiabilidad = `${fiabilidad}% (Muy concentrado)`;
+    else if (fiabilidad >= 40) mensajeFiabilidad = `${fiabilidad}% (Bastante fiable)`;
     else mensajeFiabilidad = `${fiabilidad}% (Disperso)`;
   }
 
-  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: totalViajes < 3 };
+  return { zonas: zonasValidas, totalViajes, fiabilidad, mensajeFiabilidad };
 }
 
 function excluirZona(lat, lon) {
@@ -1395,33 +1431,25 @@ function renderZonasCalientesModal() {
   const resultado = obtenerZonasCalientes();
   const zonas = resultado.zonas;
   
-  let colorFiabilidad = resultado.fiabilidad >= 80 ? "#10b981" : (resultado.fiabilidad >= 50 ? "#f59e0b" : "#ef4444");
+  let colorFiabilidad = resultado.fiabilidad >= 70 ? "#10b981" : (resultado.fiabilidad >= 40 ? "#f59e0b" : "#ef4444");
   
-  // 👇 MENSAJE DE FIABILIDAD BASADO EN CONCENTRACIÓN 👇
   let html = `
     <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div style="font-size:12px; color:#94a3b8; font-weight:700;">Concentración de Viajes:</div>
+        <div style="font-size:12px; color:#94a3b8; font-weight:700;">Fiabilidad Dinámica:</div>
         <div style="font-size:12px; color:${colorFiabilidad}; font-weight:900;">${resultado.mensajeFiabilidad}</div>
       </div>
       <div style="width:100%; background:#1e293b; height:6px; border-radius:3px; overflow:hidden;">
         <div style="width:${resultado.fiabilidad}%; background:${colorFiabilidad}; height:100%;"></div>
       </div>
       <div style="font-size:10px; color:#64748b; margin-top:8px; line-height:1.3;">
-        *Un porcentaje alto significa que la mayoría de tus viajes se concentran en la Zona 1. Un porcentaje bajo significa que estás muy repartido por la ciudad.
+        *El algoritmo prioriza tus últimas recogidas. Las zonas se recalculan y pueden desplazarse si hay eventos (congresos, partidos, etc.).
       </div>
     </div>
   `;
 
-  if (resultado.aprendiendo) {
-    html += `<div style="background:#1e3a8a;border:1px solid #3b82f6;border-radius:10px;padding:12px;margin-bottom:16px;text-align:center;">
-      <div style="font-size:14px;color:#bfdbfe;font-weight:800;">🧠 Aún aprendiendo</div>
-      <div style="font-size:12px;color:#93c5fd;margin-top:4px;">Necesito al menos 3 recogidas para empezar a trazar patrones. Llevas ${resultado.totalViajes}.</div>
-    </div>`;
-  }
-
   if (zonas.length === 0) {
-    box.innerHTML = html + `<div style="text-align:center;color:#64748b;padding:20px;font-size:14px;">No hay recogidas en este periodo (o has excluido todas).</div>`;
+    box.innerHTML = html + `<div style="text-align:center;color:#64748b;padding:20px;font-size:14px;">No hay zonas con 2 o más recogidas (o las has excluido).</div>`;
     return;
   }
 
@@ -1453,17 +1481,37 @@ function renderZonasCalientesModal() {
   html += `<div style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4;">O ve manualmente a una zona concreta:</div>`;
 
   zonas.forEach((z, idx) => {
-    let estadoColor = "#f59e0b"; 
-    if (z.estado === "Óptima") estadoColor = "#10b981";
-    if (z.estado === "Buena") estadoColor = "#38bdf8";
-    if (z.estado === "Normal") estadoColor = "#a855f7";
+    let badgeBg = "#78350f"; // Recopilando
+    let badgeColor = "#f59e0b";
+    let textoBadge = "Recopilando";
+
+    if (z.estado === "Calibrada") {
+      badgeBg = "#064e3b";
+      badgeColor = "#10b981";
+      textoBadge = "Calibrada";
+    } else if (z.estado === "Evento Detectado") {
+      badgeBg = "#4c1d95"; // Morado
+      badgeColor = "#c4b5fd";
+      textoBadge = "Evento Detectado";
+    }
+
+    let eventoHtml = "";
+    if (z.evento) {
+      // Formateamos la fecha del evento
+      const [y, m, d] = z.evento.split("-");
+      eventoHtml = `<div style="font-size:10px; color:#c4b5fd; margin-top:4px; font-weight:700;">📅 Pico de demanda el ${d}/${m}/${y}</div>`;
+    }
 
     html += `
       <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px;position:relative;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
           <div>
-            <div style="font-size:14px;font-weight:900;color:#fff;">Zona ${idx + 1}</div>
-            <div style="font-size:11px;color:${estadoColor};font-weight:800;margin-top:2px;">${z.estado} · 📍 ${z.count} recogidas</div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <div style="font-size:14px;font-weight:900;color:#fff;">Zona ${idx + 1}</div>
+              <div style="background:${badgeBg};color:${badgeColor};font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;">${textoBadge}</div>
+            </div>
+            <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas</div>
+            ${eventoHtml}
           </div>
           <button onclick="excluirZona(${z.lat}, ${z.lon})" title="Excluir esta zona" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer;">🚫 Excluir</button>
         </div>

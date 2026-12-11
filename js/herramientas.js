@@ -505,12 +505,6 @@ function actualizarBotonCochePrincipal(){
     
     let btnChecklist = `<button onclick="abrirChecklistCoche('${cocheActual}')" style="background:#334155; border:none; color:#f8fafc; border-radius:6px; padding:4px 8px; font-size:12px; font-weight:900; cursor:pointer; margin-left:6px; display:flex; align-items:center; gap:4px;">📋</button>`;
     
-  } else {
-    carHtml = `
-      <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: #1e293b; border: 1px dashed #475569; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
-        <span style="font-size: 16px;">🚗</span>
-        <span style="font-size: 13px; font-weight: 700; color: #94a3b8; white-space: nowrap;">Asignar coche</span>
-      </div>`;
   }
 
   const btnStyle = "width: 44px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; flex-shrink: 0;";

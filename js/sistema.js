@@ -1150,7 +1150,8 @@ async function init(){
 
 /* ==================== ARRANQUE ==================== */
 init();
-
+  // Limpiar vídeos antiguos
+  setTimeout(() => { try { limpiarChecklistsYVideosAntiguos(); } catch(e){} }, 3000);
 /* ==================== BARRAS DEL SISTEMA (ANDROID) ==================== */
 setTimeout(async () => {
   try {
@@ -1268,4 +1269,33 @@ document.addEventListener('touchend', e => {
 // Activar modo escritorio si la pantalla es grande
 if (window.innerWidth >= 768) {
   document.body.classList.add('modo-desktop');
+}
+
+function limpiarChecklistsYVideosAntiguos() {
+  const diasConfig = parseInt(safeStorage.get("uberCambioDiasBorradoVideo") || "3");
+  const hoy = new Date();
+  const limite = new Date();
+  limite.setDate(hoy.getDate() - diasConfig);
+  
+  let borrados = 0;
+  
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("uberCambioCheck_")) {
+      const partes = k.split("_");
+      if (partes.length >= 3) {
+        const fechaStr = partes[1];
+        const fechaCheck = new Date(fechaStr + "T12:00:00");
+        
+        if (fechaCheck < limite) {
+          safeStorage.remove(k);
+          borrados++;
+        }
+      }
+    }
+  }
+  
+  if (borrados > 0) {
+    console.log("🧹 Borrados " + borrados + " checklists/vídeos antiguos (> " + diasConfig + " días)");
+  }
 }

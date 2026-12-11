@@ -487,7 +487,6 @@ function actualizarBotonCochePrincipal(){
     target.parentNode.insertBefore(widget, target);
   }
 
-  // --- COCHE CON ICONOS ---
   let carHtml = "";
   if(cocheActual){
     const cocheData = pinesLista.find(x => x.mat === cocheActual);
@@ -504,12 +503,14 @@ function actualizarBotonCochePrincipal(){
       iconosHtml = `<div style="display: flex; gap: 6px; align-items: center; border-left: 1px solid rgba(255,255,255,0.2); padding-left: 8px; margin-left: 2px;">${svgCombustible}${svgBarca}${svgSinPeaje}</div>`;
     }
     
-    // 👇 AQUÍ ESTÁ LA CORRECCIÓN: Se incluye ${iconosHtml} en el HTML 👇
+    let btnChecklist = `<button onclick="abrirChecklistCoche('${cocheActual}')" style="background:#334155; border:none; color:#f8fafc; border-radius:6px; padding:4px 8px; font-size:12px; font-weight:900; cursor:pointer; margin-left:6px; display:flex; align-items:center; gap:4px;">📋</button>`;
+    
     carHtml = `
       <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: linear-gradient(135deg, #064e3b, #065f46); border: 1px solid #10b981; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
         <span style="font-size: 16px;">🚗</span>
         <span style="font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cocheActual}</span>
         ${iconosHtml}
+        ${btnChecklist}
       </div>`;
   } else {
     carHtml = `
@@ -519,7 +520,6 @@ function actualizarBotonCochePrincipal(){
       </div>`;
   }
 
-  // --- MAPA, AUDIO Y CAMPANA ---
   const btnStyle = "width: 44px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; flex-shrink: 0;";
   
   const mapaHtml = `<button onclick="abrirMapaPantalla()" style="${btnStyle} background:#1e293b; border:1px solid #475569; color:#38bdf8;">🗺️</button>`;
@@ -534,10 +534,8 @@ function actualizarBotonCochePrincipal(){
   }
   const campanaHtml = `<button onclick="abrirModalAvisos()" style="${btnStyle} background:${campanaBg}; border:1px solid ${campanaColor}; color:#fff; position:relative;">🔔${avisos.length > 0 ? `<span style="position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:2px 5px;border-radius:10px;">${avisos.length}</span>` : ''}</button>`;
 
-  // --- ESTADO (ANCHO COMPLETO) ---
   let estadoHtml = (typeof obtenerBotonEstadoHTML === "function") ? obtenerBotonEstadoHTML() : "";
 
-  // Pintamos todo
   widget.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;">
       ${carHtml}
@@ -1669,4 +1667,130 @@ function usarChuletaDeposito(centavos){
     inp.value = (centavos / 100).toFixed(2);
     if(typeof calcularCierre === "function") calcularCierre();
   }
+}
+
+/* ==================== CHECKLIST Y VÍDEO DEL COCHE ==================== */
+function abrirChecklistCoche(mat) {
+  const hoy = fechaLocalStr();
+  const clave = "uberCambioCheck_" + hoy + "_" + mat;
+  
+  let datos = { checks: {}, video: null };
+  try {
+    const guardado = safeStorage.get(clave);
+    if(guardado) datos = JSON.parse(guardado);
+  } catch(e){}
+
+  const m = document.createElement("div");
+  m.id = "modalChecklistCoche";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
+  
+  m.innerHTML = `
+    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;max-height:90vh;overflow-y:auto;">
+      <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:4px;">📋 Revisión del Coche</div>
+      <div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:16px;">Matrícula: ${mat}</div>
+
+      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px;">ESTADO DEL VEHÍCULO</div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;">
+        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+          <input type="checkbox" id="chkSucio" ${datos.checks.sucio ? 'checked' : ''} style="accent-color:#f59e0b; width:16px; height:16px;"> 
+          <span style="font-size:13px; color:#fff; font-weight:700;">Sucio</span>
+        </label>
+        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+          <input type="checkbox" id="chkRayones" ${datos.checks.rayones ? 'checked' : ''} style="accent-color:#ef4444; width:16px; height:16px;"> 
+          <span style="font-size:13px; color:#fff; font-weight:700;">Rayones</span>
+        </label>
+        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+          <input type="checkbox" id="chkGolpes" ${datos.checks.golpes ? 'checked' : ''} style="accent-color:#ef4444; width:16px; height:16px;"> 
+          <span style="font-size:13px; color:#fff; font-weight:700;">Golpes</span>
+        </label>
+        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+          <input type="checkbox" id="chkCombustible" ${datos.checks.combustible ? 'checked' : ''} style="accent-color:#38bdf8; width:16px; height:16px;"> 
+          <span style="font-size:13px; color:#fff; font-weight:700;">Gasolina/Batería</span>
+        </label>
+      </div>
+
+      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px;">VÍDEO DE SEGURIDAD</div>
+      <div style="background:#0f172a; padding:12px; border-radius:8px; border:1px solid #334155; margin-bottom:16px;">
+        ${datos.video ? `
+          <div style="font-size:12px; color:#10b981; font-weight:800; margin-bottom:8px;">✅ Vídeo guardado el ${new Date(datos.video.fecha).toLocaleTimeString()}</div>
+          <div style="display:flex; gap:6px;">
+            <button onclick="window.open('${datos.video.uri}', '_blank')" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #3b82f6; padding:8px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">▶ Ver Vídeo</button>
+            <button onclick="borrarVideoCoche('${mat}')" style="background:#7f1d1d; color:#fca5a5; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">🗑️</button>
+          </div>
+        ` : `
+          <div style="font-size:12px; color:#94a3b8; text-align:center; margin-bottom:8px;">No hay vídeo grabado hoy</div>
+          <input type="file" id="videoInput" accept="video/*" style="display:none" onchange="subirVideoCoche(event, '${mat}')">
+          <button onclick="document.getElementById('videoInput').click()" style="width:100%; background:#334155; color:#fff; border:none; padding:10px; border-radius:6px; font-weight:800; font-size:13px; cursor:pointer;">📷 Grabar / Subir Vídeo</button>
+        `}
+      </div>
+
+      <div style="display:flex;gap:8px;">
+        <button onclick="document.getElementById('modalChecklistCoche').remove()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">Cerrar</button>
+        <button onclick="guardarChecklistCoche('${mat}')" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✅ Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(m);
+}
+
+function guardarChecklistCoche(mat) {
+  const hoy = fechaLocalStr();
+  const clave = "uberCambioCheck_" + hoy + "_" + mat;
+  
+  let datos = { checks: {}, video: null };
+  try {
+    const guardado = safeStorage.get(clave);
+    if(guardado) datos = JSON.parse(guardado);
+  } catch(e){}
+
+  datos.checks = {
+    sucio: document.getElementById("chkSucio").checked,
+    rayones: document.getElementById("chkRayones").checked,
+    golpes: document.getElementById("chkGolpes").checked,
+    combustible: document.getElementById("chkCombustible").checked
+  };
+
+  safeStorage.set(clave, JSON.stringify(datos));
+  document.getElementById('modalChecklistCoche').remove();
+  mostrarToast("✅ Checklist guardado");
+}
+
+function subirVideoCoche(e, mat) {
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  
+  const uri = URL.createObjectURL(file);
+  const hoy = fechaLocalStr();
+  const clave = "uberCambioCheck_" + hoy + "_" + mat;
+  
+  let datos = { checks: {}, video: null };
+  try {
+    const guardado = safeStorage.get(clave);
+    if(guardado) datos = JSON.parse(guardado);
+  } catch(e){}
+
+  datos.video = { uri: uri, fecha: new Date().toISOString() };
+  safeStorage.set(clave, JSON.stringify(datos));
+  
+  mostrarToast("✅ Vídeo guardado para hoy");
+  document.getElementById('modalChecklistCoche').remove();
+  abrirChecklistCoche(mat);
+}
+
+function borrarVideoCoche(mat) {
+  if(!confirm("¿Borrar el vídeo de hoy?")) return;
+  const hoy = fechaLocalStr();
+  const clave = "uberCambioCheck_" + hoy + "_" + mat;
+  
+  let datos = { checks: {}, video: null };
+  try {
+    const guardado = safeStorage.get(clave);
+    if(guardado) datos = JSON.parse(guardado);
+  } catch(e){}
+  
+  datos.video = null;
+  safeStorage.set(clave, JSON.stringify(datos));
+  
+  document.getElementById('modalChecklistCoche').remove(); 
+  abrirChecklistCoche(mat);
+  mostrarToast("🗑️ Vídeo borrado");
 }

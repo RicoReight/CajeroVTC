@@ -1815,23 +1815,41 @@ async function subirVideoCoche(e, mat, fecha) {
   }
 }
 
-function borrarVideoCoche(mat) {
-  if(!confirm("¿Borrar el vídeo de hoy?")) return;
-  const hoy = fechaLocalStr();
-  const clave = "uberCambioCheck_" + hoy + "_" + mat;
+async function borrarVideoCoche(mat, fecha) {
+  if(!confirm("¿Borrar el vídeo de este día permanentemente?")) return;
+  const clave = "uberCambioCheck_" + fecha + "_" + mat;
   
   let datos = { checks: {}, video: null };
   try {
     const guardado = safeStorage.get(clave);
     if(guardado) datos = JSON.parse(guardado);
   } catch(e){}
+
+  // 👇 BORRAMOS EL ARCHIVO FÍSICO DEL MÓVIL 👇
+  if (datos.video && datos.video.path) {
+    try {
+      const Cap = window.Capacitor;
+      if (Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
+        const Fs = Cap.Plugins.Filesystem;
+        await Fs.deleteFile({
+          path: 'Documents/CambioVTC/videos/' + datos.video.path,
+          directory: 'DOCUMENTS'
+        });
+        console.log("Archivo físico borrado");
+      }
+    } catch(e) {
+      console.warn("No se pudo borrar el archivo físico (puede que ya no exista)", e);
+    }
+  }
   
+  // 👇 ACTUALIZAMOS LA MEMORIA DE LA APP 👇
   datos.video = null;
   safeStorage.set(clave, JSON.stringify(datos));
   
+  // 👇 REFRESCAMOS LA PANTALLA 👇
   document.getElementById('modalChecklistCoche').remove(); 
-  abrirChecklistCoche(mat);
-  mostrarToast("🗑️ Vídeo borrado");
+  abrirChecklistCoche(mat, fecha);
+  mostrarToast("🗑️ Vídeo borrado permanentemente");
 }
 
 async function reproducirVideo(mat, fecha) {

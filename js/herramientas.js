@@ -487,6 +487,7 @@ function actualizarBotonCochePrincipal(){
     target.parentNode.insertBefore(widget, target);
   }
 
+  // --- COCHE CON ICONOS ---
   let carHtml = "";
   if(cocheActual){
     const cocheData = pinesLista.find(x => x.mat === cocheActual);
@@ -503,10 +504,21 @@ function actualizarBotonCochePrincipal(){
       iconosHtml = `<div style="display: flex; gap: 6px; align-items: center; border-left: 1px solid rgba(255,255,255,0.2); padding-left: 8px; margin-left: 2px;">${svgCombustible}${svgBarca}${svgSinPeaje}</div>`;
     }
     
-    let btnChecklist = `<button onclick="abrirChecklistCoche('${cocheActual}')" style="background:#334155; border:none; color:#f8fafc; border-radius:6px; padding:4px 8px; font-size:12px; font-weight:900; cursor:pointer; margin-left:6px; display:flex; align-items:center; gap:4px;">📋</button>`;
-    
+    carHtml = `
+      <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: linear-gradient(135deg, #064e3b, #065f46); border: 1px solid #10b981; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
+        <span style="font-size: 16px;">🚗</span>
+        <span style="font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cocheActual}</span>
+        ${iconosHtml}
+      </div>`;
+  } else {
+    carHtml = `
+      <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: #1e293b; border: 1px dashed #475569; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
+        <span style="font-size: 16px;">🚗</span>
+        <span style="font-size: 13px; font-weight: 700; color: #94a3b8; white-space: nowrap;">Asignar coche</span>
+      </div>`;
   }
 
+  // --- MAPA, AUDIO Y CAMPANA ---
   const btnStyle = "width: 44px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; flex-shrink: 0;";
   
   const mapaHtml = `<button onclick="abrirMapaPantalla()" style="${btnStyle} background:#1e293b; border:1px solid #475569; color:#38bdf8;">🗺️</button>`;
@@ -521,8 +533,10 @@ function actualizarBotonCochePrincipal(){
   }
   const campanaHtml = `<button onclick="abrirModalAvisos()" style="${btnStyle} background:${campanaBg}; border:1px solid ${campanaColor}; color:#fff; position:relative;">🔔${avisos.length > 0 ? `<span style="position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:2px 5px;border-radius:10px;">${avisos.length}</span>` : ''}</button>`;
 
+  // --- ESTADO (ANCHO COMPLETO) ---
   let estadoHtml = (typeof obtenerBotonEstadoHTML === "function") ? obtenerBotonEstadoHTML() : "";
 
+  // Pintamos todo
   widget.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;">
       ${carHtml}

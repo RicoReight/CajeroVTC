@@ -1186,13 +1186,22 @@ function toggleMapaCalorDesdeMapa() {
   if (!mapaInstance) return;
   
   if (capaCalorActiva) {
+    // APAGAR HEATMAP
     mapaInstance.removeLayer(capaCalorActiva);
     capaCalorActiva = null;
-    mostrarToast("🔥 Mapa de calor oculto");
-    // Si había una ruta seleccionada, la volvemos a pintar
+    
+    // Restaurar polígonos de fondo (AMB, ZBE, Provincia)
+    if (capaAMB && !mapaInstance.hasLayer(capaAMB)) capaAMB.addTo(mapaInstance);
+    if (capaZBE && !mapaInstance.hasLayer(capaZBE)) capaZBE.addTo(mapaInstance);
+    if (capaPROV && !mapaInstance.hasLayer(capaPROV)) capaPROV.addTo(mapaInstance);
+    
+    // Restaurar ruta si hay una seleccionada
     const inp = document.getElementById("fechaRutaInput");
     if(inp && inp.value) dibujarRecorridoEnMapa(inp.value);
+    
+    mostrarToast("🔥 Mapa de calor oculto");
   } else {
+    // ENCENDER HEATMAP
     const dias = parseInt(safeStorage.get("uberCambioDiasZonas") || "7");
     let puntosHeat = [];
     const hoy = new Date();
@@ -1215,7 +1224,11 @@ function toggleMapaCalorDesdeMapa() {
       return;
     }
 
-    // Ocultamos las rutas actuales para que no se mezclen
+    // 👇 Ocultar polígonos y rutas para que no se mezclen 👇
+    if (capaAMB && mapaInstance.hasLayer(capaAMB)) mapaInstance.removeLayer(capaAMB);
+    if (capaZBE && mapaInstance.hasLayer(capaZBE)) mapaInstance.removeLayer(capaZBE);
+    if (capaPROV && mapaInstance.hasLayer(capaPROV)) mapaInstance.removeLayer(capaPROV);
+    
     if (grupoRutaActual) {
       mapaInstance.removeLayer(grupoRutaActual);
       grupoRutaActual = null;
@@ -1226,10 +1239,10 @@ function toggleMapaCalorDesdeMapa() {
       gradient: { 0.0: '#00ff00', 0.3: '#ccff00', 0.5: '#ffff00', 0.7: '#ff9900', 1.0: '#ff0000' }
     }).addTo(mapaInstance);
     
-    mostrarToast("🔥 Mapa de calor activado");
+    mostrarToast("🔥 Mapa de calor activado (rutas ocultas)");
   }
   
-  // Actualizamos el botón del mapa y del modal
+  // Actualizar botón del mapa
   const btn = document.getElementById("btnToggleHeatmap");
   if(btn) {
     btn.textContent = capaCalorActiva ? "🔥 Heatmap: ON" : "🔥 Heatmap: OFF";
@@ -1284,19 +1297,25 @@ function obtenerZonasCalientes(diasAtras = 7) {
   clusters = clusters.filter(c => !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500));
   clusters.sort((a,b) => b.count - a.count);
   
+  // 👇 NUEVO ESTADO DE LAS ZONAS 👇
   clusters.forEach(c => {
-    if (c.count >= 5) c.estado = "Óptima";
+    if (c.count >= 10) c.estado = "Óptima";
+    else if (c.count >= 5) c.estado = "Buena";
     else if (c.count >= 2) c.estado = "Normal";
     else c.estado = "Menos óptima";
   });
 
-  // 👇 CÁLCULO DE FIABILIDAD 👇
-  // Necesitamos 15 viajes en total para considerar que el algoritmo es 100% fiable
-  const metaViajes = 15; 
-  let fiabilidad = Math.min(100, Math.round((totalViajes / metaViajes) * 100));
-  let mensajeFiabilidad = fiabilidad >= 100 ? "100% Fiable" : `${fiabilidad}% Fiable (Faltan ${metaViajes - totalViajes} viajes)`;
+  // 👇 CÁLCULO DE FIABILIDAD BASADO EN LA ZONA 1 👇
+  // Necesitamos 10 recogidas en la Zona 1 para considerarla fiable al 100%
+  const metaRecogidasZona1 = 10;
+  let zona1Count = clusters.length > 0 ? clusters[0].count : 0;
+  let fiabilidad = Math.min(100, Math.round((zona1Count / metaRecogidasZona1) * 100));
+  
+  let mensajeFiabilidad = fiabilidad >= 100 
+    ? "100% Fiable" 
+    : `${fiabilidad}% (Zona 1: ${zona1Count}/${metaRecogidasZona1} recogidas)`;
 
-  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: totalViajes < 5 };
+  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: fiabilidad < 30 };
 }
 
 function excluirZona(lat, lon) {
@@ -1391,8 +1410,8 @@ function renderZonasCalientesModal() {
   const resultado = obtenerZonasCalientes(dias);
   const zonas = resultado.zonas;
   
-  // Barra de fiabilidad
   let colorFiabilidad = resultado.fiabilidad >= 100 ? "#10b981" : (resultado.fiabilidad >= 50 ? "#f59e0b" : "#ef4444");
+  
   let html = `
     <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -1405,7 +1424,6 @@ function renderZonasCalientesModal() {
     </div>
   `;
 
-  // Botón para alternar Heatmap (sincronizado con el del mapa)
   html += `
     <button onclick="toggleMapaCalorDesdeMapa()" style="width:100%;background:${capaCalorActiva ? '#e11d48' : '#1e293b'};color:${capaCalorActiva ? '#fff' : '#94a3b8'};border:1px solid ${capaCalorActiva ? '#e11d48' : '#334155'};padding:10px;border-radius:8px;font-weight:900;font-size:13px;cursor:pointer;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;">
       🔥 ${capaCalorActiva ? 'Ocultar' : 'Mostrar'} Mapa de Calor
@@ -1415,7 +1433,7 @@ function renderZonasCalientesModal() {
   if (resultado.aprendiendo) {
     html += `<div style="background:#1e3a8a;border:1px solid #3b82f6;border-radius:10px;padding:12px;margin-bottom:16px;text-align:center;">
       <div style="font-size:14px;color:#bfdbfe;font-weight:800;">🧠 Aún aprendiendo</div>
-      <div style="font-size:12px;color:#93c5fd;margin-top:4px;">Necesito al menos 5 recogidas para sugerirte zonas óptimas. Llevas ${resultado.totalViajes}.</div>
+      <div style="font-size:12px;color:#93c5fd;margin-top:4px;">Necesito más recogidas en la Zona 1 para sugerirte zonas óptimas. Llevas ${resultado.fiabilidad}%.</div>
     </div>`;
   }
 
@@ -1424,7 +1442,6 @@ function renderZonasCalientesModal() {
     return;
   }
 
-  // (Aquí sigue el código de rutas y zonas igual que antes)
   let base = null;
   const puntosHoy = (typeof obtenerRecorrido === 'function') ? obtenerRecorrido(fechaLocalStr()) : [];
   if (puntosHoy && puntosHoy.length > 0) base = { lat: puntosHoy[0].lat, lon: puntosHoy[0].lon };
@@ -1455,7 +1472,8 @@ function renderZonasCalientesModal() {
   zonas.forEach((z, idx) => {
     let estadoColor = "#f59e0b"; 
     if (z.estado === "Óptima") estadoColor = "#10b981";
-    if (z.estado === "Normal") estadoColor = "#38bdf8";
+    if (z.estado === "Buena") estadoColor = "#38bdf8";
+    if (z.estado === "Normal") estadoColor = "#a855f7";
 
     html += `
       <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px;position:relative;">

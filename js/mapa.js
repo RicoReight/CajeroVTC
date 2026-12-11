@@ -232,13 +232,11 @@ async function abrirMapaPantalla(){
     <div id="geoEstadoBadge" style="text-align:center;margin-bottom:12px;padding:14px;border-radius:12px;border:2px solid #475569;background:linear-gradient(135deg,#1e293b,#0f172a);color:#94a3b8;font-size:15px;font-weight:900;letter-spacing:0.5px;transition:all 0.3s">⚫ RASTREO DETENIDO<div style='font-size:11px;font-weight:600;color:#94a3b8;margin-top:4px'>Pulsa INICIAR para empezar</div></div>
     <div id="resumenJornadaBox" style="display:flex; justify-content:center; gap:8px; margin-bottom:12px;"></div>
     
-    <!-- 👇 BOTÓN DE ZONAS CALIENTES 👇 -->
     <div style="margin-bottom:12px;">
       <button type="button" onclick="abrirZonasCalientes()" style="width:100%;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 10px rgba(234,88,12,0.3);display:flex;align-items:center;justify-content:center;gap:8px;">
         🔥 VER ZONAS CALIENTES (Demanda)
       </button>
     </div>
-    <!-- 👆 FIN DEL BOTÓN 👆 -->
 
     <div id="mapaWrapper" style="position:relative; margin-bottom:12px; transition:all 0.3s;">
       <div id="mapa-leaflet" style="width:100%;height:50vh;min-height:300px;border-radius:12px;background:#1e293b;border:1px solid #334155;"></div>
@@ -267,10 +265,16 @@ async function abrirMapaPantalla(){
           <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_descanso" checked onchange="actualizarMapaVisual()"> 🟣 Desc.</label>
           <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_fuera" checked onchange="actualizarMapaVisual()"> ⚫ Fuera</label>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div style="font-size:11px;color:#94a3b8;font-weight:800;">REPRODUCIR RECORRIDO:</div>
-          <button type="button" id="btnAutoZoom" onclick="toggleAutoZoom()" style="background:#1e3a8a;color:#38bdf8;border:1px solid #3b82f6;padding:4px 8px;border-radius:6px;font-size:10px;font-weight:900;cursor:pointer;">AUTO-ZOOM: ON</button>
+        
+        <!-- 👇 BOTÓN DE HEATMAP AQUÍ 👇 -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <button type="button" id="btnToggleHeatmap" onclick="toggleMapaCalorDesdeMapa()" style="flex:1;background:${capaCalorActiva ? '#e11d48' : '#1e293b'};color:${capaCalorActiva ? '#fff' : '#94a3b8'};border:1px solid ${capaCalorActiva ? '#e11d48' : '#334155'};padding:8px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;">
+            🔥 Heatmap: ${capaCalorActiva ? 'ON' : 'OFF'}
+          </button>
+          <button type="button" id="btnAutoZoom" onclick="toggleAutoZoom()" style="background:#1e3a8a;color:#38bdf8;border:1px solid #3b82f6;padding:8px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;">AUTO-ZOOM: ON</button>
         </div>
+        
+        <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-top:12px;margin-bottom:8px;">REPRODUCIR RECORRIDO:</div>
         <input type="range" id="rutaSlider" min="0" max="100" value="100" oninput="actualizarMapaVisual()" style="width:100%;accent-color:#38bdf8;cursor:pointer;">
       </div>
     </div>
@@ -1178,33 +1182,85 @@ function togglePlayRuta() {
 /* ==================== ZONAS CALIENTES Y MAPA DE CALOR ==================== */
 let capaCalorActiva = null;
 
+function toggleMapaCalorDesdeMapa() {
+  if (!mapaInstance) return;
+  
+  if (capaCalorActiva) {
+    mapaInstance.removeLayer(capaCalorActiva);
+    capaCalorActiva = null;
+    mostrarToast("🔥 Mapa de calor oculto");
+    // Si había una ruta seleccionada, la volvemos a pintar
+    const inp = document.getElementById("fechaRutaInput");
+    if(inp && inp.value) dibujarRecorridoEnMapa(inp.value);
+  } else {
+    const dias = parseInt(safeStorage.get("uberCambioDiasZonas") || "7");
+    let puntosHeat = [];
+    const hoy = new Date();
+    const limite = new Date(); limite.setDate(hoy.getDate() - dias);
+    const limiteStr = limite.toISOString().split('T')[0];
+
+    try {
+      const marcadoresGlobales = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}");
+      Object.keys(marcadoresGlobales).forEach(fecha => {
+        if (dias === 0 || fecha >= limiteStr) {
+          marcadoresGlobales[fecha].forEach(p => {
+            if (p.tipo === 'A') puntosHeat.push([p.lat, p.lon, 1]);
+          });
+        }
+      });
+    } catch(e){}
+
+    if (puntosHeat.length === 0) {
+      mostrarToast("⚠️ No hay datos suficientes para el mapa de calor.");
+      return;
+    }
+
+    // Ocultamos las rutas actuales para que no se mezclen
+    if (grupoRutaActual) {
+      mapaInstance.removeLayer(grupoRutaActual);
+      grupoRutaActual = null;
+    }
+
+    capaCalorActiva = L.heatLayer(puntosHeat, {
+      radius: 35, blur: 25, maxZoom: 15,
+      gradient: { 0.0: '#00ff00', 0.3: '#ccff00', 0.5: '#ffff00', 0.7: '#ff9900', 1.0: '#ff0000' }
+    }).addTo(mapaInstance);
+    
+    mostrarToast("🔥 Mapa de calor activado");
+  }
+  
+  // Actualizamos el botón del mapa y del modal
+  const btn = document.getElementById("btnToggleHeatmap");
+  if(btn) {
+    btn.textContent = capaCalorActiva ? "🔥 Heatmap: ON" : "🔥 Heatmap: OFF";
+    btn.style.background = capaCalorActiva ? "#e11d48" : "#1e293b";
+    btn.style.color = capaCalorActiva ? "#fff" : "#94a3b8";
+  }
+  renderZonasCalientesModal();
+}
+
 function obtenerZonasCalientes(diasAtras = 7) {
   let puntosA = [];
   let totalViajes = 0;
   
   const hoy = new Date();
-  const limite = new Date();
-  limite.setDate(hoy.getDate() - diasAtras);
+  const limite = new Date(); limite.setDate(hoy.getDate() - diasAtras);
   const limiteStr = limite.toISOString().split('T')[0];
 
-  const marcadoresGlobalesStr = safeStorage.get("uberCambioMarcadoresViajes");
-  if (marcadoresGlobalesStr) {
-    try {
-      const marcadoresGlobales = JSON.parse(marcadoresGlobalesStr);
-      Object.keys(marcadoresGlobales).forEach(fecha => {
-        if (diasAtras === 0 || fecha >= limiteStr) {
-           const dia = marcadoresGlobales[fecha];
-           if(Array.isArray(dia)){
-             dia.forEach(p => {
-               if (p.tipo === 'A') { puntosA.push({ lat: p.lat, lon: p.lon }); totalViajes++; }
-             });
-           }
-        }
-      });
-    } catch(e){}
-  }
+  try {
+    const marcadoresGlobales = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}");
+    Object.keys(marcadoresGlobales).forEach(fecha => {
+      if (diasAtras === 0 || fecha >= limiteStr) {
+         const dia = marcadoresGlobales[fecha];
+         if(Array.isArray(dia)){
+           dia.forEach(p => {
+             if (p.tipo === 'A') { puntosA.push({ lat: p.lat, lon: p.lon }); totalViajes++; }
+           });
+         }
+      }
+    });
+  } catch(e){}
 
-  // Leer zonas excluidas (Lista negra)
   let zonasExcluidas = [];
   try { zonasExcluidas = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]"); } catch(e){}
 
@@ -1214,7 +1270,6 @@ function obtenerZonasCalientes(diasAtras = 7) {
     for (let c of clusters) {
       const dist = (typeof calcularDistanciaAproxMetros === 'function') 
         ? calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) : 9999;
-        
       if (dist < 1000) { 
         c.count++;
         c.lat = (c.lat + p.lat) / 2; 
@@ -1223,26 +1278,25 @@ function obtenerZonasCalientes(diasAtras = 7) {
         break;
       }
     }
-    if (!encontrado) {
-      clusters.push({ lat: p.lat, lon: p.lon, count: 1 });
-    }
+    if (!encontrado) clusters.push({ lat: p.lat, lon: p.lon, count: 1 });
   });
 
-  // Filtrar zonas excluidas
-  clusters = clusters.filter(c => {
-    return !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500);
-  });
-
+  clusters = clusters.filter(c => !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500));
   clusters.sort((a,b) => b.count - a.count);
   
-  // Clasificar estado (Óptima / Menos óptima)
   clusters.forEach(c => {
     if (c.count >= 5) c.estado = "Óptima";
     else if (c.count >= 2) c.estado = "Normal";
     else c.estado = "Menos óptima";
   });
 
-  return { zonas: clusters.slice(0, 3), totalViajes: totalViajes, aprendiendo: totalViajes < 5 };
+  // 👇 CÁLCULO DE FIABILIDAD 👇
+  // Necesitamos 15 viajes en total para considerar que el algoritmo es 100% fiable
+  const metaViajes = 15; 
+  let fiabilidad = Math.min(100, Math.round((totalViajes / metaViajes) * 100));
+  let mensajeFiabilidad = fiabilidad >= 100 ? "100% Fiable" : `${fiabilidad}% Fiable (Faltan ${metaViajes - totalViajes} viajes)`;
+
+  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: totalViajes < 5 };
 }
 
 function excluirZona(lat, lon) {
@@ -1250,7 +1304,7 @@ function excluirZona(lat, lon) {
   try { zonasExcluidas = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]"); } catch(e){}
   zonasExcluidas.push({ lat, lon });
   safeStorage.set("uberCambioZonasExcluidas", JSON.stringify(zonasExcluidas));
-  mostrarToast("🚫 Zona excluida. No volverá a salir.");
+  mostrarToast("🚫 Zona excluida.");
   renderZonasCalientesModal(); 
 }
 
@@ -1337,9 +1391,24 @@ function renderZonasCalientesModal() {
   const resultado = obtenerZonasCalientes(dias);
   const zonas = resultado.zonas;
   
+  // Barra de fiabilidad
+  let colorFiabilidad = resultado.fiabilidad >= 100 ? "#10b981" : (resultado.fiabilidad >= 50 ? "#f59e0b" : "#ef4444");
   let html = `
-    <button onclick="toggleMapaCalor()" style="width:100%;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border:none;padding:10px;border-radius:8px;font-weight:900;font-size:13px;cursor:pointer;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;">
-      🔥 ${capaCalorActiva ? 'Ocultar' : 'Mostrar'} Mapa de Calor en el Mapa
+    <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="font-size:12px; color:#94a3b8; font-weight:700;">Fiabilidad del Algoritmo:</div>
+        <div style="font-size:12px; color:${colorFiabilidad}; font-weight:900;">${resultado.mensajeFiabilidad}</div>
+      </div>
+      <div style="width:100%; background:#1e293b; height:6px; border-radius:3px; overflow:hidden;">
+        <div style="width:${resultado.fiabilidad}%; background:${colorFiabilidad}; height:100%;"></div>
+      </div>
+    </div>
+  `;
+
+  // Botón para alternar Heatmap (sincronizado con el del mapa)
+  html += `
+    <button onclick="toggleMapaCalorDesdeMapa()" style="width:100%;background:${capaCalorActiva ? '#e11d48' : '#1e293b'};color:${capaCalorActiva ? '#fff' : '#94a3b8'};border:1px solid ${capaCalorActiva ? '#e11d48' : '#334155'};padding:10px;border-radius:8px;font-weight:900;font-size:13px;cursor:pointer;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;">
+      🔥 ${capaCalorActiva ? 'Ocultar' : 'Mostrar'} Mapa de Calor
     </button>
   `;
 
@@ -1355,6 +1424,7 @@ function renderZonasCalientesModal() {
     return;
   }
 
+  // (Aquí sigue el código de rutas y zonas igual que antes)
   let base = null;
   const puntosHoy = (typeof obtenerRecorrido === 'function') ? obtenerRecorrido(fechaLocalStr()) : [];
   if (puntosHoy && puntosHoy.length > 0) base = { lat: puntosHoy[0].lat, lon: puntosHoy[0].lon };
@@ -1407,6 +1477,5 @@ function renderZonasCalientesModal() {
 }
 
 function abrirEnGoogleMaps(lat, lon) {
-  const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
-  window.open(url, '_blank');
+  window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`, '_blank');
 }

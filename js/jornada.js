@@ -527,8 +527,13 @@ function obtenerBotonEstadoHTML() {
 
   let crono = "00:00";
   const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);
+  
+  if (isNaN(tiempoInicioEstado) || tiempoInicioEstado === 0) {
+    tiempoInicioEstado = Date.now();
+  }
+  
   const ahora = Date.now();
-  const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
+  const segsActuales = Math.max(0, Math.floor((ahora - tiempoInicioEstado) / 1000));
   
   if (estadoApp !== 'offline' && tieneCoche) {
     const h = Math.floor(segsActuales / 3600).toString().padStart(2, '0');
@@ -537,56 +542,47 @@ function obtenerBotonEstadoHTML() {
   }
 
   const hoy = fechaLocalStr();
-  
-  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
-  
-  if (estadoApp === 'libre') sLibre += segsActuales;
-  if (estadoApp === 'ocupado') sOcupado += segsActuales;
-  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-  if (estadoApp === 'fuera') sFuera += segsActuales;
-
-  const tiempoEfectivoHoy = sLibre + sOcupado;
-  const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
-
   let txtDescanso = "Libre";
   let txtFin = "Libre";
+  let esFestivoHoy = false;
 
-  // 👇 NUEVA LÓGICA: Si estamos en descanso, mostramos cuenta atrás de 30min 👇
   if (estadoApp === 'descanso') {
-    const restanteDescanso = (30 * 60) - segsActuales; // 30 minutos en segundos
+    const restanteDescanso = (30 * 60) - segsActuales;
     if (restanteDescanso > 0) {
       txtDescanso = `Te quedan ${Math.ceil(restanteDescanso / 60)}min`;
     } else {
       txtDescanso = "Completado";
     }
-  } else if (tiempoEfectivoHoy === 0 && totalJornadaHoy === 0) {
-    // Si no hemos trabajado NADA en el día, mostramos Festivo o Libre
-    let esFestivoHoy = false;
-    try {
-      if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
-        esFestivoHoy = festivos.some(f => f.fecha === hoy && f.trabajado);
-      }
-    } catch(e){}
-    txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
-    txtFin = esFestivoHoy ? "Festivo" : "Libre";
   } else {
-    // Si ya hemos trabajado algo, calculamos el restante para las 6h
-    const restante6h = (6 * 3600) - tiempoEfectivoHoy;
-    if (restante6h > 0) {
-      txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
-    } else {
-      txtDescanso = "Completado";
-    }
+    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
+    if (estadoApp === 'libre') sLibre += segsActuales;
+    if (estadoApp === 'ocupado') sOcupado += segsActuales;
+    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
+    if (estadoApp === 'fuera') sFuera += segsActuales;
 
-    const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
-    const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
-    const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
-    
-    const restanteFin = segundosAvisoFin - totalJornadaHoy;
-    if (restanteFin > 0) {
-      txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
+    const tiempoEfectivoHoy = sLibre + sOcupado;
+    const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
+
+    if (tiempoEfectivoHoy === 0 && totalJornadaHoy === 0) {
+      try {
+        if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
+          esFestivoHoy = festivos.some(f => f.fecha === hoy && f.trabajado);
+        }
+      } catch(e){}
+      txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
+      txtFin = esFestivoHoy ? "Festivo" : "Libre";
     } else {
-      txtFin = "Finalizado";
+      const restante6h = (6 * 3600) - tiempoEfectivoHoy;
+      if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
+      else txtDescanso = "Completado";
+
+      const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
+      const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
+      const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
+      
+      const restanteFin = segundosAvisoFin - totalJornadaHoy;
+      if (restanteFin > 0) txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
+      else txtFin = "Finalizado";
     }
   }
 

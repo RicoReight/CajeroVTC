@@ -321,6 +321,12 @@ function renderPinesResultados(){
           <button type="button" onclick="togglePinBarca('${cocheData.mat}')" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;${styleBarca(cocheData.pinturaBarca)};font-weight:900;font-size:12px;cursor:pointer">${svgBarca} <span>${cocheData.pinturaBarca?'Sí':'No'} Barça</span></button>
           <button type="button" onclick="togglePinSinPeaje('${cocheData.mat}')" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;${styleSinPeaje(cocheData.sinPeaje)};font-weight:900;font-size:12px;cursor:pointer">${svgSinPeaje} <span>${cocheData.sinPeaje?'Sí':'No'} sin peaje</span></button>
         </div>
+        
+        <!-- 👇 BOTÓN DE REVISAR COCHE / VÍDEO AQUÍ 👇 -->
+        <button type="button" onclick="abrirChecklistCoche('${cocheData.mat}', '${fechaLocalStr()}')" style="width:100%;background:#1e3a8a;color:#fff;border:1px solid #3b82f6;border-radius:10px;padding:12px;font-weight:900;font-size:13px;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
+          📋 REVISAR COCHE (Vídeo / Incidencias)
+        </button>
+
         <button type="button" onclick="liberarCoche()" style="width:100%;background:#7f1d1d;color:#fca5a5;border:1px solid #b91c1c;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">🔓 LIBERAR COCHE</button>
       ` : `<div style="font-size:12px;color:#64748b;line-height:1.4;text-align:center;padding:8px 0">Pulsa <b style="color:#4ade80">USAR</b> en una matrícula de la lista de abajo</div>`}
     </div>`;

@@ -171,12 +171,10 @@ function abrirMenuEstado() {
         </div>
       </div>
 
-      <!-- 👇 NUEVO BOTÓN DE FINALIZAR JORNADA 👇 -->
       <div style="border-top: 1px solid #334155; padding-top: 16px; margin-top: 12px;">
         <button onclick="finalizarJornadaCompleta()" style="width:100%; padding:14px; border-radius:10px; border:none; background:linear-gradient(135deg,#dc2626,#991b1b); color:#fff; font-weight:900; font-size:15px; cursor:pointer; box-shadow:0 4px 10px rgba(220,38,38,0.4); display:flex; align-items:center; justify-content:center; gap:8px;">
           🏁 FINALIZAR JORNADA
         </button>
-        <div style="font-size:10px; color:#64748b; text-align:center; margin-top:6px; font-weight:700;">Detiene el GPS y libera el coche automáticamente</div>
       </div>
 
     </div>
@@ -907,7 +905,34 @@ function abrirDetalleJornada(fechaStr) {
   const fechaBonita = `${p[2]}/${p[1]}/${p[0]}`;
 
   const coches = obtenerCochesDelDia(fechaStr);
-  const txtCoches = coches.length > 0 ? coches.join(" > ") : "Sin coche asignado";
+  
+  // 👇 GENERAMOS LOS BOTONES DEL COCHE Y CHECKLIST 👇
+  let cochesHtml = "";
+  if (coches.length > 0) {
+    coches.forEach(mat => {
+      // Comprobamos si ya tiene video o incidencias para poner el icono correspondiente
+      let icono = "✏️";
+      try {
+        const checkData = safeStorage.get("uberCambioCheck_" + fechaStr + "_" + mat);
+        if(checkData) {
+          const parsed = JSON.parse(checkData);
+          if(parsed.video) icono = "📹";
+          else if(parsed.checks && (parsed.checks.sucio || parsed.checks.rayones || parsed.checks.golpes || parsed.checks.combustible)) icono = "⚠️";
+        }
+      } catch(e){}
+
+      cochesHtml += `
+        <div style="display:inline-flex; align-items:center; gap:8px; background:#0f172a; border:1px solid #334155; padding:6px 10px; border-radius:8px; margin: 4px;">
+          <span style="font-size:13px; color:#e2e8f0; font-weight:700;">🚗 ${mat}</span>
+          <button onclick="event.stopPropagation(); document.getElementById('modalDetalleJornada').remove(); abrirChecklistCoche('${mat}', '${fechaStr}')" style="background:#334155; color:#38bdf8; border:1px solid #475569; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; gap:4px;">
+            ${icono} Revisar
+          </button>
+        </div>
+      `;
+    });
+  } else {
+    cochesHtml = `<div style="font-size:12px;color:#94a3b8;font-weight:700;padding:6px 10px;">Sin coche asignado</div>`;
+  }
 
   const m = document.createElement("div");
   m.id = "modalDetalleJornada";
@@ -917,7 +942,11 @@ function abrirDetalleJornada(fechaStr) {
       <div style="text-align:center;margin-bottom:16px;">
         <div style="font-size:24px;margin-bottom:4px;">📅</div>
         <div style="font-size:16px;font-weight:900;color:#38bdf8;">${fechaBonita}</div>
-        <div style="font-size:12px;color:#e2e8f0;font-weight:700;margin-top:6px;background:#0f172a;padding:6px 10px;border-radius:8px;display:inline-block;border:1px solid #334155;">🚗 ${txtCoches}</div>
+        
+        <!-- AQUÍ SE MUESTRAN LOS COCHES Y EL BOTÓN DE CHECKLIST -->
+        <div style="margin-top:8px; display:flex; flex-wrap:wrap; justify-content:center;">
+          ${cochesHtml}
+        </div>
       </div>
       
       <div style="background:#0f172a; border:1px solid #334155; border-radius:12px; padding:14px; text-align:center; margin-bottom:16px;">

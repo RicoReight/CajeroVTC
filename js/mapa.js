@@ -1247,25 +1247,20 @@ function toggleMapaCalorDesdeMapa() {
   renderZonasCalientesModal();
 }
 
-function obtenerZonasCalientes(diasAtras = 7) {
+function obtenerZonasCalientes() {
   let puntosA = [];
   let totalViajes = 0;
   
-  const hoy = new Date();
-  const limite = new Date(); limite.setDate(hoy.getDate() - diasAtras);
-  const limiteStr = limite.toISOString().split('T')[0];
-
+  // Eliminamos el filtro de días, leemos todo el historial (o el que quieras dejar fijo, usaremos todo)
   try {
     const marcadoresGlobales = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}");
     Object.keys(marcadoresGlobales).forEach(fecha => {
-      if (diasAtras === 0 || fecha >= limiteStr) {
-         const dia = marcadoresGlobales[fecha];
-         if(Array.isArray(dia)){
-           dia.forEach(p => {
-             if (p.tipo === 'A') { puntosA.push({ lat: p.lat, lon: p.lon }); totalViajes++; }
-           });
-         }
-      }
+       const dia = marcadoresGlobales[fecha];
+       if(Array.isArray(dia)){
+         dia.forEach(p => {
+           if (p.tipo === 'A') { puntosA.push({ lat: p.lat, lon: p.lon }); totalViajes++; }
+         });
+       }
     });
   } catch(e){}
 
@@ -1279,8 +1274,7 @@ function obtenerZonasCalientes(diasAtras = 7) {
       const dist = (typeof calcularDistanciaAproxMetros === 'function') 
         ? calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) : 9999;
       
-      // 👇 Radio de 300 metros para que sea más preciso y coincida con el heatmap 👇
-      if (dist < 300) { 
+      if (dist < 300) { // 300m de radio
         c.count++;
         c.lat = (c.lat + p.lat) / 2; 
         c.lon = (c.lon + p.lon) / 2;
@@ -1294,21 +1288,29 @@ function obtenerZonasCalientes(diasAtras = 7) {
   clusters = clusters.filter(c => !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500));
   clusters.sort((a,b) => b.count - a.count);
   
+  // Clasificar estado
   clusters.forEach(c => {
-    if (c.count >= 10) c.estado = "Óptima";
-    else if (c.count >= 5) c.estado = "Buena";
+    if (c.count >= 5) c.estado = "Óptima";
+    else if (c.count >= 3) c.estado = "Buena";
     else if (c.count >= 2) c.estado = "Normal";
     else c.estado = "Menos óptima";
   });
 
-  // 👇 Fiabilidad basada en el TOTAL de viajes (como pediste) 👇
-  const metaViajes = 20; 
-  let fiabilidad = Math.min(100, Math.round((totalViajes / metaViajes) * 100));
-  let mensajeFiabilidad = fiabilidad >= 100 
-    ? "100% Fiable" 
-    : `${fiabilidad}% (${totalViajes}/${metaViajes} viajes)`;
+  // 👇 CÁLCULO DE FIABILIDAD POR CONCENTRACIÓN 👇
+  let fiabilidad = 0;
+  let mensajeFiabilidad = "0% (Sin datos)";
+  
+  if (totalViajes > 0 && clusters.length > 0) {
+    const recogidasZona1 = clusters[0].count;
+    // Fiabilidad = Porcentaje de viajes que caen en la Zona 1 respecto al total
+    fiabilidad = Math.round((recogidasZona1 / totalViajes) * 100);
+    
+    if (fiabilidad >= 80) mensajeFiabilidad = `${fiabilidad}% (Muy concentrado en Zona 1)`;
+    else if (fiabilidad >= 50) mensajeFiabilidad = `${fiabilidad}% (Bastante fiable)`;
+    else mensajeFiabilidad = `${fiabilidad}% (Disperso)`;
+  }
 
-  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: totalViajes < 5 };
+  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: totalViajes < 3 };
 }
 
 function excluirZona(lat, lon) {
@@ -1377,15 +1379,6 @@ function abrirZonasCalientes() {
       <div style="font-size:16px;font-weight:900;color:#f59e0b;">🔥 ZONAS CALIENTES</div>
       <button onclick="document.getElementById('modalZonasCalientes').remove()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
     </div>
-    <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:10px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
-      <div style="font-size:12px; color:#94a3b8; font-weight:700;">Analizar:</div>
-      <select id="selectDiasZonas" onchange="safeStorage.set('uberCambioDiasZonas', this.value); renderZonasCalientesModal();" style="background:#1e293b; color:#38bdf8; border:1px solid #3b82f6; padding:6px 10px; border-radius:8px; font-weight:800; font-size:13px; outline:none; cursor:pointer;">
-        <option value="7" ${safeStorage.get("uberCambioDiasZonas")==="7"?'selected':''}>Últimos 7 días</option>
-        <option value="14" ${safeStorage.get("uberCambioDiasZonas")==="14"?'selected':''}>Últimos 14 días</option>
-        <option value="30" ${safeStorage.get("uberCambioDiasZonas")==="30"?'selected':''}>Último mes</option>
-        <option value="0" ${safeStorage.get("uberCambioDiasZonas")==="0"?'selected':''}>Todo el historial</option>
-      </select>
-    </div>
     <div id="zonasResultadosBox"></div>
   </div>`;
   
@@ -1399,34 +1392,31 @@ function renderZonasCalientesModal() {
   const box = document.getElementById("zonasResultadosBox");
   if(!box) return;
 
-  const dias = parseInt(safeStorage.get("uberCambioDiasZonas") || "7");
-  const resultado = obtenerZonasCalientes(dias);
+  const resultado = obtenerZonasCalientes();
   const zonas = resultado.zonas;
   
-  let colorFiabilidad = resultado.fiabilidad >= 100 ? "#10b981" : (resultado.fiabilidad >= 50 ? "#f59e0b" : "#ef4444");
+  let colorFiabilidad = resultado.fiabilidad >= 80 ? "#10b981" : (resultado.fiabilidad >= 50 ? "#f59e0b" : "#ef4444");
   
+  // 👇 MENSAJE DE FIABILIDAD BASADO EN CONCENTRACIÓN 👇
   let html = `
     <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div style="font-size:12px; color:#94a3b8; font-weight:700;">Fiabilidad del Algoritmo:</div>
+        <div style="font-size:12px; color:#94a3b8; font-weight:700;">Concentración de Viajes:</div>
         <div style="font-size:12px; color:${colorFiabilidad}; font-weight:900;">${resultado.mensajeFiabilidad}</div>
       </div>
       <div style="width:100%; background:#1e293b; height:6px; border-radius:3px; overflow:hidden;">
         <div style="width:${resultado.fiabilidad}%; background:${colorFiabilidad}; height:100%;"></div>
       </div>
+      <div style="font-size:10px; color:#64748b; margin-top:8px; line-height:1.3;">
+        *Un porcentaje alto significa que la mayoría de tus viajes se concentran en la Zona 1. Un porcentaje bajo significa que estás muy repartido por la ciudad.
+      </div>
     </div>
-  `;
-
-  html += `
-    <button onclick="toggleMapaCalorDesdeMapa()" style="width:100%;background:${capaCalorActiva ? '#e11d48' : '#1e293b'};color:${capaCalorActiva ? '#fff' : '#94a3b8'};border:1px solid ${capaCalorActiva ? '#e11d48' : '#334155'};padding:10px;border-radius:8px;font-weight:900;font-size:13px;cursor:pointer;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;">
-      🔥 ${capaCalorActiva ? 'Ocultar' : 'Mostrar'} Mapa de Calor
-    </button>
   `;
 
   if (resultado.aprendiendo) {
     html += `<div style="background:#1e3a8a;border:1px solid #3b82f6;border-radius:10px;padding:12px;margin-bottom:16px;text-align:center;">
       <div style="font-size:14px;color:#bfdbfe;font-weight:800;">🧠 Aún aprendiendo</div>
-      <div style="font-size:12px;color:#93c5fd;margin-top:4px;">Necesito más recogidas para sugerirte zonas óptimas. Llevas ${resultado.totalViajes} recogidas.</div>
+      <div style="font-size:12px;color:#93c5fd;margin-top:4px;">Necesito al menos 3 recogidas para empezar a trazar patrones. Llevas ${resultado.totalViajes}.</div>
     </div>`;
   }
 

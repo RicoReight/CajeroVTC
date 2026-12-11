@@ -1186,22 +1186,18 @@ function toggleMapaCalorDesdeMapa() {
   if (!mapaInstance) return;
   
   if (capaCalorActiva) {
-    // APAGAR HEATMAP
     mapaInstance.removeLayer(capaCalorActiva);
     capaCalorActiva = null;
     
-    // Restaurar polígonos de fondo (AMB, ZBE, Provincia)
     if (capaAMB && !mapaInstance.hasLayer(capaAMB)) capaAMB.addTo(mapaInstance);
     if (capaZBE && !mapaInstance.hasLayer(capaZBE)) capaZBE.addTo(mapaInstance);
     if (capaPROV && !mapaInstance.hasLayer(capaPROV)) capaPROV.addTo(mapaInstance);
     
-    // Restaurar ruta si hay una seleccionada
     const inp = document.getElementById("fechaRutaInput");
     if(inp && inp.value) dibujarRecorridoEnMapa(inp.value);
     
     mostrarToast("🔥 Mapa de calor oculto");
   } else {
-    // ENCENDER HEATMAP
     const dias = parseInt(safeStorage.get("uberCambioDiasZonas") || "7");
     let puntosHeat = [];
     const hoy = new Date();
@@ -1224,7 +1220,6 @@ function toggleMapaCalorDesdeMapa() {
       return;
     }
 
-    // 👇 Ocultar polígonos y rutas para que no se mezclen 👇
     if (capaAMB && mapaInstance.hasLayer(capaAMB)) mapaInstance.removeLayer(capaAMB);
     if (capaZBE && mapaInstance.hasLayer(capaZBE)) mapaInstance.removeLayer(capaZBE);
     if (capaPROV && mapaInstance.hasLayer(capaPROV)) mapaInstance.removeLayer(capaPROV);
@@ -1234,15 +1229,15 @@ function toggleMapaCalorDesdeMapa() {
       grupoRutaActual = null;
     }
 
+    // 👇 Heatmap más nítido y preciso 👇
     capaCalorActiva = L.heatLayer(puntosHeat, {
-      radius: 35, blur: 25, maxZoom: 15,
+      radius: 20, blur: 15, maxZoom: 15,
       gradient: { 0.0: '#00ff00', 0.3: '#ccff00', 0.5: '#ffff00', 0.7: '#ff9900', 1.0: '#ff0000' }
     }).addTo(mapaInstance);
     
-    mostrarToast("🔥 Mapa de calor activado (rutas ocultas)");
+    mostrarToast("🔥 Mapa de calor activado (preciso)");
   }
   
-  // Actualizar botón del mapa
   const btn = document.getElementById("btnToggleHeatmap");
   if(btn) {
     btn.textContent = capaCalorActiva ? "🔥 Heatmap: ON" : "🔥 Heatmap: OFF";
@@ -1283,7 +1278,9 @@ function obtenerZonasCalientes(diasAtras = 7) {
     for (let c of clusters) {
       const dist = (typeof calcularDistanciaAproxMetros === 'function') 
         ? calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) : 9999;
-      if (dist < 1000) { 
+      
+      // 👇 Radio de 300 metros para que sea más preciso y coincida con el heatmap 👇
+      if (dist < 300) { 
         c.count++;
         c.lat = (c.lat + p.lat) / 2; 
         c.lon = (c.lon + p.lon) / 2;
@@ -1297,7 +1294,6 @@ function obtenerZonasCalientes(diasAtras = 7) {
   clusters = clusters.filter(c => !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500));
   clusters.sort((a,b) => b.count - a.count);
   
-  // 👇 NUEVO ESTADO DE LAS ZONAS 👇
   clusters.forEach(c => {
     if (c.count >= 10) c.estado = "Óptima";
     else if (c.count >= 5) c.estado = "Buena";
@@ -1305,17 +1301,14 @@ function obtenerZonasCalientes(diasAtras = 7) {
     else c.estado = "Menos óptima";
   });
 
-  // 👇 CÁLCULO DE FIABILIDAD BASADO EN LA ZONA 1 👇
-  // Necesitamos 10 recogidas en la Zona 1 para considerarla fiable al 100%
-  const metaRecogidasZona1 = 10;
-  let zona1Count = clusters.length > 0 ? clusters[0].count : 0;
-  let fiabilidad = Math.min(100, Math.round((zona1Count / metaRecogidasZona1) * 100));
-  
+  // 👇 Fiabilidad basada en el TOTAL de viajes (como pediste) 👇
+  const metaViajes = 20; 
+  let fiabilidad = Math.min(100, Math.round((totalViajes / metaViajes) * 100));
   let mensajeFiabilidad = fiabilidad >= 100 
     ? "100% Fiable" 
-    : `${fiabilidad}% (Zona 1: ${zona1Count}/${metaRecogidasZona1} recogidas)`;
+    : `${fiabilidad}% (${totalViajes}/${metaViajes} viajes)`;
 
-  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: fiabilidad < 30 };
+  return { zonas: clusters.slice(0, 3), totalViajes, fiabilidad, mensajeFiabilidad, aprendiendo: totalViajes < 5 };
 }
 
 function excluirZona(lat, lon) {
@@ -1433,7 +1426,7 @@ function renderZonasCalientesModal() {
   if (resultado.aprendiendo) {
     html += `<div style="background:#1e3a8a;border:1px solid #3b82f6;border-radius:10px;padding:12px;margin-bottom:16px;text-align:center;">
       <div style="font-size:14px;color:#bfdbfe;font-weight:800;">🧠 Aún aprendiendo</div>
-      <div style="font-size:12px;color:#93c5fd;margin-top:4px;">Necesito más recogidas en la Zona 1 para sugerirte zonas óptimas. Llevas ${resultado.fiabilidad}%.</div>
+      <div style="font-size:12px;color:#93c5fd;margin-top:4px;">Necesito más recogidas para sugerirte zonas óptimas. Llevas ${resultado.totalViajes} recogidas.</div>
     </div>`;
   }
 

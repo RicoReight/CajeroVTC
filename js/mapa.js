@@ -1251,7 +1251,6 @@ function obtenerZonasCalientes() {
   let puntosA = [];
   let totalViajes = 0;
   
-  // 1. Obtener todos los puntos con su fecha
   try {
     const marcadoresGlobales = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}");
     Object.keys(marcadoresGlobales).forEach(fecha => {
@@ -1259,7 +1258,6 @@ function obtenerZonasCalientes() {
        if(Array.isArray(dia)){
          dia.forEach(p => {
            if (p.tipo === 'A') { 
-             // Guardamos la fecha junto al punto para el peso reciente
              puntosA.push({ lat: p.lat, lon: p.lon, fecha: fecha }); 
              totalViajes++; 
            }
@@ -1271,11 +1269,13 @@ function obtenerZonasCalientes() {
   let zonasExcluidas = [];
   try { zonasExcluidas = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]"); } catch(e){}
 
-  // 2. Clustering con Peso Reciente
-  // Los viajes de los últimos 3 días valen x3, los de la última semana x2, los antiguos x1
+  let falsosEventos = [];
+  try { falsosEventos = JSON.parse(safeStorage.get("uberCambioFalsosEventos") || "[]"); } catch(e){}
+
   const hoy = new Date();
   const hace3Dias = new Date(); hace3Dias.setDate(hoy.getDate() - 3);
   const hace7Dias = new Date(); hace7Dias.setDate(hoy.getDate() - 7);
+  const hace7DiasStr = hace7Dias.toISOString().split('T')[0];
 
   let clusters = [];
   puntosA.forEach(p => {
@@ -1289,58 +1289,72 @@ function obtenerZonasCalientes() {
       const dist = (typeof calcularDistanciaAproxMetros === 'function') 
         ? calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) : 9999;
       
-      if (dist < 300) { // Radio de 300m
+      if (dist < 300) {
         c.count++;
         c.pesoTotal += peso;
-        // La coordenada se mueve más rápido si el viaje es reciente
         c.lat = ((c.lat * (c.pesoTotal - peso)) + (p.lat * peso)) / c.pesoTotal;
         c.lon = ((c.lon * (c.pesoTotal - peso)) + (p.lon * peso)) / c.pesoTotal;
         encontrado = true;
+        c.fechas.push(p.fecha);
         break;
       }
     }
     if (!encontrado) {
       clusters.push({ lat: p.lat, lon: p.lon, count: 1, pesoTotal: peso, fechas: [p.fecha] });
-    } else {
-      // Añadimos la fecha al cluster encontrado
-      clusters.find(c => calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) <= 300).fechas.push(p.fecha);
     }
   });
 
   clusters = clusters.filter(c => !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500));
-  
-  // Ordenamos por el PESO (los viajes recientes valen más)
   clusters.sort((a,b) => b.pesoTotal - a.pesoTotal);
   
   let zonasValidas = clusters.filter(c => c.count >= 2).slice(0, 5);
   
-  // 3. Detección de Eventos (Picos en un mismo día)
+  let eventosManuales = [];
+  try { eventosManuales = JSON.parse(safeStorage.get("uberCambioEventosManuales") || "[]"); } catch(e){}
+  const hoyStr = hoy.toISOString().split('T')[0];
+  eventosManuales = eventosManuales.filter(ev => ev.fechaFin >= hoyStr);
+  safeStorage.set("uberCambioEventosManuales", JSON.stringify(eventosManuales));
+
   zonasValidas.forEach(c => {
     c.estado = "Recopilando";
-    c.evento = null;
-
-    // Contamos cuántos viajes hubo cada día en esta zona
-    let conteoPorDia = {};
-    c.fechas.forEach(f => { conteoPorDia[f] = (conteoPorDia[f] || 0) + 1; });
+    c.eventoManual = null;
+    c.zonaInfo = null;
     
-    // Si algún día hubo 3 o más recogidas (pico), lo marcamos como Evento
-    let pico = Object.keys(conteoPorDia).find(f => conteoPorDia[f] >= 3);
-    if (pico) {
-      c.evento = pico; // Guardamos la fecha del pico
-      c.estado = "Evento Detectado";
-    } else if (c.count >= 4) {
-      c.estado = "Calibrada"; // Estable (no es evento, simplemente mucha demanda)
+    if (typeof detectarZona === 'function' && typeof geoZBE !== 'undefined' && geoZBE) {
+      c.zonaInfo = detectarZona(c.lat, c.lon);
+    }
+
+    const eventoEncontrado = eventosManuales.find(ev => calcularDistanciaAproxMetros(ev.lat, ev.lon, c.lat, c.lon) < 300);
+    if (eventoEncontrado) {
+      c.eventoManual = eventoEncontrado;
+      c.estado = "Evento Manual";
+    } else {
+      // Comprobamos si es un falso evento reciente (últimos 7 días)
+      const esFalso = falsosEventos.some(ev => {
+        return calcularDistanciaAproxMetros(ev.lat, ev.lon, c.lat, c.lon) < 300 && ev.fecha >= hace7DiasStr;
+      });
+
+      if (!esFalso) {
+        let conteoPorDia = {};
+        c.fechas.forEach(f => { conteoPorDia[f] = (conteoPorDia[f] || 0) + 1; });
+        let pico = Object.keys(conteoPorDia).find(f => conteoPorDia[f] >= 3);
+        
+        if (pico) {
+          const fechaPico = new Date(pico);
+          if (fechaPico >= hace7Dias) c.estado = "Evento Reciente";
+        }
+      }
+      
+      if (c.estado === "Recopilando" && c.count >= 4) c.estado = "Calibrada";
     }
   });
 
-  // 4. Fiabilidad Dinámica (Porcentaje puro)
   let fiabilidad = 0;
   let mensajeFiabilidad = "0% (Sin datos)";
   
   if (totalViajes > 0 && zonasValidas.length > 0) {
     const recogidasZona1 = zonasValidas[0].count;
     fiabilidad = Math.round((recogidasZona1 / totalViajes) * 100);
-    
     if (fiabilidad >= 70) mensajeFiabilidad = `${fiabilidad}% (Muy concentrado)`;
     else if (fiabilidad >= 40) mensajeFiabilidad = `${fiabilidad}% (Bastante fiable)`;
     else mensajeFiabilidad = `${fiabilidad}% (Disperso)`;
@@ -1442,9 +1456,6 @@ function renderZonasCalientesModal() {
       <div style="width:100%; background:#1e293b; height:6px; border-radius:3px; overflow:hidden;">
         <div style="width:${resultado.fiabilidad}%; background:${colorFiabilidad}; height:100%;"></div>
       </div>
-      <div style="font-size:10px; color:#64748b; margin-top:8px; line-height:1.3;">
-        *El algoritmo prioriza tus últimas recogidas. Las zonas se recalculan y pueden desplazarse si hay eventos (congresos, partidos, etc.).
-      </div>
     </div>
   `;
 
@@ -1481,41 +1492,57 @@ function renderZonasCalientesModal() {
   html += `<div style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4;">O ve manualmente a una zona concreta:</div>`;
 
   zonas.forEach((z, idx) => {
-    let badgeBg = "#78350f"; // Recopilando
+    let badgeBg = "#78350f"; 
     let badgeColor = "#f59e0b";
     let textoBadge = "Recopilando";
 
     if (z.estado === "Calibrada") {
-      badgeBg = "#064e3b";
-      badgeColor = "#10b981";
-      textoBadge = "Calibrada";
-    } else if (z.estado === "Evento Detectado") {
-      badgeBg = "#4c1d95"; // Morado
-      badgeColor = "#c4b5fd";
-      textoBadge = "Evento Detectado";
+      badgeBg = "#064e3b"; badgeColor = "#10b981"; textoBadge = "Calibrada";
+    } else if (z.estado === "Evento Reciente") {
+      badgeBg = "#4c1d95"; badgeColor = "#c4b5fd"; textoBadge = "Evento Reciente";
+    } else if (z.estado === "Evento Manual") {
+      badgeBg = "#7e22ce"; badgeColor = "#d8b4fe"; textoBadge = "Evento Especial";
+    }
+
+    let zonaTag = "";
+    if (z.zonaInfo && z.zonaInfo.codigo !== 'bcn') {
+       zonaTag = `<span style="background:${z.zonaInfo.color}20; color:${z.zonaInfo.color}; border:1px solid ${z.zonaInfo.color}; font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px; margin-left:4px;">${z.zonaInfo.nombre.replace('🟢 ','').replace('🟡 ','').replace('🟠 ','').replace('🔴 ','')}</span>`;
     }
 
     let eventoHtml = "";
-    if (z.evento) {
-      // Formateamos la fecha del evento
-      const [y, m, d] = z.evento.split("-");
-      eventoHtml = `<div style="font-size:10px; color:#c4b5fd; margin-top:4px; font-weight:700;">📅 Pico de demanda el ${d}/${m}/${y}</div>`;
+    if (z.eventoManual) {
+      eventoHtml = `<div style="font-size:11px; color:#d8b4fe; margin-top:6px; font-weight:800; display:flex; align-items:center; justify-content:space-between; background:#3b0764; padding:6px 10px; border-radius:6px;">
+        <span>🎉 ${z.eventoManual.nombre} (Hasta ${z.eventoManual.fechaFin.split('-').reverse().join('/')})</span>
+        <button onclick="borrarEventoManual(${z.lat}, ${z.lon})" style="background:none; border:none; color:#f87171; font-weight:900; cursor:pointer;">✕</button>
+      </div>`;
+    }
+
+    let botonNoEvento = "";
+    if (z.estado === "Evento Reciente") {
+      botonNoEvento = `<button onclick="marcarComoFalsoEvento(${z.lat}, ${z.lon})" style="margin-top:6px; width:100%; background:#334155; color:#94a3b8; border:1px dashed #475569; padding:6px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer;">❌ No es un evento (Ignorar 7 días)</button>`;
     }
 
     html += `
       <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px;position:relative;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-          <div>
-            <div style="display:flex; align-items:center; gap:6px;">
+          <div style="flex:1;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
               <div style="font-size:14px;font-weight:900;color:#fff;">Zona ${idx + 1}</div>
               <div style="background:${badgeBg};color:${badgeColor};font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;">${textoBadge}</div>
+              ${zonaTag}
             </div>
             <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas</div>
-            ${eventoHtml}
           </div>
-          <button onclick="excluirZona(${z.lat}, ${z.lon})" title="Excluir esta zona" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer;">🚫 Excluir</button>
+          <div style="display:flex; gap:4px;">
+            ${!z.eventoManual ? `<button onclick="abrirModalEvento(${z.lat}, ${z.lon}, 'Zona ${idx+1}')" title="Añadir evento especial" style="background:#4c1d95;color:#c4b5fd;border:1px solid #7e22ce;border-radius:6px;padding:4px 8px;font-size:14px;font-weight:800;cursor:pointer;">🎉</button>` : ''}
+            <button onclick="excluirZona(${z.lat}, ${z.lon})" title="Excluir esta zona" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer;">🚫</button>
+          </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+        
+        ${eventoHtml}
+        ${botonNoEvento}
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
           <button onclick="window.open('https://waze.com/ul?ll=${z.lat},${z.lon}&navigate=yes', '_blank')" style="background:linear-gradient(135deg,#38bdf8,#0ea5e9);color:#fff;border:none;padding:8px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">Waze</button>
           <button onclick="abrirEnGoogleMaps(${z.lat}, ${z.lon})" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:8px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">Maps</button>
         </div>
@@ -1527,4 +1554,76 @@ function renderZonasCalientesModal() {
 
 function abrirEnGoogleMaps(lat, lon) {
   window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`, '_blank');
+}
+
+function abrirModalEvento(lat, lon, nombreZona) {
+  const m = document.createElement("div");
+  m.id = "modalEventoManual";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
+  
+  m.innerHTML = `
+    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;">
+      <div style="font-size:16px;font-weight:900;color:#c4b5fd;text-align:center;margin-bottom:16px;">🎉 Añadir Evento</div>
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:12px;text-align:center;">${nombreZona}</div>
+      
+      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px;">NOMBRE DEL EVENTO</div>
+      <input type="text" id="evNombre" placeholder="Ej: Mobile World Congress" style="width:100%;font-size:14px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:12px;outline:none;">
+      
+      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px;">FECHA DE FIN (Caduca)</div>
+      <input type="date" id="evFechaFin" style="width:100%;font-size:14px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:16px;outline:none;">
+      
+      <div style="display:flex;gap:8px;">
+        <button onclick="document.getElementById('modalEventoManual').remove()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">Cancelar</button>
+        <button onclick="guardarEventoManual(${lat}, ${lon})" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✅ Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(m);
+}
+
+function guardarEventoManual(lat, lon) {
+  const nombre = document.getElementById("evNombre").value.trim();
+  const fechaFin = document.getElementById("evFechaFin").value;
+  
+  if (!nombre || !fechaFin) { alert("Rellena el nombre y la fecha de fin."); return; }
+  
+  let eventos = [];
+  try { eventos = JSON.parse(safeStorage.get("uberCambioEventosManuales") || "[]"); } catch(e){}
+  
+  eventos.push({ lat, lon, nombre, fechaFin });
+  safeStorage.set("uberCambioEventosManuales", JSON.stringify(eventos));
+  
+  document.getElementById('modalEventoManual').remove();
+  renderZonasCalientesModal();
+  mostrarToast("🎉 Evento añadido correctamente");
+}
+
+function borrarEventoManual(lat, lon) {
+  if(!confirm("¿Quitar la etiqueta de evento de esta zona?")) return;
+  let eventos = [];
+  try { eventos = JSON.parse(safeStorage.get("uberCambioEventosManuales") || "[]"); } catch(e){}
+  
+  eventos = eventos.filter(ev => calcularDistanciaAproxMetros(ev.lat, ev.lon, lat, lon) > 50);
+  safeStorage.set("uberCambioEventosManuales", JSON.stringify(eventos));
+  
+  renderZonasCalientesModal();
+  mostrarToast("🗑️ Evento eliminado");
+}
+
+function marcarComoFalsoEvento(lat, lon) {
+  if(!confirm("¿Quitar la etiqueta de evento a esta zona?\n\nLa app ignorará esta zona como evento durante los próximos 7 días.")) return;
+  
+  let falsosEventos = [];
+  try { falsosEventos = JSON.parse(safeStorage.get("uberCambioFalsosEventos") || "[]"); } catch(e){}
+  
+  const hoy = fechaLocalStr();
+  const nuevoFalso = { lat, lon, fecha: hoy };
+  
+  const idx = falsosEventos.findIndex(ev => calcularDistanciaAproxMetros(ev.lat, ev.lon, lat, lon) < 50);
+  if (idx >= 0) falsosEventos[idx] = nuevoFalso;
+  else falsosEventos.push(nuevoFalso);
+  
+  safeStorage.set("uberCambioFalsosEventos", JSON.stringify(falsosEventos));
+  
+  renderZonasCalientesModal();
+  mostrarToast("✅ Zona marcada como 'No Evento' durante 7 días");
 }

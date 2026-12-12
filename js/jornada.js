@@ -526,12 +526,10 @@ function obtenerBotonEstadoHTML() {
   let crono = "00:00";
   const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);
   
-  if (isNaN(tiempoInicioEstado) || tiempoInicioEstado === 0) {
-    tiempoInicioEstado = Date.now();
-  }
-  
+  // 👇 SOLO LEEMOS. NO MODIFICAMOS LA VARIABLE GLOBAL AQUÍ. 👇
+  let tInicio = parseInt(safeStorage.get("uberCambioTiempoInicioEstado")) || Date.now();
   const ahora = Date.now();
-  const segsActuales = Math.max(0, Math.floor((ahora - tiempoInicioEstado) / 1000));
+  const segsActuales = Math.max(0, Math.floor((ahora - tInicio) / 1000));
   
   if (estadoApp !== 'offline' && tieneCoche) {
     const h = Math.floor(segsActuales / 3600).toString().padStart(2, '0');
@@ -542,8 +540,8 @@ function obtenerBotonEstadoHTML() {
   const hoy = fechaLocalStr();
   let txtDescanso = "Libre";
   let txtFin = "Libre";
-  let esFestivoHoy = false;
 
+  // Si estamos en descanso, calculamos la cuenta atrás
   if (estadoApp === 'descanso') {
     const restanteDescanso = (30 * 60) - segsActuales;
     if (restanteDescanso > 0) {
@@ -552,6 +550,7 @@ function obtenerBotonEstadoHTML() {
       txtDescanso = "Completado";
     }
   } else {
+    // Cálculo normal
     let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
     if (estadoApp === 'libre') sLibre += segsActuales;
     if (estadoApp === 'ocupado') sOcupado += segsActuales;
@@ -562,6 +561,7 @@ function obtenerBotonEstadoHTML() {
     const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
 
     if (tiempoEfectivoHoy === 0 && totalJornadaHoy === 0) {
+      let esFestivoHoy = false;
       try {
         if (typeof festivos !== 'undefined' && Array.isArray(festivos)) {
           esFestivoHoy = festivos.some(f => f.fecha === hoy && f.trabajado);

@@ -1549,6 +1549,15 @@ function renderZonasCalientesModal() {
       </div>`;
   });
 
+  // 👇 BOTÓN PARA ABRIR LA LISTA DE EXCLUIDAS 👇
+  html += `
+    <div style="text-align:center; margin-top: 16px;">
+      <button onclick="abrirListaZonasExcluidas()" style="background:none; border:none; color:#64748b; font-size:11px; font-weight:700; text-decoration:underline; cursor:pointer;">
+        🔄 Gestionar zonas excluidas
+      </button>
+    </div>
+  `;
+
   box.innerHTML = html;
 }
 
@@ -1626,4 +1635,69 @@ function marcarComoFalsoEvento(lat, lon) {
   
   renderZonasCalientesModal();
   mostrarToast("✅ Zona marcada como 'No Evento' durante 7 días");
+}
+
+function restaurarZonasExcluidas() {
+  if(!confirm("¿Quieres restaurar TODAS las zonas que has excluido?")) return;
+  safeStorage.remove("uberCambioZonasExcluidas");
+  mostrarToast("✅ Zonas restauradas correctamente");
+  renderZonasCalientesModal();
+}
+
+function abrirListaZonasExcluidas() {
+  let zonasExcluidas = [];
+  try { zonasExcluidas = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]"); } catch(e){}
+
+  const m = document.createElement("div");
+  m.id = "modalZonasExcluidas";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
+  
+  let html = `
+    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;max-height:85vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="font-size:16px;font-weight:900;color:#fca5a5;">🚫 Zonas Excluidas</div>
+        <button onclick="document.getElementById('modalZonasExcluidas').remove()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+  `;
+
+  if (zonasExcluidas.length === 0) {
+    html += `<div style="text-align:center;color:#64748b;padding:20px;font-size:14px;">No has excluido ninguna zona todavía.</div>`;
+  } else {
+    html += `<div style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4;">Pulsa "Recuperar" para que vuelvan a aparecer en el mapa.</div>`;
+    
+    zonasExcluidas.forEach((z, idx) => {
+      html += `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:12px; color:#94a3b8; font-weight:700;">
+            📍 Lat: ${z.lat.toFixed(4)}<br>Lon: ${z.lon.toFixed(4)}
+          </div>
+          <button onclick="recuperarZonaExcluida(${z.lat}, ${z.lon})" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">
+            🔄 Recuperar
+          </button>
+        </div>
+      `;
+    });
+  }
+
+  html += `</div>`;
+  m.innerHTML = html;
+  document.body.appendChild(m);
+  m.addEventListener("click", e => { if(e.target === m) m.remove(); });
+}
+
+function recuperarZonaExcluida(lat, lon) {
+  let zonasExcluidas = [];
+  try { zonasExcluidas = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]"); } catch(e){}
+
+  // Filtramos para quitar la zona que acabamos de recuperar
+  zonasExcluidas = zonasExcluidas.filter(z => 
+    calcularDistanciaAproxMetros(z.lat, z.lon, lat, lon) > 50
+  );
+  
+  safeStorage.set("uberCambioZonasExcluidas", JSON.stringify(zonasExcluidas));
+  
+  // Cerramos el modal de excluidas y actualizamos la lista principal
+  document.getElementById('modalZonasExcluidas').remove();
+  renderZonasCalientesModal();
+  mostrarToast("✅ Zona recuperada correctamente");
 }

@@ -1766,9 +1766,8 @@ async function subirVideoCoche(e, mat, fecha) {
   if(!file) return;
   
   const clave = "uberCambioCheck_" + fecha + "_" + mat;
-  mostrarToast("⏳ Guardando vídeo...");
-
   const fileName = `video_${fecha}_${mat}_${Date.now()}.mp4`;
+  mostrarToast("⏳ Guardando vídeo...");
 
   try {
     const Cap = window.Capacitor;
@@ -1776,23 +1775,15 @@ async function subirVideoCoche(e, mat, fecha) {
     
     if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
       const Fs = Cap.Plugins.Filesystem;
-      // Leer archivo como base64
-      const base64Data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(',')[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      
+      // 👇 Le pasamos el archivo (Blob/File) DIRECTAMENTE, sin Base64 👇
       const result = await Fs.writeFile({
         path: 'Documents/CambioVTC/videos/' + fileName,
-        data: base64Data,
+        data: file, 
         directory: 'DOCUMENTS',
         recursive: true
       });
-      uriGuardado = result.uri;
+      uriGuardado = result.uri; 
     } else {
-      // En web (sin Capacitor), usamos un Blob temporal
       uriGuardado = URL.createObjectURL(file);
     }
 
@@ -1811,7 +1802,7 @@ async function subirVideoCoche(e, mat, fecha) {
     
   } catch(err) {
     console.error(err);
-    mostrarToast("❌ Error al guardar el vídeo");
+    alert("❌ Error al guardar el vídeo: " + err.message);
   }
 }
 
@@ -1825,7 +1816,6 @@ async function borrarVideoCoche(mat, fecha) {
     if(guardado) datos = JSON.parse(guardado);
   } catch(e){}
 
-  // 👇 BORRAMOS EL ARCHIVO FÍSICO DEL MÓVIL 👇
   if (datos.video && datos.video.path) {
     try {
       const Cap = window.Capacitor;
@@ -1835,18 +1825,15 @@ async function borrarVideoCoche(mat, fecha) {
           path: 'Documents/CambioVTC/videos/' + datos.video.path,
           directory: 'DOCUMENTS'
         });
-        console.log("Archivo físico borrado");
       }
     } catch(e) {
-      console.warn("No se pudo borrar el archivo físico (puede que ya no exista)", e);
+      console.warn("No se pudo borrar el archivo físico", e);
     }
   }
   
-  // 👇 ACTUALIZAMOS LA MEMORIA DE LA APP 👇
   datos.video = null;
   safeStorage.set(clave, JSON.stringify(datos));
   
-  // 👇 REFRESCAMOS LA PANTALLA 👇
   document.getElementById('modalChecklistCoche').remove(); 
   abrirChecklistCoche(mat, fecha);
   mostrarToast("🗑️ Vídeo borrado permanentemente");

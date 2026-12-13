@@ -1907,25 +1907,54 @@ async function compartirVideo(mat, fecha) {
 
   try {
     const Cap = window.Capacitor;
-    if (!Cap || !Cap.Plugins || !Cap.Plugins.Share) {
-      alert("El plugin de compartir no está disponible.");
+    if (!Cap || !Cap.Plugins || !Cap.Plugins.Share || !Cap.Plugins.Filesystem) {
+      alert("Los plugins necesarios no están disponibles.");
       return;
     }
 
     const Fs = Cap.Plugins.Filesystem;
-    const fileInfo = await Fs.getUri({
-      path: datos.video.path,
-      directory: 'DATA'
+    const sourcePath = datos.video.path;
+    const tempFileName = 'compartir_' + Date.now() + '.mp4';
+
+    // 1. Copiamos el archivo de DATA a CACHE (para que Android lo deje compartir)
+    await Fs.copy({
+      from: { path: sourcePath, directory: 'DATA' },
+      to: { path: tempFileName, directory: 'CACHE' }
     });
 
-    await Cap.Plugins.Share.share({
-      title: 'Vídeo Coche ' + mat,
-      text: 'Vídeo de revisión del coche ' + mat + ' del día ' + fecha,
-      url: fileInfo.uri, // Compartimos la URI nativa
-      dialogTitle: 'Compartir o Guardar Vídeo'
+    // 2. Obtenemos la URI de la copia en CACHE
+    const fileInfo = await Fs.getUri({
+      path: tempFileName,
+      directory: 'CACHE'
     });
+
+    // 3. Compartimos el archivo de CACHE
+    try {
+      await Cap.Plugins.Share.share({
+        title: 'Vídeo Coche ' + mat,
+        text: 'Vídeo de revisión del coche ' + mat + ' del día ' + fecha,
+        url: fileInfo.uri,
+        dialogTitle: 'Compartir o Guardar Vídeo'
+      });
+    } catch (err) {
+      // Ignoramos el error si el usuario simplemente cancela el menú
+      if (err.message !== "Share canceled") {
+        console.warn("Share error:", err);
+      }
+    }
+
+    // 4. Borramos la copia temporal para liberar espacio
+    try {
+      await Fs.deleteFile({
+        path: tempFileName,
+        directory: 'CACHE'
+      });
+    } catch (cleanupErr) {
+      console.warn("No se pudo borrar el archivo temporal", cleanupErr);
+    }
+
   } catch(err) {
-    console.error("Error al compartir:", err);
-    mostrarToast("❌ No se pudo compartir el vídeo");
+    console.error("Error real al compartir:", err);
+    mostrarToast("❌ No se pudo preparar el vídeo para compartir");
   }
 }

@@ -1916,61 +1916,47 @@ async function compartirVideo(mat, fecha) {
     }
 
     const Fs = Cap.Plugins.Filesystem;
-    // 👇 Usamos los Enums oficiales de Capacitor en lugar de strings 👇
-    const Directory = Fs.Directory; 
-    
     const sourcePath = datos.video.path;
     const tempFileName = 'compartir_' + Date.now() + '.mp4';
 
-    // 1. Comprobamos si el archivo existe de verdad en DATA
-    try {
-      await Fs.stat({ path: sourcePath, directory: Directory.Data });
-    } catch (statErr) {
-      console.error("El archivo original no existe en DATA", statErr);
-      alert("❌ El archivo de vídeo original no se encuentra en el teléfono. Puede que se haya borrado.");
-      return;
-    }
-
-    // 2. Copiamos el archivo de DATA a CACHE
+    // 1. Copiamos el archivo de DATA a CACHE (Sin comprobaciones previas)
     await Fs.copy({
-      from: { path: sourcePath, directory: Directory.Data },
-      to: { path: tempFileName, directory: Directory.Cache }
+      from: { path: sourcePath, directory: 'DATA' },
+      to: { path: tempFileName, directory: 'CACHE' }
     });
 
-    // 3. Obtenemos la URI de la copia en CACHE
+    // 2. Obtenemos la URI de la copia
     const fileInfo = await Fs.getUri({
       path: tempFileName,
-      directory: Directory.Cache
+      directory: 'CACHE'
     });
 
-    // 4. Compartimos el archivo de CACHE
+    // 3. Abrimos el menú nativo de Android
     try {
       await Cap.Plugins.Share.share({
         title: 'Vídeo Coche ' + mat,
-        text: 'Vídeo de revisión del coche ' + mat + ' del día ' + fecha,
         url: fileInfo.uri,
         dialogTitle: 'Compartir o Guardar Vídeo'
       });
     } catch (err) {
-      // Si el usuario cancela el menú, no mostramos error
+      // Si el usuario cancela, ignoramos el error
       if (err.message !== "Share canceled") {
         console.warn("Share error:", err);
-        alert("❌ Error al abrir el menú de compartir: " + err.message);
       }
     }
 
-    // 5. Borramos la copia temporal para no dejar basura
+    // 4. Borramos la copia temporal
     try {
       await Fs.deleteFile({
         path: tempFileName,
-        directory: Directory.Cache
+        directory: 'CACHE'
       });
     } catch (cleanupErr) {
       console.warn("No se pudo borrar el archivo temporal", cleanupErr);
     }
 
   } catch(err) {
-    console.error("Error crítico al compartir:", err);
+    console.error("Error al compartir:", err);
     alert("❌ Error al preparar el vídeo: " + err.message);
   }
 }

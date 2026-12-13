@@ -1774,11 +1774,14 @@ async function subirVideoCoche(e, mat, fecha) {
     let uriGuardado = "";
 
     if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
-      // 👇 USAMOS EL NUEVO PLUGIN INSTALADO 👇
-      const { writeFile } = await import('capacitor-blob-writer');
-      
-      await writeFile({
-        path: 'Documents/CambioVTC/videos/' + fileName,
+      // 👇 IMPORTACIÓN CORREGIDA: Por defecto, no con llaves 👇
+      const { default: write_blob } = await import('capacitor-blob-writer');
+      const { Directory } = await import('@capacitor/filesystem');
+
+      // 👇 LLAMADA CORREGIDA: Se usa write_blob 👇
+      await write_blob({
+        path: 'CambioVTC/videos/' + fileName,
+        directory: Directory.Documents,
         blob: file,
         recursive: true,
       });

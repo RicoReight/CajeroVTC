@@ -5,6 +5,7 @@ let estadoApp = safeStorage.get("uberCambioEstadoApp") || "fuera";
 let tiempoInicioEstado = parseInt(safeStorage.get("uberCambioTiempoInicioEstado")) || Date.now();
 
 // Variables de tiempo diario
+let notificadoFinJornada = safeStorage.get("uberCambioNotificadoFinJornada") === "1";
 let fechaJornadaActual = fechaLocalStr();
 let segundosLibreHoy = parseInt(safeStorage.get("uberCambioTiempoLibre_" + fechaJornadaActual)) || 0;
 let segundosOcupadoHoy = parseInt(safeStorage.get("uberCambioTiempoOcupado_" + fechaJornadaActual)) || 0;
@@ -1028,7 +1029,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { if (typeof guardarJornadaEnHistorial === 'function') guardarJornadaEnHistorial(); }
 });
 
-let notificadoFinJornada = safeStorage.get("uberCambioNotificadoFinJornada") === "1";
 
 setInterval(() => {
   const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);

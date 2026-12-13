@@ -1772,18 +1772,27 @@ async function subirVideoCoche(e, mat, fecha) {
   try {
     const Cap = window.Capacitor;
     let uriGuardado = "";
-    
+
     if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
-      const Fs = Cap.Plugins.Filesystem;
-      // 👇 Le pasamos el archivo (Blob/File) DIRECTAMENTE, sin Base64 👇
-      const result = await Fs.writeFile({
+      // 👇 USAMOS EL NUEVO PLUGIN INSTALADO 👇
+      const { writeFile } = await import('capacitor-blob-writer');
+      
+      await writeFile({
         path: 'Documents/CambioVTC/videos/' + fileName,
-        data: file, 
-        directory: 'DOCUMENTS',
-        recursive: true
+        blob: file,
+        recursive: true,
       });
-      uriGuardado = result.uri; 
+
+      // Obtenemos la URI nativa para poder reproducirlo después
+      const Fs = Cap.Plugins.Filesystem;
+      const fileInfo = await Fs.getUri({
+        path: 'Documents/CambioVTC/videos/' + fileName,
+        directory: 'DOCUMENTS'
+      });
+      uriGuardado = fileInfo.uri;
+
     } else {
+      // Fallback por si lo abres en el navegador web normal
       uriGuardado = URL.createObjectURL(file);
     }
 

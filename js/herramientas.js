@@ -1696,22 +1696,24 @@ function abrirChecklistCoche(mat, fecha) {
       <div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:16px;">Matrícula: <b>${mat}</b> · Fecha: <b>${fecha.split('-').reverse().join('/')}</b></div>
 
       <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px;">ESTADO DEL VEHÍCULO</div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;">
-        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+      
+      <!-- 👇 AQUÍ ESTÁ EL ARREGLO VISUAL: GRID DE 2x2 👇 -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
+        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
           <input type="checkbox" id="chkSucio" ${datos.checks.sucio ? 'checked' : ''} style="accent-color:#f59e0b; width:16px; height:16px;"> 
           <span style="font-size:13px; color:#fff; font-weight:700;">Sucio</span>
         </label>
-        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
           <input type="checkbox" id="chkRayones" ${datos.checks.rayones ? 'checked' : ''} style="accent-color:#ef4444; width:16px; height:16px;"> 
           <span style="font-size:13px; color:#fff; font-weight:700;">Rayones</span>
         </label>
-        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
           <input type="checkbox" id="chkGolpes" ${datos.checks.golpes ? 'checked' : ''} style="accent-color:#ef4444; width:16px; height:16px;"> 
           <span style="font-size:13px; color:#fff; font-weight:700;">Golpes</span>
         </label>
-        <label style="flex:1; min-width:100px; display:flex; align-items:center; gap:6px; background:#0f172a; padding:10px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
+        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
           <input type="checkbox" id="chkCombustible" ${datos.checks.combustible ? 'checked' : ''} style="accent-color:#38bdf8; width:16px; height:16px;"> 
-          <span style="font-size:13px; color:#fff; font-weight:700;">Gasolina/Batería</span>
+          <span style="font-size:13px; color:#fff; font-weight:700; text-align:center;">Gasolina/ Batería</span>
         </label>
       </div>
 
@@ -1720,8 +1722,9 @@ function abrirChecklistCoche(mat, fecha) {
         ${datos.video ? `
           <div style="font-size:12px; color:#10b981; font-weight:800; margin-bottom:8px;">✅ Vídeo guardado el ${new Date(datos.video.fecha).toLocaleTimeString()}</div>
           <div style="display:flex; gap:6px;">
-            <!-- 👇 AQUÍ LLAMAMOS A reproducirVideo 👇 -->
             <button onclick="reproducirVideo('${mat}', '${fecha}')" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #3b82f6; padding:8px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">▶ Ver Vídeo</button>
+            <!-- 👇 NUEVO BOTÓN DE COMPARTIR 👇 -->
+            <button onclick="compartirVideo('${mat}', '${fecha}')" style="background:#0891b2; color:#fff; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">📤</button>
             <button onclick="borrarVideoCoche('${mat}', '${fecha}')" style="background:#7f1d1d; color:#fca5a5; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">🗑️</button>
           </div>
         ` : `
@@ -1867,7 +1870,7 @@ async function reproducirVideo(mat, fecha) {
       const Fs = Cap.Plugins.Filesystem;
       const fileInfo = await Fs.getUri({
         path: datos.video.path,
-        directory: 'DATA' // 👈 Leemos de la carpeta interna
+        directory: 'DATA'
       });
       videoUrl = Cap.convertFileSrc(fileInfo.uri);
     } else {
@@ -1879,15 +1882,50 @@ async function reproducirVideo(mat, fecha) {
     m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;";
     
     m.innerHTML = `
-      <video id="playerVideo" controls autoplay playsinline style="max-width:100%; max-height:80vh; border-radius:12px; border:1px solid #334155; background:#000;">
+      <video id="playerVideo" controls autoplay playsinline style="max-width:100%; max-height:75vh; border-radius:12px; border:1px solid #334155; background:#000;">
         <source src="${videoUrl}" type="video/mp4">
         Tu móvil no soporta este formato de vídeo.
       </video>
-      <button onclick="const p=document.getElementById('playerVideo'); if(p) p.pause(); document.getElementById('modalVideoPlayer').remove();" style="margin-top:16px; background:#334155; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">✖ Cerrar Vídeo</button>
+      <div style="display:flex; gap:10px; margin-top:16px;">
+        <button onclick="compartirVideo('${mat}', '${fecha}')" style="background:#0891b2; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">📤 Compartir / Guardar</button>
+        <button onclick="const p=document.getElementById('playerVideo'); if(p) p.pause(); document.getElementById('modalVideoPlayer').remove();" style="background:#334155; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">✖ Cerrar</button>
+      </div>
     `;
     document.body.appendChild(m);
   } catch (err) {
      console.error("Error leyendo archivo:", err);
      mostrarToast("❌ No se pudo cargar el vídeo");
+  }
+}
+
+async function compartirVideo(mat, fecha) {
+  const clave = "uberCambioCheck_" + fecha + "_" + mat;
+  let datos = null;
+  try { datos = JSON.parse(safeStorage.get(clave)); } catch(e){}
+  
+  if(!datos || !datos.video) return;
+
+  try {
+    const Cap = window.Capacitor;
+    if (!Cap || !Cap.Plugins || !Cap.Plugins.Share) {
+      alert("El plugin de compartir no está disponible.");
+      return;
+    }
+
+    const Fs = Cap.Plugins.Filesystem;
+    const fileInfo = await Fs.getUri({
+      path: datos.video.path,
+      directory: 'DATA'
+    });
+
+    await Cap.Plugins.Share.share({
+      title: 'Vídeo Coche ' + mat,
+      text: 'Vídeo de revisión del coche ' + mat + ' del día ' + fecha,
+      url: fileInfo.uri, // Compartimos la URI nativa
+      dialogTitle: 'Compartir o Guardar Vídeo'
+    });
+  } catch(err) {
+    console.error("Error al compartir:", err);
+    mostrarToast("❌ No se pudo compartir el vídeo");
   }
 }

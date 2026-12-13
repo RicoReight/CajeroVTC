@@ -1767,6 +1767,7 @@ async function subirVideoCoche(e, mat, fecha) {
   
   const clave = "uberCambioCheck_" + fecha + "_" + mat;
   const fileName = `video_${fecha}_${mat}_${Date.now()}.mp4`;
+  const relativePath = 'CambioVTC/videos/' + fileName;
   mostrarToast("⏳ Guardando vídeo...");
 
   try {
@@ -1774,27 +1775,26 @@ async function subirVideoCoche(e, mat, fecha) {
     let uriGuardado = "";
 
     if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
-      // 👇 IMPORTACIÓN DESDE UN CDN (URL ABSOLUTA) 👇
       const { default: write_blob } = await import('https://unpkg.com/capacitor-blob-writer@1.1.20?module');
       const { Directory } = await import('https://unpkg.com/@capacitor/filesystem@8.1.5?module');
 
+      // Guardamos el archivo
       await write_blob({
-        path: 'CambioVTC/videos/' + fileName,
+        path: relativePath,
         directory: Directory.Documents,
         blob: file,
         recursive: true,
       });
 
-      // Obtenemos la URI nativa para poder reproducirlo después
+      // Obtenemos la URI nativa
       const Fs = Cap.Plugins.Filesystem;
       const fileInfo = await Fs.getUri({
-        path: 'CambioVTC/videos/' + fileName,
+        path: relativePath,
         directory: 'DOCUMENTS'
       });
       uriGuardado = fileInfo.uri;
 
     } else {
-      // Fallback para navegador web normal
       uriGuardado = URL.createObjectURL(file);
     }
 
@@ -1804,7 +1804,8 @@ async function subirVideoCoche(e, mat, fecha) {
       if(guardado) datos = JSON.parse(guardado);
     } catch(e){}
 
-    datos.video = { uri: uriGuardado, path: fileName, fecha: new Date().toISOString() };
+    // Guardamos tanto el path relativo como la uri
+    datos.video = { path: relativePath, uri: uriGuardado, fecha: new Date().toISOString() };
     safeStorage.set(clave, JSON.stringify(datos));
     
     mostrarToast("✅ Vídeo guardado correctamente");
@@ -1857,39 +1858,40 @@ async function reproducirVideo(mat, fecha) {
   
   if(!datos || !datos.video) return;
 
-  const m = document.createElement("div");
-  m.id = "modalVideoPlayer";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;";
-  
-  let videoUrl = datos.video.uri;
-  
-  // Si el vídeo fue guardado con Capacitor Filesystem, lo leemos como Base64
-  if(datos.video.path) {
-    try {
-      const Cap = window.Capacitor;
-      if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
-        mostrarToast("⏳ Cargando vídeo...");
-        const Fs = Cap.Plugins.Filesystem;
-        const res = await Fs.readFile({
-          path: 'Documents/CambioVTC/videos/' + datos.video.path,
-          directory: 'DOCUMENTS'
-        });
-        if(res && res.data) {
-          videoUrl = "data:video/mp4;base64," + res.data;
-        }
-      }
-    } catch(e) {
-      console.warn("Error leyendo archivo:", e);
-    }
-  }
+  mostrarToast("⏳ Cargando vídeo...");
 
-  m.innerHTML = `
-    <video id="player" controls autoplay playsinline style="max-width:100%; max-height:80vh; border-radius:12px; border:1px solid #334155; background:#000;">
-      <source src="${videoUrl}" type="video/mp4">
-      Tu móvil no soporta este formato de vídeo.
-    </video>
-    <button onclick="document.getElementById('modalVideoPlayer').remove(); document.getElementById('player').pause();" style="margin-top:16px; background:#334155; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">✖ Cerrar Vídeo</button>
-  `;
-  
-  document.body.appendChild(m);
+  try {
+    const Cap = window.Capacitor;
+    let videoUrl = "";
+
+    if (datos.video.path && Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
+      // 👇 MAGIA: Obtenemos la URI nativa y la convertimos para el WebView 👇
+      const Fs = Cap.Plugins.Filesystem;
+      const fileInfo = await Fs.getUri({
+        path: datos.video.path,
+        directory: 'DOCUMENTS'
+      });
+      // convertFileSrc convierte 'file://...' a 'http://localhost/_capacitor_file_/...'
+      videoUrl = Cap.convertFileSrc(fileInfo.uri);
+    } else {
+      // Fallback por si es un vídeo antiguo o estamos en web
+      videoUrl = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(datos.video.uri) : datos.video.uri;
+    }
+
+    const m = document.createElement("div");
+    m.id = "modalVideoPlayer";
+    m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;";
+    
+    m.innerHTML = `
+      <video id="playerVideo" controls autoplay playsinline style="max-width:100%; max-height:80vh; border-radius:12px; border:1px solid #334155; background:#000;">
+        <source src="${videoUrl}" type="video/mp4">
+        Tu móvil no soporta este formato de vídeo.
+      </video>
+      <button onclick="const p=document.getElementById('playerVideo'); if(p) p.pause(); document.getElementById('modalVideoPlayer').remove();" style="margin-top:16px; background:#334155; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">✖ Cerrar Vídeo</button>
+    `;
+    document.body.appendChild(m);
+  } catch (err) {
+     console.error("Error leyendo archivo:", err);
+     mostrarToast("❌ No se pudo cargar el vídeo (Archivo no encontrado)");
+  }
 }

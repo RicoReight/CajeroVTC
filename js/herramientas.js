@@ -1774,11 +1774,10 @@ async function subirVideoCoche(e, mat, fecha) {
     let uriGuardado = "";
 
     if(Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
-      // 👇 IMPORTACIÓN CORREGIDA: Por defecto, no con llaves 👇
-      const { default: write_blob } = await import('capacitor-blob-writer');
-      const { Directory } = await import('@capacitor/filesystem');
+      // 👇 IMPORTACIÓN DESDE UN CDN (URL ABSOLUTA) 👇
+      const { default: write_blob } = await import('https://unpkg.com/capacitor-blob-writer@1.1.20?module');
+      const { Directory } = await import('https://unpkg.com/@capacitor/filesystem@8.1.5?module');
 
-      // 👇 LLAMADA CORREGIDA: Se usa write_blob 👇
       await write_blob({
         path: 'CambioVTC/videos/' + fileName,
         directory: Directory.Documents,
@@ -1789,13 +1788,13 @@ async function subirVideoCoche(e, mat, fecha) {
       // Obtenemos la URI nativa para poder reproducirlo después
       const Fs = Cap.Plugins.Filesystem;
       const fileInfo = await Fs.getUri({
-        path: 'Documents/CambioVTC/videos/' + fileName,
+        path: 'CambioVTC/videos/' + fileName,
         directory: 'DOCUMENTS'
       });
       uriGuardado = fileInfo.uri;
 
     } else {
-      // Fallback por si lo abres en el navegador web normal
+      // Fallback para navegador web normal
       uriGuardado = URL.createObjectURL(file);
     }
 

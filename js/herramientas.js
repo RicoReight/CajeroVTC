@@ -1767,7 +1767,7 @@ async function subirVideoCoche(e, mat, fecha) {
   
   const clave = "uberCambioCheck_" + fecha + "_" + mat;
   const fileName = `video_${fecha}_${mat}_${Date.now()}.mp4`;
-  const relativePath = 'CambioVTC/videos/' + fileName;
+  const relativePath = 'videos/' + fileName;
   mostrarToast("⏳ Guardando vídeo...");
 
   try {
@@ -1778,19 +1778,19 @@ async function subirVideoCoche(e, mat, fecha) {
       const { default: write_blob } = await import('https://unpkg.com/capacitor-blob-writer@1.1.20?module');
       const { Directory } = await import('https://unpkg.com/@capacitor/filesystem@8.1.5?module');
 
-      // Guardamos el archivo
+      // 👇 GUARDAMOS EN LA MEMORIA INTERNA DE LA APP (Directory.Data) 👇
       await write_blob({
         path: relativePath,
-        directory: Directory.Documents,
+        directory: Directory.Data,
         blob: file,
         recursive: true,
       });
 
-      // Obtenemos la URI nativa
+      // Obtenemos la URI nativa de la carpeta interna
       const Fs = Cap.Plugins.Filesystem;
       const fileInfo = await Fs.getUri({
         path: relativePath,
-        directory: 'DOCUMENTS'
+        directory: 'DATA'
       });
       uriGuardado = fileInfo.uri;
 
@@ -1804,7 +1804,6 @@ async function subirVideoCoche(e, mat, fecha) {
       if(guardado) datos = JSON.parse(guardado);
     } catch(e){}
 
-    // Guardamos tanto el path relativo como la uri
     datos.video = { path: relativePath, uri: uriGuardado, fecha: new Date().toISOString() };
     safeStorage.set(clave, JSON.stringify(datos));
     
@@ -1865,16 +1864,13 @@ async function reproducirVideo(mat, fecha) {
     let videoUrl = "";
 
     if (datos.video.path && Cap && Cap.Plugins && Cap.Plugins.Filesystem) {
-      // 👇 MAGIA: Obtenemos la URI nativa y la convertimos para el WebView 👇
       const Fs = Cap.Plugins.Filesystem;
       const fileInfo = await Fs.getUri({
         path: datos.video.path,
-        directory: 'DOCUMENTS'
+        directory: 'DATA' // 👈 Leemos de la carpeta interna
       });
-      // convertFileSrc convierte 'file://...' a 'http://localhost/_capacitor_file_/...'
       videoUrl = Cap.convertFileSrc(fileInfo.uri);
     } else {
-      // Fallback por si es un vídeo antiguo o estamos en web
       videoUrl = Cap && Cap.convertFileSrc ? Cap.convertFileSrc(datos.video.uri) : datos.video.uri;
     }
 
@@ -1892,6 +1888,6 @@ async function reproducirVideo(mat, fecha) {
     document.body.appendChild(m);
   } catch (err) {
      console.error("Error leyendo archivo:", err);
-     mostrarToast("❌ No se pudo cargar el vídeo (Archivo no encontrado)");
+     mostrarToast("❌ No se pudo cargar el vídeo");
   }
 }

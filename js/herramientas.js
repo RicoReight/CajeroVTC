@@ -1916,30 +1916,34 @@ async function compartirVideo(mat, fecha) {
     }
 
     const Fs = Cap.Plugins.Filesystem;
+    // 👇 IMPORTAMOS EL ENUM OFICIAL 👇
+    const { Directory } = await import('https://unpkg.com/@capacitor/filesystem@8.1.5?module');
+    
     const sourcePath = datos.video.path;
     const tempFileName = 'compartir_' + Date.now() + '.mp4';
 
-    // 1. Copiamos el archivo de DATA a CACHE (Sin comprobaciones previas)
+    // 1. Copiamos el archivo de DATA a CACHE usando los Enums
     await Fs.copy({
-      from: { path: sourcePath, directory: 'DATA' },
-      to: { path: tempFileName, directory: 'CACHE' }
+      from: { path: sourcePath, directory: Directory.Data },
+      to: { path: tempFileName, directory: Directory.Cache }
     });
 
-    // 2. Obtenemos la URI de la copia
+    // 2. Obtenemos la URI de la copia en CACHE
     const fileInfo = await Fs.getUri({
       path: tempFileName,
-      directory: 'CACHE'
+      directory: Directory.Cache
     });
 
-    // 3. Abrimos el menú nativo de Android
+    // 3. Compartimos
     try {
       await Cap.Plugins.Share.share({
         title: 'Vídeo Coche ' + mat,
+        text: 'Vídeo de revisión del coche ' + mat + ' del día ' + fecha,
         url: fileInfo.uri,
         dialogTitle: 'Compartir o Guardar Vídeo'
       });
     } catch (err) {
-      // Si el usuario cancela, ignoramos el error
+      // Si el usuario cancela el menú, no mostramos error
       if (err.message !== "Share canceled") {
         console.warn("Share error:", err);
       }
@@ -1949,7 +1953,7 @@ async function compartirVideo(mat, fecha) {
     try {
       await Fs.deleteFile({
         path: tempFileName,
-        directory: 'CACHE'
+        directory: Directory.Cache
       });
     } catch (cleanupErr) {
       console.warn("No se pudo borrar el archivo temporal", cleanupErr);

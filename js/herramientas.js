@@ -1908,6 +1908,8 @@ async function compartirVideo(mat, fecha) {
     return;
   }
 
+  mostrarToast("⏳ Preparando vídeo para compartir...");
+
   try {
     const Cap = window.Capacitor;
     if (!Cap || !Cap.Plugins || !Cap.Plugins.Share || !Cap.Plugins.Filesystem) {
@@ -1916,40 +1918,49 @@ async function compartirVideo(mat, fecha) {
     }
 
     const Fs = Cap.Plugins.Filesystem;
-    // 👇 IMPORTAMOS EL ENUM OFICIAL 👇
     const { Directory } = await import('https://unpkg.com/@capacitor/filesystem@8.1.5?module');
-    
-    const sourcePath = datos.video.path;
-    const tempFileName = 'compartir_' + Date.now() + '.mp4';
+    const { default: write_blob } = await import('https://unpkg.com/capacitor-blob-writer@1.1.20?module');
 
-    // 1. Copiamos el archivo de DATA a CACHE usando los Enums
-    await Fs.copy({
-      from: { path: sourcePath, directory: Directory.Data },
-      to: { path: tempFileName, directory: Directory.Cache }
+    // 1. Obtenemos la URI del archivo original en DATA
+    const fileInfo = await Fs.getUri({
+      path: datos.video.path,
+      directory: Directory.Data
     });
 
-    // 2. Obtenemos la URI de la copia en CACHE
-    const fileInfo = await Fs.getUri({
+    // 2. Convertimos la URI para poder leerla como un Blob
+    const videoUrl = Cap.convertFileSrc(fileInfo.uri);
+    const response = await fetch(videoUrl);
+    const blob = await response.blob();
+
+    // 3. Escribimos una copia temporal del Blob en la carpeta CACHE
+    const tempFileName = 'compartir_' + Date.now() + '.mp4';
+    await write_blob({
+      path: tempFileName,
+      directory: Directory.Cache,
+      blob: blob,
+      recursive: true
+    });
+
+    // 4. Obtenemos la URI de la copia en CACHE
+    const cacheFileInfo = await Fs.getUri({
       path: tempFileName,
       directory: Directory.Cache
     });
 
-    // 3. Compartimos
+    // 5. Compartimos el archivo de CACHE
     try {
       await Cap.Plugins.Share.share({
         title: 'Vídeo Coche ' + mat,
-        text: 'Vídeo de revisión del coche ' + mat + ' del día ' + fecha,
-        url: fileInfo.uri,
+        url: cacheFileInfo.uri,
         dialogTitle: 'Compartir o Guardar Vídeo'
       });
     } catch (err) {
-      // Si el usuario cancela el menú, no mostramos error
       if (err.message !== "Share canceled") {
         console.warn("Share error:", err);
       }
     }
 
-    // 4. Borramos la copia temporal
+    // 6. Borramos la copia temporal
     try {
       await Fs.deleteFile({
         path: tempFileName,

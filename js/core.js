@@ -57,6 +57,8 @@ function loadHistorialOps(){const s=safeStorage.get("uberCambioHistorialOps");if
 function loadCambios(){const s=safeStorage.get("uberCambioCambios");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}
 function loadCierres(){const s=safeStorage.get("uberCambioCierres");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}
 function loadHistoricoResets(){const s=safeStorage.get("uberCambioHistoricoResets");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}
+function loadSaldoArrastre(){return parseInt(safeStorage.get("uberCambioSaldoArrastre"))||0}
+function calcularPendienteDeposito(){return loadHistorialOps().reduce((s,o)=>s+(o.precio||0),0)+loadSaldoArrastre()}
 function loadPeajesHistorial(){const s=safeStorage.get("uberCambioPeajesHistorial");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}
 
 /* ==================== FUNCIONES DE GUARDADO (SAVE) ==================== */
@@ -77,6 +79,7 @@ function saveHistorialOps(h){safeStorage.set("uberCambioHistorialOps",JSON.strin
 function saveCambios(c){safeStorage.set("uberCambioCambios",JSON.stringify(c))}
 function saveCierres(c){safeStorage.set("uberCambioCierres",JSON.stringify(c))}
 function saveHistoricoResets(h){safeStorage.set("uberCambioHistoricoResets",JSON.stringify(h))}
+function saveSaldoArrastre(c){safeStorage.set("uberCambioSaldoArrastre",String(Math.round(c)||0))}
 function savePeajesHistorial(h){safeStorage.set("uberCambioPeajesHistorial",JSON.stringify(h))}
 
 /* ==================== UTILIDADES ==================== */

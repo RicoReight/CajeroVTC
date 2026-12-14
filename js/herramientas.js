@@ -171,7 +171,12 @@ function confirmarCierre(){
   const total=parseInt(btn.dataset.total)||0;
   const usados=JSON.parse(btn.dataset.usados||"[]");
   if(total<=0)return;
-  if(!confirm("¿Confirmar depósito? Se entregarán "+moneyText(total)+" en billetes.\n\nLas propinas NO se tocan."))return;
+  const pendienteAntes = calcularPendienteDeposito();
+  const restante = pendienteAntes - total;
+  let msgRest = "";
+  if(restante > 0) msgRest = "\n\nQuedarán "+moneyText(restante)+" pendientes para el próximo depósito.";
+  else if(restante < 0) msgRest = "\n\nEntregas "+moneyText(-restante)+" de más: se descontarán del próximo depósito.";
+  if(!confirm("¿Confirmar depósito? Se entregarán "+moneyText(total)+" en billetes.\n\nLas propinas NO se tocan."+msgRest))return;
   
   for(let i=0;i<usados.length;i++)stock[i]=Math.max(0,stock[i]-usados[i]);
   for(let i=0;i<usados.length;i++)statsOps.deposited[i]+=usados[i]||0;
@@ -184,16 +189,16 @@ function confirmarCierre(){
   
   document.getElementById("cierreInput").value="";
   const cont=document.getElementById("cierreResultado"); if(cont){cont.style.display="none";cont.innerHTML=""}
-  btn.style.display="none"; alert("✅ Depósito realizado.\nEntregados: "+moneyText(total));
+  btn.style.display="none";
   
-  try{ programarAvisosDeposito(); }catch(e){}
-  
-  // 👇 Estas dos líneas son las nuevas y están perfectas 👇
+  // Los viajes pasan a estar depositados, pero lo que no se pudo dar en billetes
+  // (o lo entregado de más) se arrastra al próximo depósito.
+  saveSaldoArrastre(restante);
   if(typeof saveHistorialOps === "function") saveHistorialOps([]); 
   renderChuletaDeposito(); 
 
-  alert("✅ Depósito realizado.\nEntregados: "+moneyText(total));
-  programarAvisosDeposito();
+  alert("✅ Depósito realizado.\nEntregados: "+moneyText(total)+(restante>0?"\nPendiente arrastrado: "+moneyText(restante):restante<0?"\nEntregado de más: "+moneyText(-restante):""));
+  try{ programarAvisosDeposito(); }catch(e){}
   reponerState = { viajes:20, colchon:3, marcados:{}, modo:"auto", manualAdd:{}, importeManual:0 };
   const pc = document.getElementById("cambioPantalla");
   if(pc && pc.style.display === "block") renderCambioInicio();
@@ -1634,24 +1639,33 @@ function renderChuletaDeposito(){
     numOps++;
   });
 
+  const arrastre = loadSaldoArrastre();
+  const totalDepositar = totalViajes + arrastre;
+
   let html = "";
   html += `<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;margin:12px 0">`;
   html += `<div style="font-size:12px;color:#38bdf8;font-weight:900;letter-spacing:0.5px;margin-bottom:10px">📋 CHULETA DE DEPÓSITO</div>`;
 
   html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px"><span style="color:#94a3b8">🚗 Viajes pendientes (${numOps})</span><span style="color:#fff;font-weight:800">${moneyText(totalViajes)}</span></div>`;
   
+  if(arrastre !== 0) {
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px"><span style="color:#94a3b8">↪️ ${arrastre>0?"Pendiente del último depósito":"Entregado de más"} <span onclick="editarSaldoArrastre()" style="cursor:pointer">✏️</span></span><span style="color:${arrastre>0?"#fff":"#4ade80"};font-weight:800">${arrastre>0?"":"− "}${moneyText(Math.abs(arrastre))}</span></div>`;
+  } else {
+    html += `<div style="text-align:right;font-size:11px;padding:2px 0"><span onclick="editarSaldoArrastre()" style="color:#64748b;cursor:pointer">✏️ Ajustar saldo pendiente</span></div>`;
+  }
+
   if(propinasAcumuladas > 0) {
     html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px;border-top:1px dashed #475569;margin-top:4px"><span style="color:#fbbf24">💶 Propinas (se quedan)</span><span style="color:#fbbf24;font-weight:800">${moneyText(propinasAcumuladas)}</span></div>`;
   }
 
   html += `<div style="margin-top:12px;padding:12px;background:linear-gradient(135deg,#064e3b,#065f46);border:1px solid #10b981;border-radius:10px;text-align:center">`;
   html += `<div style="font-size:11px;color:#a7f3d0;font-weight:900;letter-spacing:1px">💡 METE APROXIMADAMENTE</div>`;
-  html += `<div style="font-size:28px;font-weight:900;color:#4ade80;margin-top:4px;line-height:1">${moneyText(totalViajes)}</div>`;
-  html += `<div style="font-size:11px;color:#a7f3d0;margin-top:6px">Solo el precio de los viajes</div>`;
+  html += `<div style="font-size:28px;font-weight:900;color:#4ade80;margin-top:4px;line-height:1">${moneyText(Math.max(0,totalDepositar))}</div>`;
+  html += `<div style="font-size:11px;color:#a7f3d0;margin-top:6px">${arrastre!==0?"Viajes + saldo del último depósito":"Solo el precio de los viajes"}</div>`;
   html += `</div>`;
 
-  if(totalViajes > 0){
-    html += `<button type="button" onclick="usarChuletaDeposito(${totalViajes})" style="width:100%;margin-top:12px;background:#0891b2;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">⬇️ USAR ${moneyText(totalViajes)} EN EL IMPORTE</button>`;
+  if(totalDepositar > 0){
+    html += `<button type="button" onclick="usarChuletaDeposito(${totalDepositar})" style="width:100%;margin-top:12px;background:#0891b2;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">⬇️ USAR ${moneyText(totalDepositar)} EN EL IMPORTE</button>`;
   } else {
     html += `<div style="text-align:center;font-size:12px;color:#64748b;margin-top:10px;font-style:italic">No hay viajes pendientes de depositar</div>`;
   }
@@ -1668,12 +1682,15 @@ function usarChuletaDeposito(centavos){
   }
 }
 
-function usarChuletaDeposito(centavos){
-  const inp = document.getElementById("cierreInput");
-  if(inp){
-    inp.value = (centavos / 100).toFixed(2);
-    if(typeof calcularCierre === "function") calcularCierre();
-  }
+function editarSaldoArrastre(){
+  const actual = loadSaldoArrastre();
+  const r = prompt("Saldo pendiente de depósitos anteriores (€).\nPositivo = debes a la empresa · Negativo = entregaste de más.", (actual/100).toFixed(2));
+  if(r === null) return;
+  const v = parseFloat(String(r).replace(",", "."));
+  if(isNaN(v)){ alert("Importe no válido."); return; }
+  saveSaldoArrastre(Math.round(v*100));
+  renderChuletaDeposito();
+  try{ programarAvisosDeposito(); }catch(e){}
 }
 
 /* ==================== CHECKLIST Y VÍDEO DEL COCHE ==================== */

@@ -394,9 +394,8 @@ function obtenerAvisos(){
   } catch(e){}
 
   try {
-    const ops = loadHistorialOps(); 
-    // Como el historial se limpia al depositar, lo que hay aquí ya es el "pendiente" exacto
-    const pendiente = ops.reduce((s, op) => s + (op.precio || 0), 0);
+    // Viajes sin depositar + lo que quedó pendiente (o se entregó de más) en el último depósito
+    const pendiente = calcularPendienteDeposito();
     if(pendiente > 0){
       let enUltimaSemana = false, fechaLimite = null;
       try { if(diaReset !== 0){ const prox = calcularProximoReset(); if(prox){ fechaLimite = calcularLimiteDepositoReal(prox); fechaLimite.setHours(0,0,0,0); const ahoraDia = new Date(); ahoraDia.setHours(0,0,0,0); const diasHastaLimite = Math.ceil((fechaLimite - ahoraDia) / (1000*60*60*24)); if(diasHastaLimite >= 0 && diasHastaLimite <= 7) enUltimaSemana = true; } } } catch(e){}
@@ -529,8 +528,7 @@ async function programarAvisosDeposito(){
     const pending = await LN.getPending(); const aBorrar = pending.notifications.filter(n => n.id >= 500000 && n.id < 600000); if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
     
     // 👇 ARREGLO: Sumamos solo lo que hay en el historial actual
-    const ops = loadHistorialOps(); 
-    const pendiente = ops.reduce((s, op) => s + (op.precio || 0), 0); 
+    const pendiente = calcularPendienteDeposito(); 
     if(pendiente <= 0) return;
     
     const ahora = new Date(); const proximoAviso = calcularProximoAviso();
@@ -942,7 +940,7 @@ function setupBackupUI(){
 }
 
 async function exportInventory(){
-  const data = { app: "uberCambioVTC", version: 12, exportedAt: new Date().toISOString(), stock, hucha, totalTips, pines: pinesLista, reservaMinima, topesRecibir, diaReset, resetSkip, ultimoResetPropinas, stats: statsOps, cierres: loadCierres(), historicoResets: loadHistoricoResets(), cambios: loadCambios(), festivos: festivos, diasPersonales: diasPersonales, vacacionesAsignadas: diasVacacionesAsignados, diasNoTrabajados: diasNoTrabajados, historialOps: loadHistorialOps() };
+  const data = { app: "uberCambioVTC", version: 12, exportedAt: new Date().toISOString(), stock, hucha, totalTips, pines: pinesLista, reservaMinima, topesRecibir, diaReset, resetSkip, ultimoResetPropinas, stats: statsOps, cierres: loadCierres(), historicoResets: loadHistoricoResets(), cambios: loadCambios(), festivos: festivos, diasPersonales: diasPersonales, vacacionesAsignadas: diasVacacionesAsignados, diasNoTrabajados: diasNoTrabajados, historialOps: loadHistorialOps(), saldoArrastre: loadSaldoArrastre() };
   const js = JSON.stringify(data, null, 2);
   const st = new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
   const fn = "cambio-vtc-" + st + ".json";
@@ -1000,7 +998,7 @@ function importInventory(file){
       if(data.vacacionesAsignadas && typeof data.vacacionesAsignadas === "object" && !Array.isArray(data.vacacionesAsignadas)){ diasVacacionesAsignados = data.vacacionesAsignadas; saveVacacionesAsignados(); }
       if(Array.isArray(data.festivos)){ festivos = data.festivos.map(f => ({ fechaDisfrute: null, ...f })); saveFestivos(); }
       if(Array.isArray(data.pines)){ pinesLista = data.pines.filter(x => x && x.mat && x.pin).map(x => ({ mat: x.mat, pin: x.pin, combustible: x.combustible !== false, pinturaBarca: !!x.pinturaBarca, sinPeaje: !!x.sinPeaje })); savePines(); }
-      if(Array.isArray(data.historialOps)){ saveHistorialOps(data.historialOps); }
+      if(Array.isArray(data.historialOps)){ saveHistorialOps(data.historialOps); } if(typeof data.saldoArrastre === "number"){ saveSaldoArrastre(data.saldoArrastre); }
       saveStock(); saveTips(); renderStockList(); renderReservaList(); renderTopesList(); updateCashSummary(); renderCierreHistorico(); renderResetPanel();
       try{ renderDiasTrabajo(); }catch(e){}
       alert("✅ Copia restaurada.");

@@ -1649,7 +1649,7 @@ function renderChuletaDeposito(){
   html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px"><span style="color:#94a3b8">🚗 Viajes pendientes (${numOps})</span><span style="color:#fff;font-weight:800">${moneyText(totalViajes)}</span></div>`;
   
   if(arrastre !== 0) {
-    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px"><span style="color:#94a3b8">↪️ ${arrastre>0?"Pendiente del último depósito":"Entregado de más"} <span onclick="editarSaldoArrastre()" style="cursor:pointer">✏️</span></span><span style="color:${arrastre>0?"#fff":"#4ade80"};font-weight:800">${arrastre>0?"":"− "}${moneyText(Math.abs(arrastre))}</span></div>`;
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px"><span style="color:#94a3b8">↪️ ${arrastre>0?"Pendiente del último depósito":"Entregado de más"}</span><span style="display:flex;align-items:center;gap:6px"><span style="color:${arrastre>0?"#fff":"#4ade80"};font-weight:800">${arrastre>0?"":"− "}${moneyText(Math.abs(arrastre))}</span><span onclick="editarSaldoArrastre()" style="cursor:pointer">✏️</span></span></div>`;
   } else {
     html += `<div style="text-align:right;font-size:11px;padding:2px 0"><span onclick="editarSaldoArrastre()" style="color:#64748b;cursor:pointer">✏️ Ajustar saldo pendiente</span></div>`;
   }

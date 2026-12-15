@@ -354,6 +354,9 @@ function cambiarEstadoApp(nuevoEstado) {
     try { marcadores = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}"); } catch(e){}
     if(!marcadores[hoy]) marcadores[hoy] = [];
     if (nuevoEstado === 'ocupado' && estadoApp !== 'ocupado') {
+      // Tiempo que has estado en Libre esperando este viaje (para el ratio de las zonas calientes)
+      const esperaSeg = (estadoApp === 'libre') ? Math.floor((Date.now() - tiempoInicioEstado) / 1000) : null;
+      const esperaValida = (esperaSeg !== null && esperaSeg >= 0 && esperaSeg <= 3 * 3600) ? esperaSeg : null;
       let esMismoSitio = false;
       if (marcadores[hoy].length > 0) {
         const ultimo = marcadores[hoy][marcadores[hoy].length - 1];
@@ -365,9 +368,12 @@ function cambiarEstadoApp(nuevoEstado) {
       if (esMismoSitio) {
         marcadores[hoy][marcadores[hoy].length - 1].tipo = 'A';
         marcadores[hoy][marcadores[hoy].length - 1].time = Date.now(); 
+        if (esperaValida !== null) marcadores[hoy][marcadores[hoy].length - 1].espera = esperaValida;
         mostrarToast("📍 Mismo punto: Unificando recogida");
       } else {
-        marcadores[hoy].push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'A', time: Date.now() });
+        const nuevoA = { lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'A', time: Date.now() };
+        if (esperaValida !== null) nuevoA.espera = esperaValida;
+        marcadores[hoy].push(nuevoA);
       }
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));
     }

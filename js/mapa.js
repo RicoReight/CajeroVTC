@@ -886,6 +886,7 @@ function procesarNuevaPosicion(lat, lon, acc){
   guardarPuntoRecorrido(lat, lon, acc);
   const zona = detectarZona(lat, lon);
   actualizarNotificacionZona(zona);
+  try { comprobarZonaCalienteCerca(lat, lon); } catch(e){}
   if(mapaInstance){
     if(!mapaMarker){ mapaMarker = L.circleMarker([lat, lon], { radius: 8, color: "#fff", weight: 3, fillColor: "#38bdf8", fillOpacity: 1 }).addTo(mapaInstance); }
     else { mapaMarker.setLatLng([lat, lon]); }
@@ -1247,9 +1248,14 @@ function toggleMapaCalorDesdeMapa() {
   renderZonasCalientesModal();
 }
 
+// Las recogidas de hace más de estos días ya no cuentan para las zonas calientes
+const ZONAS_DIAS_ANTIGUEDAD = 60;
+
 function obtenerZonasCalientes() {
   let puntosA = [];
   let totalViajes = 0;
+  const limiteAntiguedad = new Date(); limiteAntiguedad.setDate(limiteAntiguedad.getDate() - ZONAS_DIAS_ANTIGUEDAD);
+  const limiteAntiguedadStr = fechaLocalStr(limiteAntiguedad);
   
   try {
     const marcadoresGlobales = JSON.parse(safeStorage.get("uberCambioMarcadoresViajes") || "{}");
@@ -1257,8 +1263,8 @@ function obtenerZonasCalientes() {
        const dia = marcadoresGlobales[fecha];
        if(Array.isArray(dia)){
          dia.forEach(p => {
-           if (p.tipo === 'A') { 
-             puntosA.push({ lat: p.lat, lon: p.lon, fecha: fecha }); 
+           if (p.tipo === 'A' && fecha >= limiteAntiguedadStr) { 
+             puntosA.push({ lat: p.lat, lon: p.lon, fecha: fecha, espera: (typeof p.espera === 'number') ? p.espera : null }); 
              totalViajes++; 
            }
          });
@@ -1296,11 +1302,12 @@ function obtenerZonasCalientes() {
         c.lon = ((c.lon * (c.pesoTotal - peso)) + (p.lon * peso)) / c.pesoTotal;
         encontrado = true;
         c.fechas.push(p.fecha);
+        if (p.espera !== null) c.esperas.push(p.espera);
         break;
       }
     }
     if (!encontrado) {
-      clusters.push({ lat: p.lat, lon: p.lon, count: 1, pesoTotal: peso, fechas: [p.fecha] });
+      clusters.push({ lat: p.lat, lon: p.lon, count: 1, pesoTotal: peso, fechas: [p.fecha], esperas: (p.espera !== null ? [p.espera] : []) });
     }
   });
 
@@ -1316,6 +1323,14 @@ function obtenerZonasCalientes() {
   safeStorage.set("uberCambioEventosManuales", JSON.stringify(eventosManuales));
 
   zonasValidas.forEach(c => {
+    // Espera media en Libre antes de coger viaje (mediana, para que un día raro no la dispare)
+    c.esperaMediaMin = null;
+    if (c.esperas.length >= 2) {
+      const ord = [...c.esperas].sort((a,b) => a - b);
+      const mitad = Math.floor(ord.length / 2);
+      const mediana = ord.length % 2 ? ord[mitad] : (ord[mitad - 1] + ord[mitad]) / 2;
+      c.esperaMediaMin = Math.max(1, Math.round(mediana / 60));
+    }
     c.estado = "Recopilando";
     c.eventoManual = null;
     c.zonaInfo = null;
@@ -1447,7 +1462,12 @@ function renderZonasCalientesModal() {
   
   let colorFiabilidad = resultado.fiabilidad >= 70 ? "#10b981" : (resultado.fiabilidad >= 40 ? "#f59e0b" : "#ef4444");
   
+  const avisoOn = safeStorage.get("uberCambioAvisoZonaCaliente") !== "0";
   let html = `
+    <button type="button" onclick="toggleAvisoZonaCaliente()" style="width:100%;margin-bottom:10px;background:${avisoOn ? '#064e3b' : '#1e293b'};color:${avisoOn ? '#4ade80' : '#94a3b8'};border:1px solid ${avisoOn ? '#10b981' : '#475569'};border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">
+      🔔 Avisar al pasar cerca (en Libre): ${avisoOn ? 'SÍ' : 'NO'}
+    </button>
+    <div style="font-size:11px;color:#64748b;margin-bottom:10px;text-align:center">Solo cuentan las recogidas de los últimos ${ZONAS_DIAS_ANTIGUEDAD} días</div>
     <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <div style="font-size:12px; color:#94a3b8; font-weight:700;">Fiabilidad Dinámica:</div>
@@ -1531,7 +1551,7 @@ function renderZonasCalientesModal() {
               <div style="background:${badgeBg};color:${badgeColor};font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;">${textoBadge}</div>
               ${zonaTag}
             </div>
-            <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas</div>
+            <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas${z.esperaMediaMin !== null ? ` · <span style="color:${z.esperaMediaMin <= 10 ? '#4ade80' : (z.esperaMediaMin <= 20 ? '#fbbf24' : '#f87171')}">⏱️ espera ~${z.esperaMediaMin} min (${z.esperas.length} viajes)</span>` : ''}</div>
           </div>
           <div style="display:flex; gap:4px;">
             ${!z.eventoManual ? `<button onclick="abrirModalEvento(${z.lat}, ${z.lon}, 'Zona ${idx+1}')" title="Añadir evento especial" style="background:#4c1d95;color:#c4b5fd;border:1px solid #7e22ce;border-radius:6px;padding:4px 8px;font-size:14px;font-weight:800;cursor:pointer;">🎉</button>` : ''}
@@ -1700,4 +1720,55 @@ function recuperarZonaExcluida(lat, lon) {
   document.getElementById('modalZonasExcluidas').remove();
   renderZonasCalientesModal();
   mostrarToast("✅ Zona recuperada correctamente");
+}
+
+
+/* ==================== AVISO AL PASAR CERCA DE UNA ZONA CALIENTE ==================== */
+function toggleAvisoZonaCaliente(){
+  const on = safeStorage.get("uberCambioAvisoZonaCaliente") !== "0";
+  safeStorage.set("uberCambioAvisoZonaCaliente", on ? "0" : "1");
+  renderZonasCalientesModal();
+}
+const ZONA_CALIENTE_RADIO_AVISO_M = 400;          // a cuántos metros avisa
+const ZONA_CALIENTE_REPETIR_MS = 2 * 60 * 60 * 1000; // no repetir la misma zona en 2 h
+let cacheZonasCalientes = { t: 0, zonas: [] };
+let ultimoAvisoZonaCaliente = {};
+
+async function comprobarZonaCalienteCerca(lat, lon){
+  if (typeof estadoApp === 'undefined' || estadoApp !== 'libre') return;
+  if (safeStorage.get("uberCambioAvisoZonaCaliente") === "0") return;
+
+  // Recalcular las zonas como mucho cada 10 minutos
+  if (Date.now() - cacheZonasCalientes.t > 10 * 60 * 1000) {
+    const r = obtenerZonasCalientes();
+    cacheZonasCalientes = { t: Date.now(), zonas: r.zonas.filter(z => z.estado !== "Recopilando") };
+  }
+
+  for (let i = 0; i < cacheZonasCalientes.zonas.length; i++) {
+    const z = cacheZonasCalientes.zonas[i];
+    const dist = calcularDistanciaAproxMetros(lat, lon, z.lat, z.lon);
+    if (dist > ZONA_CALIENTE_RADIO_AVISO_M) continue;
+    const clave = z.lat.toFixed(3) + "," + z.lon.toFixed(3);
+    if (Date.now() - (ultimoAvisoZonaCaliente[clave] || 0) < ZONA_CALIENTE_REPETIR_MS) continue;
+    ultimoAvisoZonaCaliente[clave] = Date.now();
+
+    let cuerpo = `A ${Math.round(dist / 10) * 10} m · ${z.count} recogidas`;
+    if (z.esperaMediaMin !== null) cuerpo += ` · espera ~${z.esperaMediaMin} min`;
+    if (z.eventoManual) cuerpo += ` · 🎉 ${z.eventoManual.nombre}`;
+
+    try {
+      const Cap = window.Capacitor;
+      if (Cap && Cap.Plugins && Cap.Plugins.LocalNotifications) {
+        await crearCanalNotificacionesZona();
+        await Cap.Plugins.LocalNotifications.schedule({ notifications: [{
+          id: 9002, title: '🔥 Zona caliente cerca', body: cuerpo,
+          channelId: 'zona-cambio', smallIcon: 'ic_stat_icon_config_sample',
+          schedule: { at: new Date(Date.now() + 1000) }
+        }]});
+      } else if (typeof mostrarToast === 'function') {
+        mostrarToast('🔥 Zona caliente cerca · ' + cuerpo);
+      }
+    } catch(e){ console.warn('Error aviso zona caliente', e); }
+    break; // un aviso cada vez
+  }
 }

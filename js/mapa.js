@@ -1250,6 +1250,7 @@ function toggleMapaCalorDesdeMapa() {
 
 // Las recogidas de hace más de estos días ya no cuentan para las zonas calientes
 const ZONAS_DIAS_ANTIGUEDAD = 60;
+const ZONA_RADIO_M = 400;              // recogidas a menos de esta distancia forman la misma zona
 const ZONA_CALIBRADA_RECOGIDAS = 4;   // recogidas mínimas para calibrar una zona
 const ZONA_CALIBRADA_CON_DATOS = 2;   // de ellas, cuántas con espera y km guardados
 
@@ -1297,7 +1298,7 @@ function obtenerZonasCalientes() {
       const dist = (typeof calcularDistanciaAproxMetros === 'function') 
         ? calcularDistanciaAproxMetros(p.lat, p.lon, c.lat, c.lon) : 9999;
       
-      if (dist < 300) {
+      if (dist < ZONA_RADIO_M) {
         c.count++;
         c.pesoTotal += peso;
         c.lat = ((c.lat * (c.pesoTotal - peso)) + (p.lat * peso)) / c.pesoTotal;
@@ -1354,14 +1355,14 @@ function obtenerZonasCalientes() {
       c.zonaInfo = detectarZona(c.lat, c.lon);
     }
 
-    const eventoEncontrado = eventosManuales.find(ev => calcularDistanciaAproxMetros(ev.lat, ev.lon, c.lat, c.lon) < 300);
+    const eventoEncontrado = eventosManuales.find(ev => calcularDistanciaAproxMetros(ev.lat, ev.lon, c.lat, c.lon) < ZONA_RADIO_M);
     if (eventoEncontrado) {
       c.eventoManual = eventoEncontrado;
       c.estado = "Evento Manual";
     } else {
       // Comprobamos si es un falso evento reciente (últimos 7 días)
       const esFalso = falsosEventos.some(ev => {
-        return calcularDistanciaAproxMetros(ev.lat, ev.lon, c.lat, c.lon) < 300 && ev.fecha >= hace7DiasStr;
+        return calcularDistanciaAproxMetros(ev.lat, ev.lon, c.lat, c.lon) < ZONA_RADIO_M && ev.fecha >= hace7DiasStr;
       });
 
       if (!esFalso) {

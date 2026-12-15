@@ -18,26 +18,16 @@ let tiempoInicioTramoContinuo = parseInt(safeStorage.get("uberCambioTramoContinu
 let notificado6h = safeStorage.get("uberCambioNotificado6h") === "1";
 let notificadoDescanso30m = safeStorage.get("uberCambioNotificadoDescanso30m") === "1";
 
-// Recuperar tiempo transcurrido si la app estuvo cerrada
-if (estadoApp !== 'offline' && fechaLocalStr() === fechaJornadaActual) {
-  const ahora = Date.now();
-  const segsApagado = Math.floor((ahora - tiempoInicioEstado) / 1000);
-  if (segsApagado > 0 && segsApagado < 86400) { // Si estuvo cerrado menos de 24h
-    if (estadoApp === 'libre') segundosLibreHoy += segsApagado;
-    if (estadoApp === 'ocupado') segundosOcupadoHoy += segsApagado;
-    if (estadoApp === 'incidencia') segundosIncidenciaHoy += segsApagado;
-    if (estadoApp === 'descanso') segundosDescansoHoy += segsApagado;
-    if (estadoApp === 'fuera') segundosFueraHoy += segsApagado;
-    
-    // Guardamos los nuevos tiempos
-    safeStorage.set("uberCambioTiempoLibre_" + fechaJornadaActual, segundosLibreHoy);
-    safeStorage.set("uberCambioTiempoOcupado_" + fechaJornadaActual, segundosOcupadoHoy);
-    safeStorage.set("uberCambioTiempoIncidencia_" + fechaJornadaActual, segundosIncidenciaHoy);
-    safeStorage.set("uberCambioTiempoDescanso_" + fechaJornadaActual, segundosDescansoHoy);
-    safeStorage.set("uberCambioTiempoFuera_" + fechaJornadaActual, segundosFueraHoy);
+// Los contadores guardados (uberCambioTiempoX_fecha) solo llevan el tiempo de los
+// estados ya terminados. El tramo en curso se calcula siempre desde tiempoInicioEstado,
+// así que al reabrir la app no hay que sumar nada (antes se sumaba dos veces y el
+// reloj volvía a 00:00). Solo si el tramo viene de otro día lo cortamos a medianoche.
+if (estadoApp !== 'offline') {
+  const medianocheHoy = new Date(); medianocheHoy.setHours(0,0,0,0);
+  if (tiempoInicioEstado < medianocheHoy.getTime()) {
+    tiempoInicioEstado = medianocheHoy.getTime();
+    safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
   }
-  tiempoInicioEstado = Date.now(); // Reiniciamos el contador al momento actual
-  safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
 }
 
 
@@ -324,7 +314,6 @@ async function programarAvisosNativosJornada() {
     }
   } catch(e) { console.warn("Error programando avisos nativos", e); }
 }
-e
 function cambiarEstadoApp(nuevoEstado) {
   cerrarMenuEstado();
   const hoy = fechaLocalStr();
@@ -618,7 +607,6 @@ setInterval(() => {
 
 function iniciarJornada() {
   if(estadoApp === 'offline') { cambiarEstadoApp('fuera'); }
-  tiempoInicioEstado = Date.now();
   mostrarToast("⏱️ Jornada iniciada con el coche");
 
   notificado6h40m = false;
@@ -1010,15 +998,40 @@ async function finalizarJornadaCompleta() {
 
 setInterval(() => {
   const hoy = fechaLocalStr();
-  if (hoy !== fechaJornadaActual) {
-    fechaJornadaActual = hoy;
-    segundosLibreHoy = parseInt(safeStorage.get("uberCambioTiempoLibre_" + hoy)) || 0;
-    segundosOcupadoHoy = parseInt(safeStorage.get("uberCambioTiempoOcupado_" + hoy)) || 0;
-    segundosIncidenciaHoy = parseInt(safeStorage.get("uberCambioTiempoIncidencia_" + hoy)) || 0;
-    segundosDescansoHoy = parseInt(safeStorage.get("uberCambioTiempoDescanso_" + hoy)) || 0;
-    segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + hoy)) || 0;
-    notificado6h40m = false;safeStorage.set("uberCambioNotificado6h40m", "0");
+  if (hoy === fechaJornadaActual) return;
+  const ayer = fechaJornadaActual;
+  const medianoche = new Date(); medianoche.setHours(0,0,0,0);
+
+  // El tramo en curso hasta medianoche se apunta al día anterior
+  if (estadoApp !== 'offline' && tiempoInicioEstado < medianoche.getTime()) {
+    const segsAyer = Math.floor((medianoche.getTime() - tiempoInicioEstado) / 1000);
+    if (estadoApp === 'libre') segundosLibreHoy += segsAyer;
+    if (estadoApp === 'ocupado') segundosOcupadoHoy += segsAyer;
+    if (estadoApp === 'incidencia') segundosIncidenciaHoy += segsAyer;
+    if (estadoApp === 'descanso') segundosDescansoHoy += segsAyer;
+    if (estadoApp === 'fuera') segundosFueraHoy += segsAyer;
+    safeStorage.set("uberCambioTiempoLibre_" + ayer, segundosLibreHoy);
+    safeStorage.set("uberCambioTiempoOcupado_" + ayer, segundosOcupadoHoy);
+    safeStorage.set("uberCambioTiempoIncidencia_" + ayer, segundosIncidenciaHoy);
+    safeStorage.set("uberCambioTiempoDescanso_" + ayer, segundosDescansoHoy);
+    safeStorage.set("uberCambioTiempoFuera_" + ayer, segundosFueraHoy);
+    tiempoInicioEstado = medianoche.getTime();
+    safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
+    try { guardarJornadaEnHistorial(ayer); } catch(e){}
   }
+
+  console.log("🌙 Cambio de día detectado. Reiniciando contadores...");
+  fechaJornadaActual = hoy;
+  segundosLibreHoy = parseInt(safeStorage.get("uberCambioTiempoLibre_" + hoy)) || 0;
+  segundosOcupadoHoy = parseInt(safeStorage.get("uberCambioTiempoOcupado_" + hoy)) || 0;
+  segundosIncidenciaHoy = parseInt(safeStorage.get("uberCambioTiempoIncidencia_" + hoy)) || 0;
+  segundosDescansoHoy = parseInt(safeStorage.get("uberCambioTiempoDescanso_" + hoy)) || 0;
+  segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + hoy)) || 0;
+
+  notificado6h40m = false; safeStorage.set("uberCambioNotificado6h40m", "0");
+  notificado6h = false; safeStorage.set("uberCambioNotificado6h", "0");
+  notificadoFinJornada = false; safeStorage.set("uberCambioNotificadoFinJornada", "0");
+  if (typeof programarAvisosNativosJornada === 'function') programarAvisosNativosJornada();
 }, 60000);
 
 // Auto-guardado de seguridad cada 5 minutos
@@ -1061,57 +1074,11 @@ setInterval(() => {
   }
 }, 60000);  // Revisa cada minuto
 
-// Reiniciar el aviso al empezar un día nuevo (a las 00:00)
+// El tramo en curso no se escribe en los contadores (se sumaría dos veces al reabrir):
+// se puede recalcular siempre desde uberCambioTiempoInicioEstado, que ya está guardado.
+// Aquí solo refrescamos el historial de la jornada.
 setInterval(() => {
-  const hoy = fechaLocalStr();
-  if (hoy !== fechaJornadaActual) {
-    console.log("🌙 Cambio de día detectado. Reiniciando contadores...");
-    fechaJornadaActual = hoy;
-    
-    // Forzamos la carga limpia de los tiempos del nuevo día
-    segundosLibreHoy = parseInt(safeStorage.get("uberCambioTiempoLibre_" + hoy)) || 0;
-    segundosOcupadoHoy = parseInt(safeStorage.get("uberCambioTiempoOcupado_" + hoy)) || 0;
-    segundosIncidenciaHoy = parseInt(safeStorage.get("uberCambioTiempoIncidencia_" + hoy)) || 0;
-    segundosDescansoHoy = parseInt(safeStorage.get("uberCambioTiempoDescanso_" + hoy)) || 0;
-    segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + hoy)) || 0;
-    
-    // Reiniciamos reloj y avisos
-    tiempoInicioEstado = Date.now(); 
-    safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
-    
-    notificado6h = false;
-    safeStorage.set("uberCambioNotificado6h", "0");
-    safeStorage.set("uberCambioNotificadoFinJornada", "0");
-
-    // Cancelamos los avisos viejos
-    if (typeof programarAvisosNativosJornada === 'function') programarAvisosNativosJornada();
-  }
-}, 60000);
-
-// 👇 GUARDADO DE SEGURIDAD CADA MINUTO 👇
-setInterval(() => {
-  const hoy = fechaLocalStr();
   if (estadoApp !== 'offline' && typeof cocheActual !== 'undefined' && cocheActual) {
-    // Guardamos en memoria el tiempo transcurrido en el estado actual
-    const ahora = Date.now();
-    const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
-    
-    let sLibre = segundosLibreHoy;
-    let sOcupado = segundosOcupadoHoy;
-    let sIncidencia = segundosIncidenciaHoy;
-    let sDescanso = segundosDescansoHoy;
-    let sFuera = segundosFueraHoy;
-
-    if (estadoApp === 'libre') sLibre += segsActuales;
-    if (estadoApp === 'ocupado') sOcupado += segsActuales;
-    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-    if (estadoApp === 'descanso') sDescanso += segsActuales;
-    if (estadoApp === 'fuera') sFuera += segsActuales;
-
-    safeStorage.set("uberCambioTiempoLibre_" + hoy, sLibre);
-    safeStorage.set("uberCambioTiempoOcupado_" + hoy, sOcupado);
-    safeStorage.set("uberCambioTiempoIncidencia_" + hoy, sIncidencia);
-    safeStorage.set("uberCambioTiempoDescanso_" + hoy, sDescanso);
-    safeStorage.set("uberCambioTiempoFuera_" + hoy, sFuera);
+    if (typeof guardarJornadaEnHistorial === 'function') guardarJornadaEnHistorial();
   }
 }, 60000);

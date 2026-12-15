@@ -590,6 +590,9 @@ function obtenerBotonEstadoHTML() {
       const restanteFin = segundosAvisoFin - totalJornadaHoy;
       if (restanteFin > 0) txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
       else txtFin = "Finalizado";
+
+      // Con la jornada terminada ya no tiene sentido contar para el descanso
+      if (restanteFin <= 0) txtDescanso = "Finalizado";
     }
   }
 

@@ -573,6 +573,8 @@ function checkAutoResetPropinas(){
   if(now >= prox){
     const h = loadHistoricoResets(); h.push({ fecha: now.toISOString(), propinas: totalTips }); saveHistoricoResets(h);
     totalTips = 0; saveTips(); saveHistorialOps([]);
+    // Lo pendiente (o entregado de más) se ajusta en la nómina: empezamos el periodo a cero
+    if(typeof saveSaldoArrastre === "function") saveSaldoArrastre(0);
     safeStorage.remove("uberCambioPeajesHistorial");
     limpiarTodasLasRutas(3);
     ultimoResetPropinas = now.toISOString(); saveUltimoResetPropinas();

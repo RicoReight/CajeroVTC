@@ -1380,15 +1380,25 @@ function obtenerZonasCalientes() {
   let fiabilidad = 0;
   let mensajeFiabilidad = "0% (Sin datos)";
   
+  let detalleFiabilidad = "";
   if (totalViajes > 0 && zonasValidas.length > 0) {
-    const recogidasZona1 = zonasValidas[0].count;
-    fiabilidad = Math.round((recogidasZona1 / totalViajes) * 100);
-    if (fiabilidad >= 70) mensajeFiabilidad = `${fiabilidad}% (Muy concentrado)`;
+    // 1) Cantidad de datos: con 100 recogidas en los últimos 60 días ya es suficiente
+    const volumen = Math.min(1, totalViajes / 100);
+    // 2) Concentración: qué parte de tus recogidas cae dentro de las zonas que te muestro
+    const enZonas = zonasValidas.reduce((s, z) => s + z.count, 0);
+    const concentracion = enZonas / totalViajes;
+    // 3) Calidad: cuántas de esas recogidas tienen datos de espera/km (los que afinan el orden)
+    const conDatos = zonasValidas.reduce((s, z) => s + z.esperas.length, 0);
+    const calidad = enZonas > 0 ? conDatos / enZonas : 0;
+
+    fiabilidad = Math.round((0.5 * volumen + 0.3 * concentracion + 0.2 * calidad) * 100);
+    if (fiabilidad >= 70) mensajeFiabilidad = `${fiabilidad}% (Muy fiable)`;
     else if (fiabilidad >= 40) mensajeFiabilidad = `${fiabilidad}% (Bastante fiable)`;
-    else mensajeFiabilidad = `${fiabilidad}% (Disperso)`;
+    else mensajeFiabilidad = `${fiabilidad}% (Pocos datos)`;
+    detalleFiabilidad = `${totalViajes} recogidas en ${ZONAS_DIAS_ANTIGUEDAD} días · ${Math.round(concentracion * 100)}% en estas zonas · ${Math.round(calidad * 100)}% con datos de espera y km`;
   }
 
-  return { zonas: zonasValidas, totalViajes, fiabilidad, mensajeFiabilidad };
+  return { zonas: zonasValidas, totalViajes, fiabilidad, mensajeFiabilidad, detalleFiabilidad };
 }
 
 function excluirZona(lat, lon) {
@@ -1489,6 +1499,7 @@ function renderZonasCalientesModal() {
       <div style="width:100%; background:#1e293b; height:6px; border-radius:3px; overflow:hidden;">
         <div style="width:${resultado.fiabilidad}%; background:${colorFiabilidad}; height:100%;"></div>
       </div>
+      ${resultado.detalleFiabilidad ? `<div style="font-size:10px; color:#64748b; margin-top:6px; line-height:1.4;">${resultado.detalleFiabilidad}</div>` : ''}
     </div>
   `;
 

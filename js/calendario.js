@@ -618,7 +618,7 @@ function renderCalendarioMes(){
       etiqueta = "DISF";
     } else if(diaPersonal){
       colorEstado = diaPersonal.tipo === "vacacion" ? "#22d3ee" : (diaPersonal.tipo === "empresa" ? "#fb923c" : "#a78bfa");
-      etiqueta = diaPersonal.tipo === "vacacion" ? "VAC" : (diaPersonal.tipo === "empresa" ? "EMP" : "PER");
+      etiqueta = diaPersonal.tipo === "vacacion" ? "VAC" : (diaPersonal.tipo === "empresa" ? "" : "PER");
     } else if(festivo){
       colorEstado = colorEstadoFestivo(estadoFestivo(festivo));
     }
@@ -671,7 +671,7 @@ function renderCalendarioMes(){
 
     html += `
       <div ${click} style="aspect-ratio:1;background:${bg};border:2px solid ${border};border-radius:8px;box-shadow:${shadow};display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;position:relative;cursor:${colorEstado?'pointer':'default'};transition:transform 0.1s, background 0.15s;">
-        <div style="font-size:13px;color:${colorNum};font-weight:${fontWeight};line-height:1;">${d}</div>
+        <div style="font-size:13px;color:${colorNum};font-weight:${fontWeight};line-height:1;${(diaPersonal && diaPersonal.tipo === "empresa") ? "text-decoration:line-through;text-decoration-thickness:2px;" : ""}">${d}</div>
         ${etiqueta ? `<div style="font-size:7px;color:${colorEstado};font-weight:900;letter-spacing:0.3px;margin-top:2px;line-height:1;">${etiqueta}</div>` : ""}
       </div>
     `;
@@ -688,7 +688,13 @@ function irADiaDisfrute(fechaDisfrute) {
   mostrarToast("📅 Saltando al día de disfrute");
 }
 
-function cambiarAnioVista(a){ diasAnioVista = a; renderDiasTrabajo(); }
+function cambiarAnioVista(a){
+  // Al cambiar de año: el mes actual si es este año, si no enero
+  const hoy = new Date();
+  diasAnioVista = a;
+  diasMesVista = (a === hoy.getFullYear()) ? hoy.getMonth() : 0;
+  renderDiasTrabajo();
+}
 function cambiarMesVista(delta){
   diasMesVista += delta;
   if(diasMesVista < 0){ diasMesVista = 11; diasAnioVista--; }

@@ -15,6 +15,13 @@ let segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + fecha
 
 // Variables para los avisos de 6h y 30m
 let tiempoInicioTramoContinuo = parseInt(safeStorage.get("uberCambioTramoContinuoStart")) || Date.now();
+
+// Descanso obligatorio: 30 min tras 6 h de trabajo efectivo (Libre + Ocupado).
+const DESCANSO_MINIMO_SEG = 30 * 60;
+// Tiempo efectivo que llevabas al acabar el último descanso válido de hoy (0 si no has descansado).
+function efectivoAlUltimoDescanso() {
+  return parseInt(safeStorage.get("uberCambioEfectivoTrasDescanso_" + fechaLocalStr())) || 0;
+}
 let notificado6h = safeStorage.get("uberCambioNotificado6h") === "1";
 let notificadoDescanso30m = safeStorage.get("uberCambioNotificadoDescanso30m") === "1";
 
@@ -276,7 +283,7 @@ async function programarAvisosNativosJornada() {
 
     // --- A) AVISO DE 6 HORAS (15 min antes = 5h 45m) ---
     const objetivo6h = 20700; 
-    const restante6h = objetivo6h - tiempoEfectivoHoy;
+    const restante6h = objetivo6h - (tiempoEfectivoHoy - efectivoAlUltimoDescanso());
     
     if (restante6h > 0 && !notificado6h) {
       notificacionesAProgramar.push({
@@ -389,6 +396,12 @@ function cambiarEstadoApp(nuevoEstado) {
   if (estadoApp === 'incidencia') segundosIncidenciaHoy += segundosTranscurridos;
   if (estadoApp === 'descanso') segundosDescansoHoy += segundosTranscurridos;
   if (estadoApp === 'fuera') segundosFueraHoy += segundosTranscurridos;
+
+  // Al terminar un descanso de 30 min (o más) se empieza a contar de nuevo hacia las 6 h:
+  // guardamos cuánto tiempo efectivo (Libre + Ocupado) llevabas en ese momento.
+  if (estadoApp === 'descanso' && nuevoEstado !== 'descanso' && segundosTranscurridos >= DESCANSO_MINIMO_SEG) {
+    safeStorage.set("uberCambioEfectivoTrasDescanso_" + hoy, String(segundosLibreHoy + segundosOcupadoHoy));
+  }
 
   safeStorage.set("uberCambioTiempoLibre_" + hoy, segundosLibreHoy);
   safeStorage.set("uberCambioTiempoOcupado_" + hoy, segundosOcupadoHoy);
@@ -560,7 +573,7 @@ function obtenerBotonEstadoHTML() {
       txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
       txtFin = esFestivoHoy ? "Festivo" : "Libre";
     } else {
-      const restante6h = (6 * 3600) - tiempoEfectivoHoy;
+      const restante6h = (6 * 3600) - (tiempoEfectivoHoy - efectivoAlUltimoDescanso());
       if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
       else txtDescanso = "Completado";
 

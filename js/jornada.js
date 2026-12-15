@@ -258,10 +258,14 @@ async function programarAvisosNativosJornada() {
     
     // 1. CANCELAR CUALQUIER AVISO ANTERIOR DE JORNADA
     const pending = await LN.getPending();
-    const aBorrar = pending.notifications.filter(n => n.id >= 800000 && n.id < 900000);
+    // (menos el de "Descanso completado", que va por su cuenta)
+    const aBorrar = pending.notifications.filter(n => n.id >= 800000 && n.id < 900000 && n.id !== 800001);
     if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
 
-    if(estadoApp === 'offline' || estadoApp === 'fuera') return;
+    // Solo se avisa en Libre u Ocupado. En Incidencia, Descanso o Fuera no sale nada
+    // (y como esto se vuelve a programar en cada cambio de estado, el aviso siempre
+    // corresponde al estado en el que estás cuando llega la hora).
+    if(estadoApp !== 'libre' && estadoApp !== 'ocupado') return;
 
     const ahora = Date.now();
     const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
@@ -301,17 +305,19 @@ async function programarAvisosNativosJornada() {
     const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
     const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
     
-    const restanteFin = segundosAvisoFin - tiempoTotalJornada;
-    const notificadoFinJornada = safeStorage.get("uberCambioNotificadoFinJornada") === "1";
-    
-    if (restanteFin > 0 && !notificadoFinJornada) {
+    // Aviso 15 min antes de la hora de plegar configurada
+    const restanteFin = (segundosAvisoFin - 15 * 60) - tiempoTotalJornada;
+
+    if (restanteFin > 0) {
+      const enViaje = (estadoApp === 'ocupado');
       notificacionesAProgramar.push({
         id: 800003,
-        title: "⏰ Hora de plegar",
-        body: `Llevas ${hhAviso}h y ${mmAviso}m de jornada total. Ve pensando en cerrar el día.`,
+        title: enViaje ? "⏰ Último viaje" : "⏰ Te quedan 15 min para plegar",
+        body: enViaje
+          ? "Recuerda que después de este viaje se te acaba el turno."
+          : "Te quedan 15 minutos para plegar. Ve pensando en cerrar el día.",
         channelId: 'recordatorios-alta',
-        schedule: { at: new Date(ahora + (restanteFin * 1000)), allowWhileIdle: true },
-        actions: [{ id: 'fuera', title: '⚫ Fuera APP' }]
+        schedule: { at: new Date(ahora + (restanteFin * 1000)), allowWhileIdle: true }
       });
     }
 
@@ -1056,36 +1062,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 
-setInterval(() => {
-  const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);
-  
-  if (tieneCoche && estadoApp !== 'offline' && !notificadoFinJornada) {
-    // Calculamos la jornada total en vivo
-    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
-    const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-    
-    if (estadoApp === 'libre') sLibre += segsActuales;
-    if (estadoApp === 'ocupado') sOcupado += segsActuales;
-    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-    if (estadoApp === 'descanso') sDescanso += segsActuales;
-    if (estadoApp === 'fuera') sFuera += segsActuales;
-
-    const totalJornada = sLibre + sOcupado + sIncidencia + sFuera;
-
-    // 👇 6 horas y 30 minutos = 23400 segundos 👇
-    if (totalJornada >= 23400) { 
-      notificadoFinJornada = true;
-      safeStorage.set("uberCambioNotificadoFinJornada", "1");
-      
-      // Si estás con un cliente, el mensaje es para que termines el viaje. Si estás libre, para que pares ya.
-      if (estadoApp === 'ocupado') {
-        lanzarNotificacionJornada("⏰ Quedan 10 min de jornada", "Llevas 6h y 30m de jornada total. Termina este viaje y ve pensando en ir a incidencias y cerrar el día.");
-      } else {
-        lanzarNotificacionJornada("⏰ Quedan 10 min de jornada", "Llevas 6h y 30m de jornada total. Ve pensando en ir a incidencias y cerrar el día.");
-      }
-    }
-  }
-}, 60000);  // Revisa cada minuto
+// El aviso de fin de jornada lo programa el sistema en programarAvisosNativosJornada().
 
 // El tramo en curso no se escribe en los contadores (se sumaría dos veces al reabrir):
 // se puede recalcular siempre desde uberCambioTiempoInicioEstado, que ya está guardado.

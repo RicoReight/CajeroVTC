@@ -525,6 +525,20 @@ function renderResumenJornada() {
   `;
 }
 
+// Qué tipo de día libre es una fecha según el calendario (null si es día de trabajo)
+function tipoDiaLibre(fechaStr) {
+  try {
+    const personal = (typeof diasPersonales !== 'undefined' ? diasPersonales : []).find(d => d.fecha === fechaStr);
+    if (personal) return personal.tipo === "vacacion" ? "🏖️ Vacaciones" : "🗓️ Día personal";
+    const lista = (typeof festivos !== 'undefined' ? festivos : []);
+    if (lista.find(f => f.fechaDisfrute === fechaStr && f.solicitado)) return "🎉 Festivo";
+    const fest = lista.find(f => f.fecha === fechaStr);
+    if (fest && !fest.trabajado) return "🎉 Festivo";
+    if (typeof esDiaNoTrabajado === 'function' && esDiaNoTrabajado(fechaStr) && !fest) return "😴 Día de descanso";
+  } catch (e) {}
+  return null;
+}
+
 function obtenerBotonEstadoHTML() {
   let color = "#475569", texto = "⚫ FUERA APP", colorFondo = "linear-gradient(135deg, #334155, #1e293b)";
   if (estadoApp === 'libre') { texto = "🟢 LIBRE"; colorFondo = "linear-gradient(135deg, #10b981, #059669)"; }
@@ -599,13 +613,15 @@ function obtenerBotonEstadoHTML() {
   const viajesHoy = (typeof contarViajesDia === 'function') ? contarViajesDia(hoy) : 0;
   const kmsHoy = (typeof calcularKmsTotales === 'function') ? calcularKmsTotales(hoy) : "0.0";
 
-  return `
-    <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
-      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <span style="font-size: 18px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap;">${texto}</span>
-        <span style="font-size: 20px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 10px;">${crono}</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.15); padding: 6px 10px; border-radius: 8px;">
+  // En días libres (descanso semanal, festivo, vacaciones) sin coche asignado,
+  // en vez de los contadores se muestra qué día es.
+  const diaLibre = tipoDiaLibre(hoy);
+  const trabajandoHoy = (typeof cocheActual !== 'undefined' && cocheActual);
+  const filaContadores = (diaLibre && !trabajandoHoy)
+    ? `      <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px;">
+        <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${diaLibre}</span>
+      </div>`
+    : `      <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.15); padding: 6px 10px; border-radius: 8px;">
         <div style="display:flex; flex-direction:column; align-items:flex-start;">
           <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">${estadoApp === 'descanso' ? 'Tiempo de descanso' : 'Faltan para descanso'}</span>
           <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtDescanso}</span>
@@ -615,7 +631,15 @@ function obtenerBotonEstadoHTML() {
           <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">Faltan para plegar</span>
           <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtFin}</span>
         </div>
+      </div>`;
+
+  return `
+    <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
+      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+        <span style="font-size: 18px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap;">${texto}</span>
+        <span style="font-size: 20px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 10px;">${crono}</span>
       </div>
+${filaContadores}
       <div style="font-size: 12px; color: #fff; font-weight: 700; display: flex; justify-content: space-between;">
         <span>🛣️ ${kmsHoy} km</span>
         <span>📍 ${viajesHoy} viajes</span>

@@ -1264,7 +1264,7 @@ function obtenerZonasCalientes() {
        if(Array.isArray(dia)){
          dia.forEach(p => {
            if (p.tipo === 'A' && fecha >= limiteAntiguedadStr) { 
-             puntosA.push({ lat: p.lat, lon: p.lon, fecha: fecha, espera: (typeof p.espera === 'number') ? p.espera : null }); 
+             puntosA.push({ lat: p.lat, lon: p.lon, fecha: fecha, espera: (typeof p.espera === 'number') ? p.espera : null, metros: (typeof p.metrosLibre === 'number') ? p.metrosLibre : null }); 
              totalViajes++; 
            }
          });
@@ -1303,11 +1303,12 @@ function obtenerZonasCalientes() {
         encontrado = true;
         c.fechas.push(p.fecha);
         if (p.espera !== null) c.esperas.push(p.espera);
+        if (p.metros !== null) c.metros.push(p.metros);
         break;
       }
     }
     if (!encontrado) {
-      clusters.push({ lat: p.lat, lon: p.lon, count: 1, pesoTotal: peso, fechas: [p.fecha], esperas: (p.espera !== null ? [p.espera] : []) });
+      clusters.push({ lat: p.lat, lon: p.lon, count: 1, pesoTotal: peso, fechas: [p.fecha], esperas: (p.espera !== null ? [p.espera] : []), metros: (p.metros !== null ? [p.metros] : []) });
     }
   });
 
@@ -1324,13 +1325,10 @@ function obtenerZonasCalientes() {
 
   zonasValidas.forEach(c => {
     // Espera media en Libre antes de coger viaje (mediana, para que un día raro no la dispare)
-    c.esperaMediaMin = null;
-    if (c.esperas.length >= 2) {
-      const ord = [...c.esperas].sort((a,b) => a - b);
-      const mitad = Math.floor(ord.length / 2);
-      const mediana = ord.length % 2 ? ord[mitad] : (ord[mitad - 1] + ord[mitad]) / 2;
-      c.esperaMediaMin = Math.max(1, Math.round(mediana / 60));
-    }
+    const mediana = (arr) => { const ord = [...arr].sort((a,b) => a - b); const mi = Math.floor(ord.length / 2); return ord.length % 2 ? ord[mi] : (ord[mi - 1] + ord[mi]) / 2; };
+    c.esperaMediaMin = (c.esperas.length >= 2) ? Math.max(1, Math.round(mediana(c.esperas) / 60)) : null;
+    // Km que sueles hacer en Libre antes de coger viaje (0 = te entra parado o casi)
+    c.kmLibreMedia = (c.metros.length >= 2) ? Math.round(mediana(c.metros) / 100) / 10 : null;
     c.estado = "Recopilando";
     c.eventoManual = null;
     c.zonaInfo = null;
@@ -1551,7 +1549,7 @@ function renderZonasCalientesModal() {
               <div style="background:${badgeBg};color:${badgeColor};font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;">${textoBadge}</div>
               ${zonaTag}
             </div>
-            <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas${z.esperaMediaMin !== null ? ` · <span style="color:${z.esperaMediaMin <= 10 ? '#4ade80' : (z.esperaMediaMin <= 20 ? '#fbbf24' : '#f87171')}">⏱️ espera ~${z.esperaMediaMin} min (${z.esperas.length} viajes)</span>` : ''}</div>
+            <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas${z.esperaMediaMin !== null ? ` · <span style="color:${z.esperaMediaMin <= 10 ? '#4ade80' : (z.esperaMediaMin <= 20 ? '#fbbf24' : '#f87171')}">⏱️ espera ~${z.esperaMediaMin} min (${z.esperas.length} viajes)</span>` : ''}${z.kmLibreMedia !== null ? ` · <span style="color:#94a3b8">🚗 ~${z.kmLibreMedia.toString().replace('.', ',')} km en Libre</span>` : ''}</div>
           </div>
           <div style="display:flex; gap:4px;">
             ${!z.eventoManual ? `<button onclick="abrirModalEvento(${z.lat}, ${z.lon}, 'Zona ${idx+1}')" title="Añadir evento especial" style="background:#4c1d95;color:#c4b5fd;border:1px solid #7e22ce;border-radius:6px;padding:4px 8px;font-size:14px;font-weight:800;cursor:pointer;">🎉</button>` : ''}
@@ -1754,6 +1752,7 @@ async function comprobarZonaCalienteCerca(lat, lon){
 
     let cuerpo = `A ${Math.round(dist / 10) * 10} m · ${z.count} recogidas`;
     if (z.esperaMediaMin !== null) cuerpo += ` · espera ~${z.esperaMediaMin} min`;
+    if (z.kmLibreMedia !== null) cuerpo += ` · ~${z.kmLibreMedia.toString().replace('.', ',')} km`;
     if (z.eventoManual) cuerpo += ` · 🎉 ${z.eventoManual.nombre}`;
 
     try {

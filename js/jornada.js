@@ -357,6 +357,17 @@ function cambiarEstadoApp(nuevoEstado) {
       // Tiempo que has estado en Libre esperando este viaje (para el ratio de las zonas calientes)
       const esperaSeg = (estadoApp === 'libre') ? Math.floor((Date.now() - tiempoInicioEstado) / 1000) : null;
       const esperaValida = (esperaSeg !== null && esperaSeg >= 0 && esperaSeg <= 3 * 3600) ? esperaSeg : null;
+      // Metros recorridos en Libre hasta coger el viaje (según el recorrido GPS de hoy)
+      let metrosLibre = null;
+      if (esperaValida !== null && typeof obtenerRecorrido === 'function') {
+        try {
+          const pts = obtenerRecorrido(hoy).filter(pt => pt.time >= tiempoInicioEstado);
+          pts.push({ lat: ultimaPosicion.lat, lon: ultimaPosicion.lon });
+          let m = 0;
+          for (let k = 1; k < pts.length; k++) m += calcularDistanciaAproxMetros(pts[k-1].lat, pts[k-1].lon, pts[k].lat, pts[k].lon);
+          metrosLibre = Math.round(m);
+        } catch(e) { metrosLibre = null; }
+      }
       let esMismoSitio = false;
       if (marcadores[hoy].length > 0) {
         const ultimo = marcadores[hoy][marcadores[hoy].length - 1];
@@ -369,10 +380,12 @@ function cambiarEstadoApp(nuevoEstado) {
         marcadores[hoy][marcadores[hoy].length - 1].tipo = 'A';
         marcadores[hoy][marcadores[hoy].length - 1].time = Date.now(); 
         if (esperaValida !== null) marcadores[hoy][marcadores[hoy].length - 1].espera = esperaValida;
+        if (metrosLibre !== null) marcadores[hoy][marcadores[hoy].length - 1].metrosLibre = metrosLibre;
         mostrarToast("📍 Mismo punto: Unificando recogida");
       } else {
         const nuevoA = { lat: ultimaPosicion.lat, lon: ultimaPosicion.lon, tipo: 'A', time: Date.now() };
         if (esperaValida !== null) nuevoA.espera = esperaValida;
+        if (metrosLibre !== null) nuevoA.metrosLibre = metrosLibre;
         marcadores[hoy].push(nuevoA);
       }
       safeStorage.set("uberCambioMarcadoresViajes", JSON.stringify(marcadores));

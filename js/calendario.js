@@ -22,6 +22,37 @@ function fechaCaducidad(festivo){
   return sumarMesesExacto(d, 2);
 }
 
+/* ---- VACACIONES: las de un año se pueden gastar hasta el último día de febrero del año siguiente ---- */
+function vacFinPlazo(anio){ return new Date(anio + 1, 2, 0, 23, 59, 59); } // día 0 de marzo = último de febrero
+function vacAsignadas(anio){ return parseInt(diasVacacionesAsignados[String(anio)]) || 0; }
+function vacDiasQueCuentan(anio){
+  return diasPersonales.filter(d => d.tipo === "vacacion" && !d.noCuenta && parseInt(d.fecha.slice(0,4)) === anio).map(d => d.fecha);
+}
+// Días cogidos en enero-febrero de "anio" que se descuentan de lo que sobró del año anterior
+// Cuando el año anterior se archiva, lo descontado queda fijado aquí para no perderlo
+function vacDescontadosFijos(){ try { return JSON.parse(safeStorage.get("uberCambioVacDescontadasAnterior") || "{}") || {}; } catch(e){ return {}; } }
+function vacDescontadosDelAnterior(anio, prof){
+  prof = prof || 0;
+  const fijos = vacDescontadosFijos();
+  if(fijos[String(anio)] !== undefined) return parseInt(fijos[String(anio)]) || 0;
+  if(prof > 5) return 0;
+  const asigPrev = vacAsignadas(anio - 1);
+  if(!asigPrev) return 0;
+  const netosPrev = vacDiasQueCuentan(anio - 1).length - vacDescontadosDelAnterior(anio - 1, prof + 1);
+  const sobrantePrev = Math.max(0, asigPrev - netosPrev);
+  const eneFeb = vacDiasQueCuentan(anio).filter(f => f.slice(5,7) <= "02").length;
+  return Math.min(eneFeb, sobrantePrev);
+}
+function vacResumen(anio){
+  const asignadas = vacAsignadas(anio);
+  const propios = vacDiasQueCuentan(anio).length;
+  const deAnterior = vacDescontadosDelAnterior(anio);      // días de este año que gastan las del año anterior
+  const delSiguiente = vacDescontadosDelAnterior(anio + 1); // días de ene-feb del año siguiente que gastan las de este
+  const usadas = propios - deAnterior + delSiguiente;
+  const plazo = vacFinPlazo(anio);
+  return { asignadas, usadas, restantes: asignadas - usadas, deAnterior, delSiguiente, plazo, caducado: new Date() > plazo };
+}
+
 function diasHastaCaducar(festivo){
   const cad = fechaCaducidad(festivo);
   if(cad === null) return Infinity;
@@ -124,12 +155,19 @@ function archivarAniosAntiguos(){
   Object.keys(porAnio).forEach(aStr => {
     const a = parseInt(aStr);
     if(a >= anioActual) return;
+    // Sus vacaciones se pueden gastar hasta fin de febrero del año siguiente: no archivar antes
+    if(new Date() <= vacFinPlazo(a)) return;
     const lista = porAnio[a];
     const pendientes = lista.filter(estaPendiente);
     if(pendientes.length === 0) aniosABorrar.push(a);
   });
 
   if(aniosABorrar.length === 0) return false;
+
+  // Antes de borrar un año, fijamos cuántos días de ene-feb del siguiente se gastaron de él
+  const fijos = vacDescontadosFijos();
+  aniosABorrar.forEach(a => { if(fijos[String(a + 1)] === undefined) fijos[String(a + 1)] = vacDescontadosDelAnterior(a + 1); });
+  safeStorage.set("uberCambioVacDescontadasAnterior", JSON.stringify(fijos));
 
   festivos = festivos.filter(f => !aniosABorrar.includes(parseInt(f.fecha.slice(0,4))));
   saveFestivos();
@@ -230,7 +268,9 @@ function renderDiasTrabajo(){
   });
 
   const aniosConPersonales = [...new Set(diasPersonales.map(d => parseInt(d.fecha.slice(0,4))))].filter(a => a >= anioActual);
-  const anios = [...new Set([...aniosBase, ...aniosConPendientes, ...aniosConPersonales])].sort();
+  // El año anterior sigue visible mientras sus vacaciones no hayan caducado (hasta fin de febrero)
+  const aniosConVacPendientes = (vacAsignadas(anioActual - 1) > 0 && new Date() <= vacFinPlazo(anioActual - 1)) ? [anioActual - 1] : [];
+  const anios = [...new Set([...aniosBase, ...aniosConPendientes, ...aniosConPersonales, ...aniosConVacPendientes])].sort();
 
   if(!anios.includes(diasAnioVista)) diasAnioVista = anioActual;
 
@@ -352,11 +392,30 @@ function renderDiasTrabajo(){
 
   // 5. VACACIONES
   {
-    const asignadas = parseInt(diasVacacionesAsignados[String(diasAnioVista)]) || 0;
-    const usadas = vacacionesAnio.filter(d => !d.noCuenta).length;
+    const vr = vacResumen(diasAnioVista);
+    const asignadas = vr.asignadas;
+    const usadas = vr.usadas;
     const restantes = Math.max(0, asignadas - usadas);
     const pasadas = usadas > asignadas && asignadas > 0;
+    const caducadas = vr.caducado && restantes > 0;
     const color = pasadas ? "#f87171" : (restantes === 0 && asignadas > 0 ? "#fbbf24" : "#22d3ee");
+    const fmtPlazo = (d) => d.getDate() + " feb " + d.getFullYear();
+    // Lo que sobró del año anterior y aún se puede gastar (hasta fin de febrero de este año)
+    const vrPrev = vacResumen(diasAnioVista - 1);
+    const pendientesPrev = (!vrPrev.caducado && vrPrev.asignadas > 0) ? Math.max(0, vrPrev.restantes) : 0;
+    let htmlArrastreVac = "";
+    if(pendientesPrev > 0){
+      htmlArrastreVac += `<div style="margin-top:10px;background:#422006;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:12px;color:#fde68a;font-weight:700">📦 Te quedan <b>${pendientesPrev}</b> día${pendientesPrev!==1?"s":""} de ${diasAnioVista-1} · caducan el ${fmtPlazo(vrPrev.plazo)}</div>`;
+    }
+    if(vr.deAnterior > 0){
+      htmlArrastreVac += `<div style="margin-top:6px;font-size:11px;color:#94a3b8">↪️ ${vr.deAnterior} día${vr.deAnterior!==1?"s":""} de ene-feb se descuentan de ${diasAnioVista-1}</div>`;
+    }
+    if(vr.delSiguiente > 0){
+      htmlArrastreVac += `<div style="margin-top:6px;font-size:11px;color:#94a3b8">↪️ Incluye ${vr.delSiguiente} día${vr.delSiguiente!==1?"s":""} cogido${vr.delSiguiente!==1?"s":""} en ene-feb de ${diasAnioVista+1}</div>`;
+    }
+    if(asignadas > 0 && restantes > 0){
+      htmlArrastreVac += `<div style="margin-top:6px;font-size:11px;color:${caducadas?"#f87171":"#94a3b8"}">${caducadas ? "❌ Caducaron el" : "⏳ Se pueden coger hasta el"} ${fmtPlazo(vr.plazo)}</div>`;
+    }
     
     const fechasVac = vacacionesAnio.filter(d => !d.noCuenta).map(d => d.fecha);
     const rangosVac = obtenerRangosFechas(fechasVac);
@@ -373,8 +432,9 @@ function renderDiasTrabajo(){
       htmlFechasVac += `</div>`;
     }
 
-    const btnDisabled = (restantes === 0 || asignadas === 0) ? "opacity:0.5; pointer-events:none;" : "";
-    const btnDisAttr = (restantes === 0 || asignadas === 0) ? "disabled" : "";
+    const sinDias = (restantes === 0 || asignadas === 0) && pendientesPrev === 0;
+    const btnDisabled = sinDias ? "opacity:0.5; pointer-events:none;" : "";
+    const btnDisAttr = sinDias ? "disabled" : "";
 
     html += `
       <div class="pc-vacaciones" style="background:#1e293b;border:1px solid #164e63;border-radius:12px;padding:14px;margin-bottom:14px">
@@ -394,12 +454,13 @@ function renderDiasTrabajo(){
             <div style="font-size:26px;font-weight:900;color:${color};line-height:1.1">${usadas}<span style="font-size:16px;color:#64748b">/${asignadas || "—"}</span></div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:11px;color:#94a3b8;font-weight:700">${pasadas ? "TE PASASTE" : "TE QUEDAN"}</div>
-            <div style="font-size:22px;font-weight:900;color:${pasadas ? "#f87171" : "#4ade80"};line-height:1.1">
+            <div style="font-size:11px;color:#94a3b8;font-weight:700">${pasadas ? "TE PASASTE" : (caducadas ? "CADUCADAS" : "TE QUEDAN")}</div>
+            <div style="font-size:22px;font-weight:900;color:${pasadas || caducadas ? "#f87171" : "#4ade80"};line-height:1.1">
               ${pasadas ? "−" + (usadas - asignadas) : restantes}
             </div>
           </div>
         </div>
+        ${htmlArrastreVac}
         ${htmlFechasVac}
       </div>
     `;
@@ -444,6 +505,25 @@ function renderDiasTrabajo(){
         ${htmlFechasPer}
       </div>
     `;
+  }
+
+  // 6b. DÍAS NO TRABAJADOS POR LA EMPRESA
+  {
+    const empresaAnio = diasPersonales.filter(d => d.tipo === "empresa" && parseInt(d.fecha.slice(0,4)) === diasAnioVista);
+    if(empresaAnio.length > 0){
+      html += `<div style="background:#1e293b;border:1px solid #9a3412;border-radius:12px;padding:14px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div style="font-size:11px;color:#fb923c;font-weight:900;letter-spacing:1px">🏢 NO TRABAJADOS POR LA EMPRESA ${diasAnioVista}</div>
+          <div style="font-size:16px;font-weight:900;color:#fb923c">${empresaAnio.length}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${empresaAnio.map(d => `<div onclick="abrirDiaEmpresa('${d.fecha}')" style="display:flex;justify-content:space-between;gap:10px;background:#0f172a;padding:8px;border-radius:6px;cursor:pointer">
+            <span style="font-size:12px;color:#fff;font-weight:700;white-space:nowrap">${formatearFechaBonita(d.fecha)}</span>
+            <span style="font-size:12px;color:#fdba74;text-align:right">${escapeHtmlEmpresa(d.nota || "Motivos de la empresa")}</span>
+          </div>`).join("")}
+        </div>
+      </div>`;
+    }
   }
 
   // 7. FESTIVOS
@@ -537,8 +617,8 @@ function renderCalendarioMes(){
       colorEstado = colorEstadoFestivo(estadoFestivo(festivoDisfrute));
       etiqueta = "DISF";
     } else if(diaPersonal){
-      colorEstado = diaPersonal.tipo === "vacacion" ? "#22d3ee" : "#a78bfa";
-      etiqueta = diaPersonal.tipo === "vacacion" ? "VAC" : "PER";
+      colorEstado = diaPersonal.tipo === "vacacion" ? "#22d3ee" : (diaPersonal.tipo === "empresa" ? "#fb923c" : "#a78bfa");
+      etiqueta = diaPersonal.tipo === "vacacion" ? "VAC" : (diaPersonal.tipo === "empresa" ? "EMP" : "PER");
     } else if(festivo){
       colorEstado = colorEstadoFestivo(estadoFestivo(festivo));
     }
@@ -581,7 +661,12 @@ function renderCalendarioMes(){
     } else if(festivoDisfrute){
       click = `onclick="abrirModalFestivo('${festivoDisfrute.fecha}')"`;
     } else if(diaPersonal){
-      click = `onclick="borrarDiaPersonal('${fechaStr}')"`;
+      click = diaPersonal.tipo === "empresa"
+        ? `onclick="abrirDiaEmpresa('${fechaStr}')"`
+        : `onclick="borrarDiaPersonal('${fechaStr}')"`;
+    } else if(!esDiaLibre){
+      // Día normal de trabajo: se puede marcar como no trabajado por la empresa
+      click = `onclick="abrirDiaEmpresa('${fechaStr}')"`;
     }
 
     html += `
@@ -1028,4 +1113,46 @@ function agruparFechasParaMostrar(fechas) {
     const p2 = r.fin.split("-");
     return `${txtIni} al ${p2[2]}/${p2[1]}`;
   });
+}
+
+
+/* ==================== DÍAS NO TRABAJADOS POR LA EMPRESA ==================== */
+function escapeHtmlEmpresa(t){
+  return String(t).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function abrirDiaEmpresa(fechaStr){
+  const existente = diasPersonales.find(d => d.fecha === fechaStr && d.tipo === "empresa");
+  const prev = document.getElementById("modalDiaEmpresa"); if(prev) prev.remove();
+  const m = document.createElement("div");
+  m.id = "modalDiaEmpresa";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
+  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:400px;width:100%;border:1px solid #9a3412">
+    <div style="font-size:16px;font-weight:900;color:#fb923c;text-align:center;margin-bottom:4px">🏢 No trabajado por la empresa</div>
+    <div style="font-size:13px;color:#cbd5e1;text-align:center;margin-bottom:14px">${formatearFechaBonita(fechaStr)}</div>
+    <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-bottom:6px">MOTIVO (opcional)</div>
+    <textarea id="diaEmpresaMotivo" rows="3" placeholder="Ej. Sin coche disponible, taller, me mandaron a casa…" style="width:100%;box-sizing:border-box;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:10px;padding:10px;font-size:14px;resize:vertical">${existente ? escapeHtmlEmpresa(existente.nota || "") : ""}</textarea>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button type="button" id="diaEmpresaCancelar" style="flex:1;background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;cursor:pointer">Cancelar</button>
+      <button type="button" id="diaEmpresaGuardar" style="flex:1;background:#ea580c;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">${existente ? "Guardar" : "Marcar"}</button>
+    </div>
+    ${existente ? `<button type="button" id="diaEmpresaQuitar" style="width:100%;margin-top:8px;background:#7f1d1d;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;cursor:pointer">🗑️ Quitar la marca (lo trabajé)</button>` : ""}
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener("click", (e) => { if(e.target === m) m.remove(); });
+  document.getElementById("diaEmpresaCancelar").onclick = () => m.remove();
+  document.getElementById("diaEmpresaGuardar").onclick = () => {
+    const motivo = (document.getElementById("diaEmpresaMotivo").value || "").trim();
+    diasPersonales = diasPersonales.filter(d => d.fecha !== fechaStr);
+    diasPersonales.push({ fecha: fechaStr, nota: motivo || "Motivos de la empresa", tipo: "empresa" });
+    diasPersonales.sort((a,b) => a.fecha.localeCompare(b.fecha));
+    saveDiasPersonales(); m.remove(); renderDiasTrabajo();
+    if(typeof mostrarToast === "function") mostrarToast("🏢 Día marcado como no trabajado por la empresa");
+  };
+  const q = document.getElementById("diaEmpresaQuitar");
+  if(q) q.onclick = () => {
+    diasPersonales = diasPersonales.filter(d => d.fecha !== fechaStr);
+    saveDiasPersonales(); m.remove(); renderDiasTrabajo();
+    if(typeof mostrarToast === "function") mostrarToast("✅ Marca quitada");
+  };
 }

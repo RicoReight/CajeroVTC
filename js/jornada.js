@@ -529,7 +529,7 @@ function renderResumenJornada() {
 function tipoDiaLibre(fechaStr) {
   try {
     const personal = (typeof diasPersonales !== 'undefined' ? diasPersonales : []).find(d => d.fecha === fechaStr);
-    if (personal) return personal.tipo === "vacacion" ? "🏖️ Vacaciones" : "🗓️ Día personal";
+    if (personal) return personal.tipo === "vacacion" ? "🏖️ Vacaciones" : (personal.tipo === "empresa" ? "🏢 Sin trabajo (empresa)" : "🗓️ Día personal");
     const lista = (typeof festivos !== 'undefined' ? festivos : []);
     if (lista.find(f => f.fechaDisfrute === fechaStr && f.solicitado)) return "🎉 Festivo";
     const fest = lista.find(f => f.fecha === fechaStr);

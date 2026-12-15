@@ -1538,7 +1538,14 @@ function renderZonasCalientesModal() {
   zonas.forEach((z, idx) => {
     let badgeBg = "#78350f"; 
     let badgeColor = "#f59e0b";
-    let textoBadge = "Recopilando";
+    const RECOGIDAS_CALIBRADA = 4;
+    let textoBadge = `Recopilando ${Math.min(z.count, RECOGIDAS_CALIBRADA)}/${RECOGIDAS_CALIBRADA}`;
+    let barraProgreso = "";
+    if (z.estado === "Recopilando") {
+      const pct = Math.round(Math.min(z.count, RECOGIDAS_CALIBRADA) / RECOGIDAS_CALIBRADA * 100);
+      barraProgreso = `<div style="margin-top:6px;width:100%;background:#1e293b;height:4px;border-radius:2px;overflow:hidden"><div style="width:${pct}%;background:#f59e0b;height:100%"></div></div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:3px">Faltan ${RECOGIDAS_CALIBRADA - z.count} recogida${RECOGIDAS_CALIBRADA - z.count !== 1 ? 's' : ''} para calibrarla</div>`;
+    }
 
     if (z.estado === "Calibrada") {
       badgeBg = "#064e3b"; badgeColor = "#10b981"; textoBadge = "Calibrada";
@@ -1575,6 +1582,7 @@ function renderZonasCalientesModal() {
               <div style="background:${badgeBg};color:${badgeColor};font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;">${textoBadge}</div>
               ${zonaTag}
             </div>
+            ${barraProgreso}
             <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas${z.kmLibreMedia !== null ? ` · <span style="color:#94a3b8">🚗 ~${z.kmLibreMedia.toString().replace('.', ',')} km en Libre</span>` : ''}</div>
           </div>
           <div style="display:flex; gap:4px;">

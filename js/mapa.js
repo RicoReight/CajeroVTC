@@ -1250,6 +1250,8 @@ function toggleMapaCalorDesdeMapa() {
 
 // Las recogidas de hace más de estos días ya no cuentan para las zonas calientes
 const ZONAS_DIAS_ANTIGUEDAD = 60;
+const ZONA_CALIBRADA_RECOGIDAS = 4;   // recogidas mínimas para calibrar una zona
+const ZONA_CALIBRADA_CON_DATOS = 2;   // de ellas, cuántas con espera y km guardados
 
 function obtenerZonasCalientes() {
   let puntosA = [];
@@ -1373,7 +1375,8 @@ function obtenerZonasCalientes() {
         }
       }
       
-      if (c.estado === "Recopilando" && c.count >= 4) c.estado = "Calibrada";
+      // Calibrada: 4 recogidas y al menos 2 con datos nuevos (espera y km en Libre)
+      if (c.estado === "Recopilando" && c.count >= ZONA_CALIBRADA_RECOGIDAS && c.esperas.length >= ZONA_CALIBRADA_CON_DATOS) c.estado = "Calibrada";
     }
   });
 
@@ -1538,13 +1541,19 @@ function renderZonasCalientesModal() {
   zonas.forEach((z, idx) => {
     let badgeBg = "#78350f"; 
     let badgeColor = "#f59e0b";
-    const RECOGIDAS_CALIBRADA = 4;
-    let textoBadge = `Recopilando ${Math.min(z.count, RECOGIDAS_CALIBRADA)}/${RECOGIDAS_CALIBRADA}`;
+    const okRec = Math.min(z.count, ZONA_CALIBRADA_RECOGIDAS);
+    const okDat = Math.min(z.esperas.length, ZONA_CALIBRADA_CON_DATOS);
+    const totalNec = ZONA_CALIBRADA_RECOGIDAS + ZONA_CALIBRADA_CON_DATOS;
+    const pct = Math.round((okRec + okDat) / totalNec * 100);
+    let textoBadge = `Recopilando ${pct}%`;
     let barraProgreso = "";
     if (z.estado === "Recopilando") {
-      const pct = Math.round(Math.min(z.count, RECOGIDAS_CALIBRADA) / RECOGIDAS_CALIBRADA * 100);
+      const faltanRec = ZONA_CALIBRADA_RECOGIDAS - okRec, faltanDat = ZONA_CALIBRADA_CON_DATOS - okDat;
+      const partes = [];
+      if (faltanRec > 0) partes.push(`${faltanRec} recogida${faltanRec !== 1 ? 's' : ''}`);
+      if (faltanDat > 0) partes.push(`${faltanDat} con datos nuevos (GPS encendido)`);
       barraProgreso = `<div style="margin-top:6px;width:100%;background:#1e293b;height:4px;border-radius:2px;overflow:hidden"><div style="width:${pct}%;background:#f59e0b;height:100%"></div></div>
-        <div style="font-size:10px;color:#94a3b8;margin-top:3px">Faltan ${RECOGIDAS_CALIBRADA - z.count} recogida${RECOGIDAS_CALIBRADA - z.count !== 1 ? 's' : ''} para calibrarla</div>`;
+        <div style="font-size:10px;color:#94a3b8;margin-top:3px">📍 ${okRec}/${ZONA_CALIBRADA_RECOGIDAS} recogidas · 🛰️ ${okDat}/${ZONA_CALIBRADA_CON_DATOS} con datos nuevos${partes.length ? '<br>Faltan ' + partes.join(' y ') : ''}</div>`;
     }
 
     if (z.estado === "Calibrada") {

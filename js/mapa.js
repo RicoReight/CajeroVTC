@@ -1313,7 +1313,22 @@ function obtenerZonasCalientes() {
   });
 
   clusters = clusters.filter(c => !zonasExcluidas.some(zx => calcularDistanciaAproxMetros(c.lat, c.lon, zx.lat, zx.lon) < 500));
-  clusters.sort((a,b) => b.pesoTotal - a.pesoTotal);
+  // Puntuación interna: además de cuántas recogidas (y lo recientes que son), premia
+  // las zonas donde el viaje suele entrar rápido y sin muchos km en Libre.
+  const medianaArr = (arr) => { const ord = [...arr].sort((a,b) => a - b); const mi = Math.floor(ord.length / 2); return ord.length % 2 ? ord[mi] : (ord[mi - 1] + ord[mi]) / 2; };
+  clusters.forEach(c => {
+    let factor = 1;
+    if (c.esperas.length >= 3) {
+      const minEspera = medianaArr(c.esperas) / 60;               // 10 min = neutro
+      factor *= Math.min(1.4, Math.max(0.6, 1 + 0.5 * (10 - minEspera) / 10));
+    }
+    if (c.metros.length >= 3) {
+      const km = medianaArr(c.metros) / 1000;                     // 1 km = neutro
+      factor *= Math.min(1.05, Math.max(0.85, 1 - 0.05 * (km - 1)));
+    }
+    c.puntuacion = c.pesoTotal * factor;
+  });
+  clusters.sort((a,b) => b.puntuacion - a.puntuacion);
   
   let zonasValidas = clusters.filter(c => c.count >= 2).slice(0, 5);
   

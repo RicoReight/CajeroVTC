@@ -1150,6 +1150,37 @@ function comprimirImagenEmpresa(file){
   });
 }
 
+// Compartir la foto (WhatsApp, guardar en galería, Drive…) igual que los vídeos de los coches
+async function compartirFotoEmpresa(fechaStr, dataUrl, motivo){
+  if(!dataUrl){ if(typeof mostrarToast === "function") mostrarToast("⚠️ No hay foto para compartir"); return; }
+  const nombre = "comunicado_" + fechaStr + ".jpg";
+  const texto = "🏢 No trabajado por la empresa · " + formatearFechaBonita(fechaStr) + (motivo ? "\n" + motivo : "");
+  const Cap = window.Capacitor;
+  try {
+    if(Cap && Cap.Plugins && Cap.Plugins.Share && Cap.Plugins.Filesystem){
+      const Fs = Cap.Plugins.Filesystem;
+      await Fs.writeFile({ path: nombre, data: dataUrl.split(",")[1], directory: "CACHE" });
+      const info = await Fs.getUri({ path: nombre, directory: "CACHE" });
+      try {
+        await Cap.Plugins.Share.share({ title: "Comunicado " + fechaStr, text: texto, url: info.uri, dialogTitle: "Compartir o guardar foto" });
+      } catch(err){ if(!/cancel/i.test(err && err.message || "")) console.warn("Share error:", err); }
+      try { await Fs.deleteFile({ path: nombre, directory: "CACHE" }); } catch(e){}
+      return;
+    }
+    // Navegador: compartir nativo si se puede, si no descargar
+    const blob = await (await fetch(dataUrl)).blob();
+    const file = new File([blob], nombre, { type: "image/jpeg" });
+    if(navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], title: "Comunicado " + fechaStr, text: texto }); } catch(e){}
+      return;
+    }
+    const a = document.createElement("a"); a.href = dataUrl; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  } catch(err){
+    console.error("Error al compartir foto:", err);
+    alert("❌ No se pudo compartir la foto: " + (err && err.message || err));
+  }
+}
+
 function verFotoEmpresaGrande(dataUrl){
   const v = document.createElement("div");
   v.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:100000;display:flex;align-items:center;justify-content:center;padding:10px";
@@ -1241,6 +1272,9 @@ function abrirDiaEmpresa(fechaStr){
         <button type="button" id="diaEmpresaLeer" style="${btnEstilo};background:#0e7490;color:#fff">📝 Escribir el motivo desde la foto</button>
       </div>
       <div style="display:flex;gap:6px;margin-top:6px">
+        <button type="button" id="diaEmpresaCompartir" style="${btnEstilo};background:#0891b2;color:#fff">📤 Compartir / guardar foto</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px">
         <button type="button" id="diaEmpresaCambiarFoto" style="${btnEstilo};background:#334155;color:#fff">🔄 Cambiar</button>
         <button type="button" id="diaEmpresaQuitarFoto" style="${btnEstilo};background:#334155;color:#fca5a5">✕ Quitar foto</button>
       </div>`;
@@ -1248,6 +1282,7 @@ function abrirDiaEmpresa(fechaStr){
     document.getElementById("diaEmpresaCambiarFoto").onclick = () => inputFoto.click();
     document.getElementById("diaEmpresaQuitarFoto").onclick = () => { fotoActual = null; estado.textContent = ""; pintarFoto(); };
     document.getElementById("diaEmpresaLeer").onclick = leerTextoFoto;
+    document.getElementById("diaEmpresaCompartir").onclick = () => compartirFotoEmpresa(fechaStr, fotoActual, (document.getElementById("diaEmpresaMotivo").value || "").trim());
   }
 
   async function leerTextoFoto(){

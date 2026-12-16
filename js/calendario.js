@@ -1158,6 +1158,40 @@ function verFotoEmpresaGrande(dataUrl){
   document.body.appendChild(v);
 }
 
+// Resume un comunicado de la empresa para TU turno y flota
+function resumirComunicadoEmpresa(texto, fechaStr, miTurno, miFlota){
+  const norm = (texto || "").replace(/\s+/g, " ").trim();
+  if(!norm) return "";
+  const pad = (h, m) => String(parseInt(h,10)).padStart(2,"0") + ":" + m;
+  const turno = (miTurno || "").trim();
+  const flota = (miFlota || "").trim().toLowerCase();
+  const frases = norm.split(/(?<=[.!?])\s+/).map(f => f.trim()).filter(Boolean);
+  const horasDe = (f) => { const r = []; f.replace(/\b(\d{1,2})\s*[:.,]\s*(\d{2})\s*h?\b/gi, (_, h, m) => { r.push(pad(h, m)); }); return r; };
+  const hTurno = turno ? parseInt(turno, 10) : null;
+  const franja = hTurno === null ? null : (hTurno < 14 ? "mañana" : "tarde");
+  const mencionaFlota = (f) => flota && f.toLowerCase().includes(flota);
+  const textoMencionaFlota = flota && norm.toLowerCase().includes(flota);
+
+  // Frases que hablan de ti: tu hora de turno, o tu flota si el comunicado distingue flotas
+  let mias = frases.filter(f => turno && horasDe(f).includes(pad(turno.split(":")[0], turno.split(":")[1] || "00")));
+  if(!mias.length && textoMencionaFlota) mias = frases.filter(mencionaFlota);
+  if(!mias.length && franja) mias = frases.filter(f => new RegExp("turno(s)? (de (la )?)?" + franja, "i").test(f) && !horasDe(f).length);
+  if(!mias.length){
+    const primera = frases.find(f => !/^(buen[oa]s|hola)\b/i.test(f)) || frases[0];
+    return "📩 Comunicado: " + (primera.length > 110 ? primera.slice(0, 107) + "…" : primera);
+  }
+  const f = mias[0];
+  const negativo = /\bno\s+(deber[aá]n|deb[eé]is|tendr[aá]n|ten[eé]is|hay|trabaj|acud|vend|se presentar|tienen|saldr|sal[ea]n|circul|abr[ei])/i.test(f)
+                || /\b(libran|librar[aá]n|sin servicio|anulad|cancelad|suspend)/i.test(f);
+  const fm = f.match(/\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/);
+  const dia = fm ? (fm[1].padStart(2,"0") + "/" + fm[2].padStart(2,"0")) : (fechaStr ? fechaStr.slice(8,10) + "/" + fechaStr.slice(5,7) : "");
+  const quien = (turno ? "turno de las " + pad(turno.split(":")[0], turno.split(":")[1] || "00") : "mi turno") + (mencionaFlota(f) ? " (" + miFlota + ")" : "");
+  return "📩 Comunicado: " + quien + (negativo ? " no trabaja" : " trabaja con normalidad") + (dia ? " el " + dia : "");
+}
+
+function cargarMiTurnoEmpresa(){ return safeStorage.get("uberCambioMiTurnoInicio") || "09:00"; }
+function cargarMiFlotaEmpresa(){ const v = safeStorage.get("uberCambioMiFlota"); return v === null ? "Cupra" : v; }
+
 function abrirDiaEmpresa(fechaStr){
   const existente = diasPersonales.find(d => d.fecha === fechaStr && d.tipo === "empresa");
   let fotoActual = existente ? cargarFotoEmpresa(fechaStr) : null;
@@ -1172,6 +1206,12 @@ function abrirDiaEmpresa(fechaStr){
     <textarea id="diaEmpresaMotivo" rows="3" placeholder="Ej. Sin coche disponible, taller, me mandaron a casa…" style="width:100%;box-sizing:border-box;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:10px;padding:10px;font-size:14px;resize:vertical">${existente ? escapeHtmlEmpresa(existente.nota || "") : ""}</textarea>
 
     <div style="font-size:11px;color:#94a3b8;font-weight:800;margin:12px 0 6px">📷 FOTO DEL MENSAJE (prueba)</div>
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:11px;color:#94a3b8">
+      <span>Tu turno empieza a las</span>
+      <input id="diaEmpresaMiTurno" type="time" value="${cargarMiTurnoEmpresa()}" style="background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px;font-size:12px">
+      <span>· flota</span>
+      <input id="diaEmpresaMiFlota" type="text" value="${escapeHtmlEmpresa(cargarMiFlotaEmpresa())}" placeholder="Cupra" style="width:70px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px;font-size:12px">
+    </div>
     <div id="diaEmpresaFotoBox"></div>
     <input type="file" id="diaEmpresaFotoInput" accept="image/*" style="display:none">
     <div id="diaEmpresaOcrEstado" style="font-size:11px;color:#94a3b8;margin-top:6px;min-height:14px"></div>
@@ -1220,9 +1260,13 @@ function abrirDiaEmpresa(fechaStr){
       });
       const texto = ((r && r.data && r.data.text) || "").split("\n").map(l => l.trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
       if(!texto){ estado.style.color = "#f87171"; estado.textContent = "❌ No he encontrado texto en la foto"; return; }
-      const ta = document.getElementById("diaEmpresaMotivo");
-      ta.value = ta.value.trim() ? (ta.value.trim() + "\n" + texto) : texto;
-      estado.style.color = "#4ade80"; estado.textContent = "✅ Texto copiado al motivo. Revísalo por si hay alguna letra mal leída.";
+      const miTurno = document.getElementById("diaEmpresaMiTurno").value || "";
+      const miFlota = (document.getElementById("diaEmpresaMiFlota").value || "").trim();
+      safeStorage.set("uberCambioMiTurnoInicio", miTurno);
+      safeStorage.set("uberCambioMiFlota", miFlota);
+      const resumen = resumirComunicadoEmpresa(texto, fechaStr, miTurno, miFlota);
+      document.getElementById("diaEmpresaMotivo").value = resumen;
+      estado.style.color = "#4ade80"; estado.textContent = "✅ Resumen escrito en el motivo. Revísalo por si algo se ha leído mal.";
     } catch(e){
       estado.style.color = "#f87171"; estado.textContent = "❌ No se pudo leer la foto (¿sin conexión?)";
     }

@@ -8,6 +8,12 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { arrancarServidor, abrirApp, avanzar, tarjeta, cerrarNavegador } from "./helpers.mjs";
 
+/** Todos los .js de la app (también los de subcarpetas como js/herramientas/). */
+function archivosJs(dir = path.join(RAIZ, "js")) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? archivosJs(path.join(dir, e.name)) : e.name.endsWith(".js") ? [path.join(dir, e.name)] : []);
+}
+
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let servidor, URL_APP;
 before(async () => { servidor = await arrancarServidor(); URL_APP = servidor.url; });
@@ -17,9 +23,13 @@ const conCoche = "seleccionarCoche(pinesLista[0].mat)";
 
 // ---------------------------------------------------------------- Código
 test("todos los .js tienen sintaxis válida", () => {
-  for (const f of fs.readdirSync(path.join(RAIZ, "js")).filter((f) => f.endsWith(".js"))) {
-    execFileSync(process.execPath, ["--check", path.join(RAIZ, "js", f)]);
-  }
+  for (const f of archivosJs()) execFileSync(process.execPath, ["--check", f]);
+});
+
+test("todos los .js están incluidos en index.html", () => {
+  const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
+  const faltan = archivosJs().map((f) => path.relative(RAIZ, f).split(path.sep).join("/")).filter((r) => !html.includes(`src="${r}"`));
+  assert.deepEqual(faltan, []);
 });
 
 test("la app carga sin errores de JavaScript", async () => {
@@ -334,16 +344,16 @@ test("todas las pantallas y ventanas se abren sin errores", async () => {
 
 test("ninguna función declarada en los .js se ha perdido", async () => {
   const nombres = [];
-  for (const f of fs.readdirSync(path.join(RAIZ, "js")).filter((f) => f.endsWith(".js"))) {
-    const src = fs.readFileSync(path.join(RAIZ, "js", f), "utf8");
+  for (const f of archivosJs()) {
+    const src = fs.readFileSync(f, "utf8");
     for (const m of src.matchAll(/^(?:async\s+)?function\s+([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\s*\(/gm)) nombres.push(m[1]);
   }
   // Funciones a las que llama el HTML (onclick=...) también tienen que existir
   const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
   for (const m of html.matchAll(/on(?:click|change|input)="([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\(/g)) nombres.push(m[1]);
   // …y las de los botones que crea el JavaScript (onclick='x(' / onclick="x(" / onclick=\"x(\")
-  for (const f of fs.readdirSync(path.join(RAIZ, "js")).filter((f) => f.endsWith(".js"))) {
-    const src = fs.readFileSync(path.join(RAIZ, "js", f), "utf8");
+  for (const f of archivosJs()) {
+    const src = fs.readFileSync(f, "utf8");
     for (const m of src.matchAll(/on(?:click|change|input)=\\?["'](?:event\.stopPropagation\(\);\s*)?([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\(/g)) {
       if (!["document", "this", "event", "window", "if", "history"].includes(m[1])) nombres.push(m[1]);
     }

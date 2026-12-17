@@ -336,6 +336,18 @@ function renderPinesResultados(){
       ` : `<div style="font-size:12px;color:#64748b;line-height:1.4;text-align:center;padding:8px 0">Pulsa <b style="color:#4ade80">USAR</b> en una matrícula de la lista de abajo</div>`}
     </div>`;
 
+  // Historial reciente arriba (los últimos 5 registros)
+  if(!q){
+    const hist = loadHistorialCoches();
+    html += `<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-size:12px;color:#38bdf8;font-weight:900;letter-spacing:1px">📅 HISTORIAL DE COCHES</div>
+        ${hist.length > 5 ? `<button type="button" onclick="abrirHistorialCoches()" style="background:none;border:none;color:#38bdf8;font-size:12px;font-weight:800;cursor:pointer">Ver todo ›</button>` : ''}
+      </div>
+      ${hist.length ? htmlFilasHistorialCoches([...hist].reverse().slice(0, 5)) : `<div style="font-size:12px;color:#64748b;padding:8px 0">Aún no tienes registros.</div>`}
+    </div>`;
+  }
+
   if(lista.length === 0){
     html += `<div style="text-align:center;color:#64748b;padding:30px;font-size:14px">Sin resultados para "${q}"</div>`;
     cont.innerHTML = html; return;
@@ -346,7 +358,7 @@ function renderPinesResultados(){
     const cb = x.combustible, pb = x.pinturaBarca, sp = x.sinPeaje, esActual = x.mat === cocheActual;
     html += `
       <div style="display:flex;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid #1e293b;${esActual ? 'background:rgba(16,185,129,0.08);margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:6px' : ''}">
-        <div style="flex:1;min-width:0"><div style="font-size:15px;color:#fff;font-weight:800;letter-spacing:1px">${x.mat}</div><div style="font-size:16px;font-weight:900;color:#38bdf8;letter-spacing:3px">${x.pin}</div></div>
+        <div onclick="abrirReportesMatricula('${x.mat}')" style="flex:1;min-width:0;cursor:pointer"><div style="font-size:15px;color:#fff;font-weight:800;letter-spacing:1px">${x.mat}${(() => { const n = [...new Set(loadHistorialCoches().filter(hh => hh.mat === x.mat).map(hh => hh.fecha))].filter(f => obtenerReporteCoche(f, x.mat)).length; return n ? ` <span style="font-size:10px;background:#422006;border:1px solid #b45309;color:#fde68a;border-radius:6px;padding:1px 5px;letter-spacing:0">⚠️ ${n}</span>` : ''; })()}</div><div style="font-size:16px;font-weight:900;color:#38bdf8;letter-spacing:3px">${x.pin}</div></div>
         <button type="button" onclick="togglePinCombustible('${x.mat}')" title="Combustible: ${cb?'SÍ':'NO'}" style="width:34px;height:34px;padding:0;border-radius:8px;${styleComb(cb)};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">${svgCombustible}</button>
         <button type="button" onclick="togglePinBarca('${x.mat}')" title="Pintura Barça: ${pb?'SÍ':'NO'}" style="width:34px;height:34px;padding:0;border-radius:8px;${styleBarca(pb)};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">${svgBarca}</button>
         <button type="button" onclick="togglePinSinPeaje('${x.mat}')" title="Sin tarjeta de peajes: ${sp?'SÍ':'NO'}" style="width:34px;height:34px;padding:0;border-radius:8px;${styleSinPeaje(sp)};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">${svgSinPeaje}</button>
@@ -355,7 +367,6 @@ function renderPinesResultados(){
       </div>`;
   });
   html += `</div>`;
-  html += `<div style="text-align:center;margin-top:16px"><button type="button" onclick="abrirHistorialCoches()" style="background:#1e293b;color:#38bdf8;border:1px solid #475569;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">📅 Historial de coches</button></div>`;
   cont.innerHTML = html;
 }
 
@@ -591,19 +602,71 @@ function obtenerCochesDelDia(fechaStr) {
   } catch(e) { return []; }
 }
 
+/* ---- Reportes de cada coche (revisión del día: sucio, rayones, golpes, gasolina/batería, vídeo) ---- */
+function obtenerReporteCoche(fecha, mat) {
+  try {
+    const d = JSON.parse(safeStorage.get("uberCambioCheck_" + fecha + "_" + mat) || "null");
+    if (!d) return null;
+    const c = d.checks || {};
+    const items = [];
+    if (c.sucio) items.push({ ico: "🧽", txt: "Sucio" });
+    if (c.rayones) items.push({ ico: "〰️", txt: "Rayones" });
+    if (c.golpes) items.push({ ico: "💥", txt: "Golpes" });
+    if (c.combustible) items.push({ ico: "⛽", txt: "Gasolina/Batería" });
+    if (d.video) items.push({ ico: "🎥", txt: "Vídeo" });
+    return items.length ? items : null;
+  } catch (e) { return null; }
+}
+
+function htmlBadgesReporte(items) {
+  if (!items) return `<span style="font-size:11px;color:#475569">Sin reportes</span>`;
+  return items.map(i => `<span title="${i.txt}" style="display:inline-block;background:#422006;border:1px solid #b45309;border-radius:6px;padding:2px 5px;font-size:11px;color:#fde68a;margin-left:3px">${i.ico}</span>`).join("");
+}
+
+// Filas del historial (más reciente arriba). Cada fila abre la revisión de ese día y coche.
+function htmlFilasHistorialCoches(lista) {
+  return lista.map(item => {
+    const d = new Date(item.fecha + "T12:00:00");
+    const fechaBonita = d.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' });
+    const rep = obtenerReporteCoche(item.fecha, item.mat);
+    return `<div onclick="abrirChecklistCoche('${item.mat}', '${item.fecha}')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #334155;cursor:pointer">
+      <div style="min-width:0"><div style="font-size:12px;color:#94a3b8;text-transform:capitalize">${fechaBonita}${item.hora ? ' · ' + item.hora : ''}</div>
+      <div style="font-size:15px;font-weight:900;color:#fff;letter-spacing:1px">${item.mat}</div></div>
+      <div style="text-align:right;flex-shrink:0">${htmlBadgesReporte(rep)} <span style="color:#475569;font-size:14px;margin-left:4px">›</span></div>
+    </div>`;
+  }).join("");
+}
+
+// Todos los días con reporte de una matrícula
+function abrirReportesMatricula(mat) {
+  const h = loadHistorialCoches().filter(x => x.mat === mat);
+  const fechas = [...new Set(h.map(x => x.fecha))].sort().reverse();
+  const conRep = fechas.map(f => ({ fecha: f, mat, rep: obtenerReporteCoche(f, mat) }));
+  const prev = document.getElementById("modalReportesMat"); if (prev) prev.remove();
+  const m = document.createElement("div");
+  m.id = "modalReportesMat";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
+  const filas = conRep.length
+    ? htmlFilasHistorialCoches(conRep.map(x => ({ fecha: x.fecha, mat: x.mat })))
+    : "<div style='text-align:center;color:#64748b;font-size:14px;padding:20px'>Aún no has llevado este coche.</div>";
+  const nRep = conRep.filter(x => x.rep).length;
+  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:400px;width:100%;border:1px solid #334155;max-height:85vh;display:flex;flex-direction:column">
+    <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center">🚗 ${mat}</div>
+    <div style="font-size:12px;color:#94a3b8;text-align:center;margin:4px 0 12px">${fechas.length} día${fechas.length !== 1 ? 's' : ''} con este coche · ${nRep} con reportes</div>
+    <div style="overflow-y:auto;flex:1">${filas}</div>
+    <button type="button" onclick="document.getElementById('modalReportesMat').remove()" style="width:100%;margin-top:14px;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cerrar</button>
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+}
+
 function abrirHistorialCoches() {
   const h = loadHistorialCoches();
   const prev = document.getElementById("modalHistorialCoches");
   if(prev) prev.remove();
   let htmlItems = "";
   if (h.length === 0) htmlItems = "<div style='text-align:center;color:#64748b;font-size:14px;padding:20px'>Aún no tienes registros.</div>";
-  else {
-    [...h].reverse().forEach(item => {
-      const d = new Date(item.fecha + "T12:00:00");
-      const fechaBonita = d.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' });
-      htmlItems += `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #334155;"><div style="font-size:13px;color:#94a3b8;text-transform:capitalize;">${fechaBonita}</div><div style="font-size:16px;font-weight:900;color:#fff;letter-spacing:1px;">${item.mat}</div><div style="font-size:11px;color:#64748b;font-weight:700;">${item.hora || ""}</div></div>`;
-    });
-  }
+  else htmlItems = htmlFilasHistorialCoches([...h].reverse());
   const m = document.createElement("div");
   m.id = "modalHistorialCoches";
   m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
@@ -1759,8 +1822,8 @@ function abrirChecklistCoche(mat, fecha) {
   document.body.appendChild(m);
 }
 
-function guardarChecklistCoche(mat) {
-  const hoy = fechaLocalStr();
+function guardarChecklistCoche(mat, fecha) {
+  const hoy = fecha || fechaLocalStr();
   const clave = "uberCambioCheck_" + hoy + "_" + mat;
   
   let datos = { checks: {}, video: null };
@@ -1779,6 +1842,8 @@ function guardarChecklistCoche(mat) {
   safeStorage.set(clave, JSON.stringify(datos));
   document.getElementById('modalChecklistCoche').remove();
   mostrarToast("✅ Checklist guardado");
+  if (document.getElementById("pinesResultados")) renderPinesResultados();
+  if (document.getElementById("modalHistorialCoches")) abrirHistorialCoches();
 }
 
 async function subirVideoCoche(e, mat, fecha) {

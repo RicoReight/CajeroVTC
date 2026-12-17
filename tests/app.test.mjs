@@ -247,3 +247,64 @@ test("el botón 'Añadir depósito manual' registra el depósito con sus billete
   assert.deepEqual(errores, []);
   await ctx.close();
 });
+
+// ---------------------------------------------------------------- Actualizaciones (sw.js + actualizaciones.js)
+test("en jornada se sigue con la versión guardada; al acabar entra la nueva", async () => {
+  const { abrirNavegador, sustituciones } = await import("./helpers.mjs");
+  const b = await abrirNavegador();
+  const ctx = await b.newContext({ timezoneId: "Europe/Madrid" });
+  const page = await ctx.newPage();
+  const errores = []; page.on("pageerror", (e) => errores.push(String(e)));
+  page.on("dialog", (d) => d.accept().catch(() => {}));
+  const versionReal = Number(fs.readFileSync(path.join(RAIZ, "js/version.js"), "utf8").match(/APP_VERSION\s*=\s*(\d+)/)[1]);
+  try {
+    await page.goto(URL_APP);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();                                         // ahora la página la controla el SW
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.evaluate(() => { seleccionarCoche(pinesLista[0].mat); cambiarEstadoApp("libre"); avisarSWJornada(true); });
+    await page.waitForTimeout(500);
+
+    // GitHub publica una versión nueva a mitad de jornada
+    sustituciones["/js/version.js"] = "const APP_VERSION = 99999;";
+    await page.reload(); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => APP_VERSION), versionReal, "en jornada debe seguir la versión en uso");
+    await page.evaluate(() => comprobarVersionNueva());
+    assert.match(await page.evaluate(() => document.getElementById("appVersion").innerText), /v99999 disponible · entrará al acabar la jornada/);
+
+    // Acaba la jornada → al reabrir entra la nueva
+    await page.evaluate(() => { liberarCoche(); avisarSWJornada(true); });
+    await page.waitForTimeout(500);
+    await page.reload(); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => APP_VERSION), 99999);
+    assert.deepEqual(errores, []);
+  } finally {
+    delete sustituciones["/js/version.js"];
+    await ctx.close();
+  }
+});
+
+test("'Actualizar ahora' carga la versión nueva aunque estés en jornada", async () => {
+  const { abrirNavegador, sustituciones } = await import("./helpers.mjs");
+  const b = await abrirNavegador();
+  const ctx = await b.newContext({ timezoneId: "Europe/Madrid" });
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept().catch(() => {}));
+  try {
+    await page.goto(URL_APP);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.evaluate(() => { seleccionarCoche(pinesLista[0].mat); cambiarEstadoApp("libre"); avisarSWJornada(true); });
+    await page.waitForTimeout(500);
+    sustituciones["/js/version.js"] = "const APP_VERSION = 99998;";
+    await Promise.all([page.waitForEvent("load"), page.evaluate(() => actualizarAhora())]);
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => APP_VERSION), 99998);
+    // sigue en jornada después de actualizar
+    assert.equal(await page.evaluate(() => estadoApp), "libre");
+  } finally {
+    delete sustituciones["/js/version.js"];
+    await ctx.close();
+  }
+});

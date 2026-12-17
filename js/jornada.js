@@ -443,6 +443,7 @@ function cambiarEstadoApp(nuevoEstado) {
   estadoApp = nuevoEstado;
   tiempoInicioEstado = ahora;
   safeStorage.set("uberCambioEstadoApp", estadoApp);
+  if (typeof avisarSWJornada === "function") avisarSWJornada();
   safeStorage.set("uberCambioTiempoInicioEstado", tiempoInicioEstado.toString());
 
   mostrarToast("Estado cambiado a: " + estadoApp.toUpperCase());
@@ -666,6 +667,7 @@ function detenerJornada() {
 
     estadoApp = 'offline';
     safeStorage.set("uberCambioEstadoApp", estadoApp);
+  if (typeof avisarSWJornada === "function") avisarSWJornada();
     if(typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
     mostrarToast("🛑 Jornada finalizada");
     setTimeout(() => { mostrarResumenFinJornada(); }, 500);

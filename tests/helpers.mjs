@@ -8,10 +8,17 @@ import { chromium } from "playwright";
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TIPOS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".mp3": "audio/mpeg" };
 
+/** Respuestas sustituidas (ruta → contenido), para simular que GitHub publica una versión nueva. */
+export const sustituciones = {};
+
 export function arrancarServidor() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
       const ruta = decodeURIComponent(req.url.split("?")[0]);
+      if (sustituciones[ruta] !== undefined) {
+        res.writeHead(200, { "Content-Type": TIPOS[path.extname(ruta)] || "text/plain", "Cache-Control": "no-store" });
+        res.end(sustituciones[ruta]); return;
+      }
       const archivo = path.join(RAIZ, ruta === "/" ? "index.html" : ruta);
       if (!archivo.startsWith(RAIZ) || !fs.existsSync(archivo) || fs.statSync(archivo).isDirectory()) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { "Content-Type": TIPOS[path.extname(archivo)] || "application/octet-stream" });

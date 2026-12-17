@@ -638,6 +638,7 @@ function seleccionarCoche(mat){
   const item = pinesLista.find(x => x.mat === mat);
   if(!item) return;
   cocheActual = mat; timestampSeleccionCoche = Date.now(); saveCocheActual();
+  if (typeof avisarSWJornada === "function") avisarSWJornada();
   registrarCocheDia(mat); renderPinesResultados(); actualizarBotonCochePrincipal(); mostrarToast("✅ Coche actual: " + mat);
   
   // Solo iniciamos si estábamos Offline (para no resetear los contadores si cambiamos de coche a media jornada)
@@ -667,6 +668,7 @@ function checkResetCoche(){
   if(ahora < ultimoReset) ultimoReset.setDate(ultimoReset.getDate() - 1);
   if(timestampSeleccionCoche < ultimoReset.getTime()){
     cocheActual = ""; timestampSeleccionCoche = 0; saveCocheActual();
+  if (typeof avisarSWJornada === "function") avisarSWJornada();
     if(document.getElementById("pinesResultados")) renderPinesResultados();
     actualizarBotonCochePrincipal(); mostrarToast("🔓 Coche liberado (fin de jornada " + horaFinJornada + ")");
   }

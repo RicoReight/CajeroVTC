@@ -1,0 +1,202 @@
+// Pruebas de la app Gestor VTC. Cada una reproduce un fallo que ya pasó, para que no vuelva.
+// Ejecutar: cd tests && npm install && npx playwright install chromium && npm test
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { arrancarServidor, abrirApp, avanzar, tarjeta, cerrarNavegador } from "./helpers.mjs";
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+let servidor, URL_APP;
+before(async () => { servidor = await arrancarServidor(); URL_APP = servidor.url; });
+after(async () => { await cerrarNavegador(); servidor.srv.close(); });
+
+const conCoche = "seleccionarCoche(pinesLista[0].mat)";
+
+// ---------------------------------------------------------------- Código
+test("todos los .js tienen sintaxis válida", () => {
+  for (const f of fs.readdirSync(path.join(RAIZ, "js")).filter((f) => f.endsWith(".js"))) {
+    execFileSync(process.execPath, ["--check", path.join(RAIZ, "js", f)]);
+  }
+});
+
+test("la app carga sin errores de JavaScript", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  await avanzar(page, 2);
+  assert.deepEqual(errores, []);
+  assert.match(await page.evaluate(() => document.getElementById("appVersion").textContent), /v\d+/);
+  await ctx.close();
+});
+
+test("la versión de la app coincide con el número de commits", { skip: !fs.existsSync(path.join(RAIZ, ".git")) }, () => {
+  const v = Number(fs.readFileSync(path.join(RAIZ, "js/version.js"), "utf8").match(/APP_VERSION\s*=\s*(\d+)/)[1]);
+  let commits;
+  try { commits = Number(execFileSync("git", ["-C", RAIZ, "rev-list", "--count", "HEAD"]).toString()); } catch { return; }
+  // En un clon parcial no se pueden contar todos: solo comprobamos cuando el historial está completo
+  const parcial = execFileSync("git", ["-C", RAIZ, "rev-parse", "--is-shallow-repository"]).toString().trim() === "true";
+  if (!parcial) assert.ok(v === commits || v === commits + 1, `APP_VERSION=${v} pero hay ${commits} commits`);
+});
+
+// ---------------------------------------------------------------- Jornada
+test("el reloj grande avanza y la tarjeta cuadra con el menú", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('libre')`);
+  await avanzar(page, 25);
+  assert.match(await tarjeta(page), /00:2[56]/);
+  await page.evaluate("cambiarEstadoApp('ocupado')");
+  await avanzar(page, 20);
+  const menu = await page.evaluate(() => { abrirMenuEstado(); const t = document.getElementById("drawerEstado").innerText; cerrarMenuEstado(); return t; });
+  assert.match(menu, /Libre:\s*0h 25m/);
+  assert.match(menu, /Ocupado:\s*0h 2[01]m/);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test("reabrir la app no duplica tiempo ni pone el reloj a cero", async () => {
+  const { page, ctx } = await abrirApp(URL_APP);
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('libre')`);
+  await avanzar(page, 30);
+  await page.reload(); await page.clock.runFor(2000);
+  await page.reload(); await page.clock.runFor(12000);
+  const libre = await page.evaluate(() => segundosLibreHoy + Math.floor((Date.now() - tiempoInicioEstado) / 1000));
+  assert.ok(libre >= 30 * 60 && libre < 32 * 60, `Libre = ${libre} s`);
+  assert.match(await tarjeta(page), /00:3[01]/);
+  await ctx.close();
+});
+
+test("a medianoche el tramo en curso se reparte entre los dos días", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-15T23:00:00" });
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('libre')`);
+  await page.clock.fastForward(90 * 60000); await page.clock.runFor(65000);
+  const r = await page.evaluate(() => ({ hoy: fechaLocalStr(), ayer: +localStorage.getItem("uberCambioTiempoLibre_2026-12-15") }));
+  assert.equal(r.hoy, "2026-12-16");
+  assert.ok(r.ayer >= 59 * 60 && r.ayer <= 60 * 60, `día 15: ${r.ayer} s`);
+  await ctx.close();
+});
+
+for (const [nombre, pasos, esperado] of [
+  ["descanso de 29 min 45 s seguidos reinicia la cuenta de 6 h", [["libre", 240], ["descanso", 29.75], ["libre", 10]], /5h 4\dm/],
+  ["descanso partido 15 + 15 reinicia la cuenta de 6 h", [["libre", 240], ["descanso", 15], ["libre", 5], ["descanso", 15], ["libre", 10]], /5h 4\dm/],
+  ["descanso de 10 min NO reinicia la cuenta de 6 h", [["libre", 240], ["descanso", 10], ["libre", 10]], /1h 4\dm/],
+]) {
+  test(nombre, async () => {
+    const { page, ctx } = await abrirApp(URL_APP);
+    await page.evaluate(conCoche);
+    for (const [estado, min] of pasos) { await page.evaluate(`cambiarEstadoApp('${estado}')`); await avanzar(page, min); }
+    assert.match(await tarjeta(page), esperado);
+    await ctx.close();
+  });
+}
+
+test("en Descanso la tarjeta muestra la cuenta atrás centrada", async () => {
+  const { page, ctx } = await abrirApp(URL_APP);
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('libre')`);
+  await avanzar(page, 60);
+  await page.evaluate("cambiarEstadoApp('descanso')");
+  await avanzar(page, 18);
+  assert.match(await tarjeta(page), /Te quedan 12min/);
+  await ctx.close();
+});
+
+test("al acabar la jornada el descanso también pone Finalizado", async () => {
+  const { page, ctx } = await abrirApp(URL_APP);
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('incidencia')`);
+  await avanzar(page, 400);
+  const t = await tarjeta(page);
+  assert.equal((t.match(/Finalizado/g) || []).length, 2, t);
+  await ctx.close();
+});
+
+test("aviso de fin de jornada según el estado (Libre / Ocupado / Incidencia)", async () => {
+  const mock = `window.__n={p:[]};window.Capacitor={isNativePlatform:()=>false,getPlatform:()=>'web',Plugins:{LocalNotifications:{
+    schedule:async o=>{o.notifications.forEach(n=>{__n.p=__n.p.filter(x=>x.id!==n.id);__n.p.push(n)})},
+    getPending:async()=>({notifications:__n.p.slice()}),
+    cancel:async o=>{const ids=o.notifications.map(n=>n.id);__n.p=__n.p.filter(x=>!ids.includes(x.id))},
+    addListener:()=>({remove(){}}),requestPermissions:async()=>({display:'granted'}),checkPermissions:async()=>({display:'granted'}),createChannel:async()=>{}}}};`;
+  const { page, ctx } = await abrirApp(URL_APP, { antes: mock });
+  await page.evaluate(conCoche);
+  const aviso = async (estado) => { await page.evaluate(`cambiarEstadoApp('${estado}')`); await page.clock.runFor(3000); return page.evaluate(() => (__n.p.find((n) => n.id === 800003) || {}).body || null); };
+  assert.match(await aviso("libre"), /15 minutos para plegar/);
+  assert.match(await aviso("ocupado"), /después de este viaje/);
+  assert.equal(await aviso("incidencia"), null);
+  await ctx.close();
+});
+
+test("días libres del calendario: la tarjeta pone el tipo de día", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T10:00:00", datos: { uberCambioDiasPersonales: [{ fecha: "2026-12-17", tipo: "vacacion" }] } });
+  await avanzar(page, 1);
+  assert.match(await tarjeta(page), /Vacaciones/);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- Caja y depósitos
+test("el sobrante de un depósito pasa al siguiente (75,23 → 75 + viaje 11,97 = 12,20)", async () => {
+  const { page, ctx } = await abrirApp(URL_APP);
+  const r = await page.evaluate(() => {
+    saveHistorialOps([{ precio: 4086 }, { precio: 3437 }]);
+    const antes = calcularPendienteDeposito();
+    saveSaldoArrastre(antes - 7500); saveHistorialOps([]);
+    saveHistorialOps([{ precio: 1197 }]);
+    return [antes, calcularPendienteDeposito()];
+  });
+  assert.deepEqual(r, [7523, 1220]);
+  await ctx.close();
+});
+
+test("el efectivo del día no se pierde al depositar", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T10:00:00" });
+  const r = await page.evaluate(() => {
+    const ahora = new Date().toISOString();
+    saveHistorialOps([{ precio: 1197, propina: 3, fecha: ahora }, { precio: 2000, propina: 50, fecha: ahora }]);
+    archivarOpsPorDia(loadHistorialOps()); saveHistorialOps([]);
+    saveHistorialOps([{ precio: 800, propina: 0, fecha: ahora }]);
+    return totalesOpsDia("2026-12-17");
+  });
+  assert.deepEqual(r, { efectivo: 3997, propinas: 53 });
+  await ctx.close();
+});
+
+test("un viaje a las 00:30 cuenta en su día, no en el anterior", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T00:30:00" });
+  const r = await page.evaluate(() => { saveHistorialOps([{ precio: 1000, fecha: new Date().toISOString() }]); return [totalesOpsDia("2026-12-17").efectivo, totalesOpsDia("2026-12-16").efectivo]; });
+  assert.deepEqual(r, [1000, 0]);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- Calendario
+test("vacaciones: lo que sobra del año se arrastra hasta fin de febrero", async () => {
+  const vac = [...Array(18)].map((_, i) => ({ fecha: `2026-07-${String(i + 1).padStart(2, "0")}`, tipo: "vacacion" })).concat([{ fecha: "2027-01-12", tipo: "vacacion" }, { fecha: "2027-01-13", tipo: "vacacion" }]);
+  const datos = { uberCambioVacacionesAsignadas: { 2026: 22, 2027: 22 }, uberCambioDiasPersonales: vac };
+  let { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-16T10:00:00", datos });
+  let r = await page.evaluate(() => vacResumen(2026));
+  assert.equal(r.usadas, 20); assert.equal(r.restantes, 2);
+  await ctx.close();
+  ({ page, ctx } = await abrirApp(URL_APP, { fecha: "2027-01-20T10:00:00", datos }));
+  r = await page.evaluate(() => [vacResumen(2027).usadas, vacResumen(2027).deAnterior]);
+  assert.deepEqual(r, [0, 2]);
+  await ctx.close();
+});
+
+test("cambiar de año en el calendario abre enero", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-16T10:00:00" });
+  const r = await page.evaluate(() => { abrirDiasPantalla(); diasMesVista = 2; cambiarAnioVista(2027); return diasMesVista; });
+  assert.equal(r, 0);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- Zonas calientes
+test("zonas calientes: ignora recogidas de hace más de 60 días y calibra con datos nuevos", async () => {
+  const P = (lat, n, nuevo) => Array(n).fill(Object.assign({ lat, lon: 2.17, tipo: "A" }, nuevo ? { espera: 300, metrosLibre: 400 } : {}));
+  const datos = { uberCambioMarcadoresViajes: {
+    "2026-09-10": P(41.40, 5),
+    "2026-12-01": P(41.387, 2), "2026-12-05": P(41.387, 2), "2026-12-09": P(41.387, 1, true), "2026-12-12": P(41.387, 1, true),
+  } };
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-16T10:00:00", datos });
+  const zonas = await page.evaluate(() => obtenerZonasCalientes().zonas.map((z) => ({ lat: +z.lat.toFixed(2), estado: z.estado })));
+  assert.equal(zonas.length, 1);
+  assert.equal(zonas[0].lat, 41.39);
+  assert.equal(zonas[0].estado, "Calibrada");
+  await ctx.close();
+});

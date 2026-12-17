@@ -473,3 +473,17 @@ test("al liberarse el coche solo a la hora de fin, la jornada se apaga y cuenta 
   assert.ok(Math.abs(r.libre - 9 * 3600) < 120, `libre = ${r.libre}`);
   await ctx.close();
 });
+
+test("sin coche la tarjeta dice en qué punto del día estás", async () => {
+  let { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T08:30:00" });
+  await avanzar(page, 1);
+  assert.match(await tarjeta(page), /Hoy empiezas a las 09:00/);
+  await avanzar(page, 60);                                   // 09:31
+  assert.match(await tarjeta(page), /Esperando asignación de coche/);
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('libre')`);
+  await avanzar(page, 120);
+  await page.evaluate(() => finalizarJornadaCompleta());
+  await page.waitForTimeout(800); await avanzar(page, 1);
+  assert.match(await tarjeta(page), /Jornada terminada/);
+  await ctx.close();
+});

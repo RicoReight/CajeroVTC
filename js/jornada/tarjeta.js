@@ -115,13 +115,26 @@ function obtenerBotonEstadoHTML() {
   // en vez de los contadores se muestra qué día es.
   const diaLibre = tipoDiaLibre(hoy);
   const trabajandoHoy = (typeof cocheActual !== 'undefined' && cocheActual);
+  // Sin jornada en marcha (sin coche): un texto que diga en qué punto del día estás
+  let textoSinJornada = diaLibre;
+  if (!trabajandoHoy && !diaLibre) {
+    const horaTurno = (typeof cargarMiTurnoEmpresa === 'function' ? cargarMiTurnoEmpresa() : "09:00") || "09:00";
+    const [th, tm] = horaTurno.split(":").map(Number);
+    const ahoraD = new Date();
+    const minutosAhora = ahoraD.getHours() * 60 + ahoraD.getMinutes();
+    const festivoTrabajado = (typeof festivos !== 'undefined' && Array.isArray(festivos)) && festivos.some(f => f.fecha === hoy && f.trabajado);
+    if (T.total > 0) textoSinJornada = "🏁 Jornada terminada";
+    else if (festivoTrabajado) textoSinJornada = `🎉 Festivo trabajado · empiezas a las ${horaTurno}`;
+    else if (minutosAhora < (th || 0) * 60 + (tm || 0)) textoSinJornada = `🕘 Hoy empiezas a las ${horaTurno}`;
+    else textoSinJornada = "🚗 Esperando asignación de coche";
+  }
   const filaContadores = (estadoApp === 'descanso')
     ? `      <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px;">
         <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${txtDescanso === "Completado" ? "✅ Descanso completado" : "☕ " + txtDescanso}</span>
       </div>`
-    : (diaLibre && !trabajandoHoy)
+    : (!trabajandoHoy)
     ? `      <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px;">
-        <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${diaLibre}</span>
+        <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${textoSinJornada}</span>
       </div>`
     : `      <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.15); padding: 6px 10px; border-radius: 8px;">
         <div style="display:flex; flex-direction:column; align-items:flex-start;">

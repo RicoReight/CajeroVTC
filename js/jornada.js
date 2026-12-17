@@ -439,7 +439,15 @@ function cambiarEstadoApp(nuevoEstado) {
   if (estadoApp === 'descanso' && nuevoEstado !== 'descanso' && descansoAcumuladoSeg(0) >= DESCANSO_MINIMO_SEG - DESCANSO_TOLERANCIA_SEG) {
     safeStorage.set("uberCambioEfectivoTrasDescanso_" + hoy, String(segundosLibreHoy + segundosOcupadoHoy));
     safeStorage.set("uberCambioDescansoTrasUltimoCompleto_" + hoy, String(segundosDescansoHoy));
+    if (typeof mostrarToast === 'function') mostrarToast("✅ Descanso hecho: la cuenta de 6 h vuelve a empezar");
   }
+
+  // Registro de los últimos cambios de estado (para revisar fallos de contadores)
+  try {
+    const log = JSON.parse(safeStorage.get("uberCambioLogEstados") || "[]");
+    log.push({ t: ahora, de: estadoApp, a: nuevoEstado, tramo: segundosTranscurridos, desc: segundosDescansoHoy, efec: segundosLibreHoy + segundosOcupadoHoy, base: efectivoAlUltimoDescanso() });
+    safeStorage.set("uberCambioLogEstados", JSON.stringify(log.slice(-150)));
+  } catch(e) {}
 
   safeStorage.set("uberCambioTiempoLibre_" + hoy, segundosLibreHoy);
   safeStorage.set("uberCambioTiempoOcupado_" + hoy, segundosOcupadoHoy);

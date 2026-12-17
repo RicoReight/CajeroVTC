@@ -942,7 +942,7 @@ function setupBackupUI(){
 }
 
 async function exportInventory(){
-  const data = { app: "uberCambioVTC", version: 12, exportedAt: new Date().toISOString(), stock, hucha, totalTips, pines: pinesLista, reservaMinima, topesRecibir, diaReset, resetSkip, ultimoResetPropinas, stats: statsOps, cierres: loadCierres(), historicoResets: loadHistoricoResets(), cambios: loadCambios(), festivos: festivos, diasPersonales: diasPersonales, vacacionesAsignadas: diasVacacionesAsignados, diasNoTrabajados: diasNoTrabajados, historialOps: loadHistorialOps(), saldoArrastre: loadSaldoArrastre(), vacDescontadasAnterior: safeStorage.get("uberCambioVacDescontadasAnterior") || "{}" };
+  const data = { app: "uberCambioVTC", version: 12, exportedAt: new Date().toISOString(), stock, hucha, totalTips, pines: pinesLista, reservaMinima, topesRecibir, diaReset, resetSkip, ultimoResetPropinas, stats: statsOps, cierres: loadCierres(), historicoResets: loadHistoricoResets(), cambios: loadCambios(), festivos: festivos, diasPersonales: diasPersonales, vacacionesAsignadas: diasVacacionesAsignados, diasNoTrabajados: diasNoTrabajados, historialOps: loadHistorialOps(), saldoArrastre: loadSaldoArrastre(), vacDescontadasAnterior: safeStorage.get("uberCambioVacDescontadasAnterior") || "{}", logEstados: safeStorage.get("uberCambioLogEstados") || "[]" };
   const js = JSON.stringify(data, null, 2);
   const st = new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
   const fn = "cambio-vtc-" + st + ".json";

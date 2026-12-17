@@ -146,6 +146,8 @@ function renderRecomendacionCambio(){
   return html;
 }
 
+// (Había dos versiones de esta función y ganaba la antigua, que ignoraba las monedas de la
+// hucha y daba "los totales no cuadran". Queda una sola: con hucha y con la comprobación.)
 function aplicarRecomendacionCambio(total){
   const { entregar, pedir, sacarHucha } = __recomendacionCambio;
   cambioState.aEntregar = {};
@@ -156,7 +158,14 @@ function aplicarRecomendacionCambio(total){
   
   Object.keys(entregar).forEach(k => { const c = parseInt(k); cambioState.aEntregar[c] = entregar[k]; for(let i = 0; i < entregar[k]; i++) cambioState.orden.push(c); });
   Object.keys(pedir).forEach(k => { const c = parseInt(k); cambioState.aRecibir[c] = pedir[k]; for(let i = 0; i < pedir[k]; i++) cambioState.ordenRecibir.push(c); });
-  
+
+  // Comprobación: lo que entregas (de la caja + de la hucha) tiene que ser lo que pides
+  let tE = 0, tR = 0;
+  Object.keys(cambioState.aEntregar).forEach(c => tE += parseInt(c) * cambioState.aEntregar[c]);
+  Object.keys(cambioState.sacarHucha).forEach(c => tE += parseInt(c) * cambioState.sacarHucha[c]);
+  Object.keys(cambioState.aRecibir).forEach(c => tR += parseInt(c) * cambioState.aRecibir[c]);
+  if(tE !== tR){ alert("⚠️ Los totales no cuadran (" + moneyText(tE) + " vs " + moneyText(tR) + ").\nAjusta a mano."); return; }
+
   renderCambioResultado(total);
 }
 
@@ -165,16 +174,6 @@ function moverTodasMonedasAHucha(){
   if(!confirm(`¿Mover ${monedasSobran.length} denominación(es) de monedas sobrantes a la Hucha?`)) return;
   let movidas = 0; monedasSobran.forEach(x => { movidas += moverAHucha(x.index, x.cantidad); });
   mostrarToast("🐷 Movidas " + movidas + " piezas a la Hucha"); if(typeof renderCambioInicio === "function") renderCambioInicio();
-}
-
-function aplicarRecomendacionCambio(total){
-  const { entregar, pedir } = __recomendacionCambio;
-  cambioState.aEntregar = {}; cambioState.aRecibir = {}; cambioState.orden = []; cambioState.ordenRecibir = [];
-  Object.keys(entregar).forEach(k => { const c = parseInt(k); cambioState.aEntregar[c] = entregar[k]; for(let i = 0; i < entregar[k]; i++) cambioState.orden.push(c); });
-  Object.keys(pedir).forEach(k => { const c = parseInt(k); cambioState.aRecibir[c] = pedir[k]; for(let i = 0; i < pedir[k]; i++) cambioState.ordenRecibir.push(c); });
-  let tE = 0, tR = 0; Object.keys(cambioState.aEntregar).forEach(c => tE += parseInt(c) * cambioState.aEntregar[c]); Object.keys(cambioState.aRecibir).forEach(c => tR += parseInt(c) * cambioState.aRecibir[c]);
-  if(tE !== tR){ alert("⚠️ Los totales no cuadran (" + moneyText(tE) + " vs " + moneyText(tR) + ").\nAjusta a mano."); return; }
-  renderCambioResultado(total);
 }
 
 function renderCambioInicio(){

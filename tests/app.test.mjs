@@ -377,3 +377,36 @@ test("los botones 'Resetear estadísticas' y 'Resetear todo' funcionan", async (
   assert.deepEqual(errores, []);
   await ctx.close();
 });
+
+test("ninguna función está definida dos veces (la segunda tapaba a la primera)", () => {
+  const visto = {}, dobles = [];
+  for (const f of archivosJs()) {
+    const src = fs.readFileSync(f, "utf8");
+    for (const m of src.matchAll(/^(?:async\s+)?function\s+([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\s*\(/gm)) {
+      const donde = path.relative(RAIZ, f);
+      if (visto[m[1]]) dobles.push(`${m[1]}: ${visto[m[1]]} y ${donde}`); else visto[m[1]] = donde;
+    }
+  }
+  assert.deepEqual(dobles, []);
+});
+
+test("cambio de billetes: la recomendación que usa la hucha se aplica (no da 'no cuadran')", async () => {
+  const alertas = [];
+  const { page, ctx } = await abrirApp(URL_APP);
+  page.removeAllListeners("dialog");
+  page.on("dialog", (d) => { alertas.push(d.message()); d.accept().catch(() => {}); });
+  const r = await page.evaluate(() => {
+    abrirCambioPantalla();
+    window.renderCambioResultado = () => {};            // solo queremos ver el estado
+    __recomendacionCambio = { entregar: { 1000: 1 }, pedir: { 2000: 1 }, sacarHucha: { 500: 2 } };
+    aplicarRecomendacionCambio(2000);
+    const ok = JSON.parse(JSON.stringify(cambioState.sacarHucha));
+    __recomendacionCambio = { entregar: { 1000: 1 }, pedir: { 2000: 1 }, sacarHucha: {} };
+    aplicarRecomendacionCambio(2000);                     // este no cuadra → aviso
+    return ok;
+  });
+  assert.deepEqual(r, { 500: 2 });
+  assert.equal(alertas.length, 1);
+  assert.match(alertas[0], /no cuadran/);
+  await ctx.close();
+});

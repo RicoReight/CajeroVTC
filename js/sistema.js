@@ -1,8 +1,6 @@
 /* ==================== VARIABLES GLOBALES PENDIENTES ==================== */
 let diasSemanaNombres = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
-function saveHistorialOps(h){ safeStorage.set("uberCambioHistorialOps", JSON.stringify(h)); }
-
 /* ==================== LÍMITES Y RESERVAS ==================== */
 function abrirLimitePantalla(){
   const d=document.getElementById("drawer"),o=document.getElementById("overlay");
@@ -633,9 +631,6 @@ function abrirDiasNoTrabajadosPantalla(){
   };
   document.body.appendChild(m); m.addEventListener("click", (e) => { if(e.target === m) m.remove(); }); pintar();
 }
-
-function abrirDiasPantalla(){ try{ if(archivarAniosAntiguos()) renderDiasTrabajo(); }catch(e){} const p = document.getElementById("diasPantalla"); if(p)p.style.display = "block"; renderDiasTrabajo(); }
-function cerrarDiasPantalla(){ const p = document.getElementById("diasPantalla"); if(p)p.style.display = "none"; }
 
 /* ==================== MODALES DEL CALENDARIO ==================== */
 function abrirModalDiasAsignados(){

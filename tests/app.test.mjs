@@ -506,10 +506,33 @@ test("la hora de empezar el turno se cambia en la configuración y la usa la tar
 test("al abrir tras una actualización, la pantalla de carga dice 'Actualizado a vNNN'", async () => {
   const v = Number(fs.readFileSync(path.join(RAIZ, "js/version.js"), "utf8").match(/APP_VERSION\s*=\s*(\d+)/)[1]);
   const { page, ctx } = await abrirApp(URL_APP, { datos: { uberCambioUltimaVersionVista: String(v - 3) } });
-  const txt = await page.evaluate(() => (document.querySelector(".splash-sub") || {}).textContent || "");
+  let txt = "";
+  for (let i = 0; i < 20 && !/Actualizado|Listo/.test(txt); i++) {   // esperar a que termine de arrancar
+    await page.clock.runFor(250);
+    txt = await page.evaluate(() => (document.querySelector(".splash-sub") || {}).textContent || "");
+  }
   assert.match(txt, new RegExp("Actualizado a v" + v));
   assert.equal(await page.evaluate(() => localStorage.getItem("uberCambioUltimaVersionVista")), String(v));
   await page.reload(); await page.clock.runFor(1500);
   assert.doesNotMatch(await page.evaluate(() => (document.querySelector(".splash-sub") || {}).textContent || ""), /Actualizado/);
+  await ctx.close();
+});
+
+test("aviso para fichar: 20 min antes del turno, solo los días que trabajas", async () => {
+  // Jueves 17/12/2026 a las 07:00. Descanso por defecto: domingo y lunes. Vacaciones el 22/12.
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T07:00:00", datos: {
+    uberCambioMiTurnoInicio: "09:00", uberCambioDiasNoTrabajados: [0, 1],
+    uberCambioDiasPersonales: [{ fecha: "2026-12-22", tipo: "vacacion" }],
+  } });
+  const r = await page.evaluate(() => calcularAvisosFichar(new Date()).map((n) => {
+    const d = new Date(n.schedule.at);
+    return fechaLocalStr(d) + " " + [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":");
+  }));
+  assert.equal(r[0], "2026-12-17 08:39:40");
+  assert.ok(r.includes("2026-12-18 08:39:40") && r.includes("2026-12-19 08:39:40"));
+  assert.ok(!r.some((x) => x.startsWith("2026-12-20") || x.startsWith("2026-12-21")), "domingo/lunes no");
+  assert.ok(!r.some((x) => x.startsWith("2026-12-22")), "vacaciones no");
+  const cero = await page.evaluate(() => { localStorage.setItem("uberCambioAvisoFicharMin", "0"); return calcularAvisosFichar(new Date()).length; });
+  assert.equal(cero, 0);
   await ctx.close();
 });

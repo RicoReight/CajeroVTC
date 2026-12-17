@@ -101,9 +101,9 @@ function saveDiaReset(){safeStorage.set("uberCambioDiaReset",String(diaReset))}
 function saveUltimoResetPropinas(){safeStorage.set("uberCambioUltimoResetPropinas",ultimoResetPropinas||"")}
 function saveStats(){safeStorage.set("uberCambioStats",JSON.stringify(statsOps))}
 function saveResetSkip(){safeStorage.set("uberCambioResetSkip",String(resetSkip))}
-function saveDiasNoTrabajados(){safeStorage.set("uberCambioDiasNoTrabajados",JSON.stringify(diasNoTrabajados))}
-function saveFestivos(){safeStorage.set("uberCambioFestivos",JSON.stringify(festivos));try{programarAvisosFestivos()}catch(e){};try{actualizarBotonCochePrincipal()}catch(e){}}
-function saveDiasPersonales(){safeStorage.set("uberCambioDiasPersonales",JSON.stringify(diasPersonales))}
+function saveDiasNoTrabajados(){safeStorage.set("uberCambioDiasNoTrabajados",JSON.stringify(diasNoTrabajados));if(typeof programarAvisosFichar==="function")programarAvisosFichar()}
+function saveFestivos(){safeStorage.set("uberCambioFestivos",JSON.stringify(festivos));try{programarAvisosFestivos()}catch(e){};try{actualizarBotonCochePrincipal()}catch(e){};if(typeof programarAvisosFichar==="function")programarAvisosFichar()}
+function saveDiasPersonales(){safeStorage.set("uberCambioDiasPersonales",JSON.stringify(diasPersonales));if(typeof programarAvisosFichar==="function")programarAvisosFichar()}
 function saveVacacionesAsignados(){safeStorage.set("uberCambioVacacionesAsignadas",JSON.stringify(diasVacacionesAsignados))}
 function saveHistorialOps(h){safeStorage.set("uberCambioHistorialOps",JSON.stringify(h))}
 function saveCambios(c){safeStorage.set("uberCambioCambios",JSON.stringify(c))}

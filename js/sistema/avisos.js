@@ -184,6 +184,48 @@ async function programarAvisosDeposito(){
   } catch(e){}
 }
 
+/* ---- Aviso para fichar: X min antes de tu hora de empezar, solo los días que trabajas ----
+   Se programan los próximos 14 días (ids 710000-710013). Se recalcula al abrir la app y al
+   cambiar el turno, los días personales/vacaciones/empresa o los festivos. */
+const ID_AVISO_FICHAR = 710000;
+const AVISO_FICHAR_ANTES_SEG = 20;   // el aviso salta 20 s antes de poder fichar (08:39:40 para fichar a las 08:40)
+function minutosAvisoFichar() { const v = parseInt(safeStorage.get("uberCambioAvisoFicharMin")); return isNaN(v) ? 20 : v; }
+
+function calcularAvisosFichar(desde) {
+  const lista = [];
+  const minAntes = minutosAvisoFichar();
+  if (minAntes <= 0) return lista;
+  const turno = (typeof cargarMiTurnoEmpresa === 'function' ? cargarMiTurnoEmpresa() : "09:00") || "09:00";
+  const [th, tm] = turno.split(":").map(Number);
+  for (let d = 0; d < 14; d++) {
+    const dia = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate() + d);
+    const fecha = fechaLocalStr(dia);
+    if (typeof tipoDiaLibre === 'function' && tipoDiaLibre(fecha)) continue;   // descanso, festivo, vacaciones, empresa
+    // Hora a partir de la que se puede fichar (p. ej. 08:40) y aviso 20 s antes (08:39:40)
+    const horaFichar = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), th || 0, (tm || 0) - minAntes, 0);
+    const cuando = new Date(horaFichar.getTime() - AVISO_FICHAR_ANTES_SEG * 1000);
+    if (cuando.getTime() <= desde.getTime()) continue;
+    if (d === 0 && typeof cocheActual !== 'undefined' && cocheActual) continue;  // hoy ya estás trabajando
+    const hhmm = String(horaFichar.getHours()).padStart(2, "0") + ":" + String(horaFichar.getMinutes()).padStart(2, "0");
+    lista.push({ id: ID_AVISO_FICHAR + d, title: "🕘 Hora de fichar", body: `Ficha a las ${hhmm}. Empiezas a las ${turno}.`, channelId: 'recordatorios-alta', schedule: { at: cuando, allowWhileIdle: true } });
+  }
+  return lista;
+}
+
+async function programarAvisosFichar(){
+  const Cap = window.Capacitor; if(!Cap || !Cap.Plugins || !Cap.Plugins.LocalNotifications) return;
+  const LN = Cap.Plugins.LocalNotifications;
+  try {
+    const perm = await LN.checkPermissions(); if(perm.display !== 'granted') return;
+    await crearCanalRecordatorios();
+    const pending = await LN.getPending();
+    const aBorrar = pending.notifications.filter(n => n.id >= ID_AVISO_FICHAR && n.id < ID_AVISO_FICHAR + 100);
+    if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
+    const lista = calcularAvisosFichar(new Date());
+    if(lista.length) await LN.schedule({ notifications: lista });
+  } catch(e){ console.warn("Error programando avisos de fichar", e); }
+}
+
 async function checkFestivosCaducidad(){
   const hoy = fechaLocalStr(); if(safeStorage.get("uberCambioUltimoAvisoFestivos") === hoy) return;
   const urgentes = festivos.filter(f => { if(!f.trabajado || f.solicitado || f.sacrificado) return false; const d = diasHastaCaducar(f); return d >= 0 && d <= 15; });

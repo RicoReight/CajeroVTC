@@ -130,7 +130,7 @@ function renderResetPanel(){
       boxCoche.style.cssText = "margin-top:16px; margin-bottom:16px; padding:14px; background:#1e293b; border-radius:12px; border:1px solid #334155";
       btnSaltar.parentNode.insertBefore(boxCoche, btnSaltar.nextSibling);
     }
-    if(!(document.activeElement && ["inputHoraJornadaReset","inputAvisoFinJornada","inputInicioTurno","inputMiFlota"].includes(document.activeElement.id))){
+    if(!(document.activeElement && ["inputHoraJornadaReset","inputAvisoFinJornada","inputInicioTurno","inputMiFlota","inputAvisoFichar"].includes(document.activeElement.id))){
       const cocheSel = (typeof cocheActual !== "undefined" && cocheActual) ? cocheActual : "Ninguno";
       const horaSel = (typeof horaFinJornada !== "undefined") ? horaFinJornada : "18:00";
       
@@ -151,6 +151,11 @@ function renderResetPanel(){
               <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-bottom:4px">FLOTA</div>
               <input type="text" id="inputMiFlota" value="${(typeof cargarMiFlotaEmpresa === 'function' ? escapeHtmlEmpresa(cargarMiFlotaEmpresa()) : 'Cupra')}" placeholder="Cupra" style="width:100%;font-size:18px;font-weight:900;padding:10px;border-radius:10px;border:2px solid #475569;background:#0f172a;color:#fff;text-align:center;outline:none;box-sizing:border-box">
            </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+          <div style="flex:1;font-size:12px;color:#94a3b8;line-height:1.3">🕘 <b style="color:#fff">Aviso para fichar</b>: minutos antes de empezar (0 = sin aviso). Solo los días que trabajas.</div>
+          <input type="number" id="inputAvisoFichar" min="0" max="120" value="${(typeof minutosAvisoFichar === 'function' ? minutosAvisoFichar() : 20)}" style="width:70px;font-size:18px;font-weight:900;padding:8px;border-radius:10px;border:2px solid #475569;background:#0f172a;color:#fff;text-align:center;outline:none">
         </div>
 
         <div style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.4">Liberar coche: a esta hora el coche se libera solo y se apaga la jornada. Plegar tras: horas de jornada para el aviso y "Faltan para plegar".</div>
@@ -224,7 +229,10 @@ function guardarHoraJornadaDesdeReset(){
   const inpFlota = document.getElementById("inputMiFlota");
   if(inpFlota) safeStorage.set("uberCambioMiFlota", inpFlota.value.trim());
   if (typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
+  const inpFichar = document.getElementById("inputAvisoFichar");
+  if(inpFichar && inpFichar.value !== "" && !isNaN(parseInt(inpFichar.value))) safeStorage.set("uberCambioAvisoFicharMin", String(Math.max(0, parseInt(inpFichar.value))));
   if (typeof programarAvisosNativosJornada === 'function') programarAvisosNativosJornada();
+  if (typeof programarAvisosFichar === 'function') programarAvisosFichar();
   
   mostrarToast("⏰ Horas de jornada guardadas");
 }

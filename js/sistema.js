@@ -65,6 +65,7 @@ async function init(){
   setTimeout(() => { programarAvisosFestivos(); }, 2000);
   setTimeout(() => { programarAvisosResetPropinas(); }, 2200);
   setTimeout(() => { programarAvisosDeposito(); }, 2400);
+  setTimeout(() => { programarAvisosFichar(); }, 2600);
   setTimeout(() => { asegurarAlarmasExactas(); }, 1000);
   setTimeout(() => { try{ if(archivarAniosAntiguos()) renderDiasTrabajo(); }catch(e){} }, 2600);
   

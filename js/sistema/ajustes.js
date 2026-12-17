@@ -130,25 +130,37 @@ function renderResetPanel(){
       boxCoche.style.cssText = "margin-top:16px; margin-bottom:16px; padding:14px; background:#1e293b; border-radius:12px; border:1px solid #334155";
       btnSaltar.parentNode.insertBefore(boxCoche, btnSaltar.nextSibling);
     }
-    if(!(document.activeElement && document.activeElement.id === "inputHoraJornadaReset") && !(document.activeElement && document.activeElement.id === "inputAvisoFinJornada")){
+    if(!(document.activeElement && ["inputHoraJornadaReset","inputAvisoFinJornada","inputInicioTurno","inputMiFlota"].includes(document.activeElement.id))){
       const cocheSel = (typeof cocheActual !== "undefined" && cocheActual) ? cocheActual : "Ninguno";
       const horaSel = (typeof horaFinJornada !== "undefined") ? horaFinJornada : "18:00";
       
       // 👇 NUEVO DISEÑO CON LOS DOS CAMPOS DE HORA 👇
       boxCoche.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div style="font-size:13px;color:#38bdf8;font-weight:900;letter-spacing:1px">🚗 FIN DE JORNADA (COCHE)</div>
+          <div style="font-size:13px;color:#38bdf8;font-weight:900;letter-spacing:1px">🚗 TURNO Y FIN DE JORNADA</div>
           <div style="font-size:11px;color:#64748b;font-weight:700">Coche actual: <b style="color:#fff">${cocheSel}</b></div>
         </div>
-        <div style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4">A esta hora, el coche se liberará solo y te avisará cuando lleves un tiempo trabajando.</div>
-        
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4">Si te cambian el turno, cambia aquí la hora de empezar (se usa en la tarjeta y al leer los comunicados de la empresa).</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+           <div>
+              <div style="font-size:11px;color:#4ade80;font-weight:800;margin-bottom:4px">EMPIEZO A LAS</div>
+              <input type="time" id="inputInicioTurno" value="${(typeof cargarMiTurnoEmpresa === 'function' ? cargarMiTurnoEmpresa() : '09:00')}" style="width:100%;font-size:20px;font-weight:900;padding:10px;border-radius:10px;border:2px solid #16a34a;background:#0f172a;color:#4ade80;text-align:center;outline:none;box-sizing:border-box">
+           </div>
+           <div>
+              <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-bottom:4px">FLOTA</div>
+              <input type="text" id="inputMiFlota" value="${(typeof cargarMiFlotaEmpresa === 'function' ? escapeHtmlEmpresa(cargarMiFlotaEmpresa()) : 'Cupra')}" placeholder="Cupra" style="width:100%;font-size:18px;font-weight:900;padding:10px;border-radius:10px;border:2px solid #475569;background:#0f172a;color:#fff;text-align:center;outline:none;box-sizing:border-box">
+           </div>
+        </div>
+
+        <div style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.4">Liberar coche: a esta hora el coche se libera solo y se apaga la jornada. Plegar tras: horas de jornada para el aviso y "Faltan para plegar".</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
            <div>
               <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:4px">LIBERAR COCHE</div>
               <input type="time" id="inputHoraJornadaReset" value="${horaSel}" style="width:100%;font-size:20px;font-weight:900;padding:10px;border-radius:10px;border:2px solid #0891b2;background:#0f172a;color:#22d3ee;text-align:center;outline:none;font-family:monospace;box-sizing:border-box">
            </div>
            <div>
-              <div style="font-size:11px;color:#f59e0b;font-weight:800;margin-bottom:4px">AVISO JORNADA</div>
+              <div style="font-size:11px;color:#f59e0b;font-weight:800;margin-bottom:4px">PLEGAR TRAS (h:mm)</div>
               <input type="time" id="inputAvisoFinJornada" value="${safeStorage.get("uberCambioAvisoFinJornada") || '06:30'}" style="width:100%;font-size:20px;font-weight:900;padding:10px;border-radius:10px;border:2px solid #d97706;background:#0f172a;color:#fbbf24;text-align:center;outline:none;font-family:monospace;box-sizing:border-box">
            </div>
         </div>
@@ -206,6 +218,13 @@ function guardarHoraJornadaDesdeReset(){
   if(inpAviso && /^\d{2}:\d{2}$/.test(inpAviso.value)) {
     safeStorage.set("uberCambioAvisoFinJornada", inpAviso.value);
   }
+
+  const inpTurno = document.getElementById("inputInicioTurno");
+  if(inpTurno && /^\d{2}:\d{2}$/.test(inpTurno.value)) safeStorage.set("uberCambioMiTurnoInicio", inpTurno.value);
+  const inpFlota = document.getElementById("inputMiFlota");
+  if(inpFlota) safeStorage.set("uberCambioMiFlota", inpFlota.value.trim());
+  if (typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
+  if (typeof programarAvisosNativosJornada === 'function') programarAvisosNativosJornada();
   
   mostrarToast("⏰ Horas de jornada guardadas");
 }

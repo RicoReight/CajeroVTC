@@ -487,3 +487,18 @@ test("sin coche la tarjeta dice en qué punto del día estás", async () => {
   assert.match(await tarjeta(page), /Jornada terminada/);
   await ctx.close();
 });
+
+test("la hora de empezar el turno se cambia en la configuración y la usa la tarjeta", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T08:30:00" });
+  const r = await page.evaluate(() => {
+    renderResetPanel();
+    document.getElementById("inputInicioTurno").value = "07:00";
+    document.getElementById("inputMiFlota").value = "Cupra";
+    guardarHoraJornadaDesdeReset();
+    return [cargarMiTurnoEmpresa(), cargarMiFlotaEmpresa()];
+  });
+  assert.deepEqual(r, ["07:00", "Cupra"]);
+  await avanzar(page, 1);
+  assert.match(await tarjeta(page), /Esperando asignación de coche/);
+  await ctx.close();
+});

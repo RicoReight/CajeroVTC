@@ -106,8 +106,17 @@ async function init(){
   setTimeout(() => { try { precalentarOCR(); } catch(e){} }, 800);
 
   // 👇 OCULTAR SPLASH
-  updateSplash("¡Listo!");
-  // Damos medio segundo extra para que el usuario lea "¡Listo!" y no sea un parpadeo
+  // Si la app se ha actualizado desde la última vez que se abrió, lo decimos en la pantalla de carga
+  let msListo = 500;
+  try {
+    const vistaAntes = parseInt(safeStorage.get("uberCambioUltimaVersionVista")) || 0;
+    if (typeof APP_VERSION !== 'undefined') {
+      if (vistaAntes && APP_VERSION > vistaAntes) { updateSplash("✅ Actualizado a v" + APP_VERSION, 100); msListo = 1500; }
+      else updateSplash("¡Listo!");
+      safeStorage.set("uberCambioUltimaVersionVista", String(APP_VERSION));
+    } else updateSplash("¡Listo!");
+  } catch(e) { updateSplash("¡Listo!"); }
+  // Damos un momento para que se lea el mensaje y no sea un parpadeo
   setTimeout(() => {
     const s = document.getElementById("splash");
     if(s){ 
@@ -115,7 +124,7 @@ async function init(){
       document.body.classList.remove("splash-active"); 
       setTimeout(()=>{ if(s.parentNode) s.parentNode.removeChild(s); },500); 
     }
-  }, 500);
+  }, msListo);
 }
 
 /* ==================== ARRANQUE ==================== */

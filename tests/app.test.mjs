@@ -502,3 +502,14 @@ test("la hora de empezar el turno se cambia en la configuración y la usa la tar
   assert.match(await tarjeta(page), /Esperando asignación de coche/);
   await ctx.close();
 });
+
+test("al abrir tras una actualización, la pantalla de carga dice 'Actualizado a vNNN'", async () => {
+  const v = Number(fs.readFileSync(path.join(RAIZ, "js/version.js"), "utf8").match(/APP_VERSION\s*=\s*(\d+)/)[1]);
+  const { page, ctx } = await abrirApp(URL_APP, { datos: { uberCambioUltimaVersionVista: String(v - 3) } });
+  const txt = await page.evaluate(() => (document.querySelector(".splash-sub") || {}).textContent || "");
+  assert.match(txt, new RegExp("Actualizado a v" + v));
+  assert.equal(await page.evaluate(() => localStorage.getItem("uberCambioUltimaVersionVista")), String(v));
+  await page.reload(); await page.clock.runFor(1500);
+  assert.doesNotMatch(await page.evaluate(() => (document.querySelector(".splash-sub") || {}).textContent || ""), /Actualizado/);
+  await ctx.close();
+});

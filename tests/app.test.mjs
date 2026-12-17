@@ -223,3 +223,27 @@ test("tarjeta, menú, historial y resumen usan el mismo tiempo", async () => {
   await ctx.close();
 });
 function formatoLocal(s) { return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; }
+
+// ---------------------------------------------------------------- Depósito manual
+test("el botón 'Añadir depósito manual' registra el depósito con sus billetes", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T18:00:00" });
+  const r = await page.evaluate(() => {
+    abrirCierrePantalla();
+    toggleDepositoManual();
+    const visible = document.getElementById("depositoManualBox").style.display === "block";
+    document.getElementById("depManualFechaTxt").value = "2026-12-11";
+    document.getElementById("depManualHoraTxt").value = "17:23";
+    document.getElementById("depManualImporte").value = "75";
+    window.__depManualCounts = { 5000: 1, 2000: 1, 500: 1 };
+    actualizarSumaDepManual();
+    const suma = document.getElementById("depManualPiezasSuma").innerText;
+    añadirDepositoManual();
+    const c = loadCierres().slice(-1)[0];
+    return { visible, suma, c: { total: c.total, manual: c.manual, usados: c.usados, dia: new Date(c.fecha).getDate() } };
+  });
+  assert.equal(r.visible, true);
+  assert.match(r.suma, /coincide/);
+  assert.deepEqual(r.c, { total: 7500, manual: true, usados: [0, 1, 1, 0, 1], dia: 11 });
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});

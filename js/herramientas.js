@@ -228,6 +228,191 @@ function renderCierreHistorico(){
   box.innerHTML=html; box.style.display="block";
 }
 
+/* ---- Depósito manual (registrar un depósito hecho fuera de la app) ----
+   Recuperado de la versión anterior (backup/app.js): se perdió al separar el código.
+   Solo añade el depósito al historial (y al aprendizaje si se indican los billetes);
+   no toca la caja ni lo pendiente. */
+function toggleDepositoManual(){
+  const box=document.getElementById("depositoManualBox");
+  if(!box)return;
+  if(box.style.display==="none"||!box.style.display){
+    box.style.display="block";
+    const hoy=new Date();
+    const y=hoy.getFullYear(),m=String(hoy.getMonth()+1).padStart(2,'0'),d=String(hoy.getDate()).padStart(2,'0');
+    const hh=String(hoy.getHours()).padStart(2,'0'),mi=String(hoy.getMinutes()).padStart(2,'0');
+    const fD=document.getElementById("depManualFecha");
+    const fT=document.getElementById("depManualFechaTxt");
+    const hD=document.getElementById("depManualHora");
+    const hT=document.getElementById("depManualHoraTxt");
+    if(fD && !fD.value){ fD.value = y+"-"+m+"-"+d; }
+    if(fT && !fT.value){ fT.value = fD && fD.value ? fD.value : (y+"-"+m+"-"+d); }
+    if(hD && !hD.value){ hD.value = hh+":"+mi; }
+    if(hT && !hT.value){ hT.value = hD && hD.value ? hD.value : (hh+":"+mi); }
+    window.__depManualCounts = {};
+    renderDepManualPiezas();
+  } else {
+    box.style.display="none";
+  }
+}
+
+function renderDepManualPiezas(){
+  const cont=document.getElementById("depManualPiezasLista");
+  if(!cont)return;
+  const bills = denominations.filter(d => d.type === "bill");
+  if(!window.__depManualCounts) window.__depManualCounts = {};
+  let html="";
+
+  bills.forEach(d=>{
+    const idx = denominations.findIndex(x => x.c === d.c);
+    const n = window.__depManualCounts[d.c] || 0;
+    const stockAct = stock[idx] || 0;
+    const reserva = reservaMinima[d.c] || 0;
+    const gc = "bill-graphic " + d.class;
+
+    let infoLimite="", colorLimite="#94a3b8", bloquearMas=false;
+
+    if(reserva > 0){
+      const maxRemove = Math.max(0, stockAct - reserva);
+      if(maxRemove === 0){
+        infoLimite = "Tienes " + stockAct + " · <b style='color:#f87171'>reserva " + reserva + " ya alcanzada</b>";
+        colorLimite = "#fca5a5";
+        bloquearMas = true;
+      } else if(n >= maxRemove){
+        infoLimite = "Tienes " + stockAct + " · <b style='color:#f87171'>máx " + maxRemove + " (reserva " + reserva + ")</b>";
+        colorLimite = "#fca5a5";
+        bloquearMas = true;
+      } else {
+        infoLimite = "Tienes " + stockAct + " · puedes sacar <b style='color:#fca5a5'>" + maxRemove + "</b> (reserva " + reserva + ")";
+      }
+    } else {
+      infoLimite = "Tienes " + stockAct + " · sin reserva";
+    }
+
+    html+="<div style='display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #1e293b'>";
+    html+="<div class='"+gc+"' style='flex-shrink:0;font-size:12px'>"+d.short+"</div>";
+    html+="<div style='flex:1;min-width:0'>";
+    html+="<div style='font-size:14px;color:#fff;font-weight:800'>"+d.n+"</div>";
+    html+="<div style='font-size:13px;color:"+colorLimite+";margin-top:3px;line-height:1.4;font-weight:600'>"+infoLimite+"</div>";
+    html+="</div>";
+    html+="<div style='display:flex;align-items:center;gap:6px;flex-shrink:0'>";
+    html+="<button type='button' onclick='ajustarDepManual("+d.c+",-1)' style='width:36px;height:36px;padding:0;background:#334155;color:#fff;border:none;border-radius:8px;font-size:20px;font-weight:800;cursor:pointer'>−</button>";
+    const numColor = n>0 ? (bloquearMas ? "#f87171" : "#4ade80") : "#475569";
+    html+="<div style='width:40px;text-align:center;font-size:18px;font-weight:900;color:"+numColor+"'>"+n+"</div>";
+    const masStyle = bloquearMas
+      ? "width:36px;height:36px;padding:0;background:#1e293b;color:#475569;border:none;border-radius:8px;font-size:20px;font-weight:800;cursor:not-allowed;opacity:0.4"
+      : "width:36px;height:36px;padding:0;background:#334155;color:#fff;border:none;border-radius:8px;font-size:20px;font-weight:800;cursor:pointer";
+    const masOnclick = bloquearMas ? "" : "onclick='ajustarDepManual("+d.c+",1)'";
+    html+="<button type='button' "+masOnclick+" style='"+masStyle+"'>+</button>";
+    html+="</div></div>";
+  });
+  cont.innerHTML=html;
+  actualizarSumaDepManual();
+}
+
+function ajustarDepManual(c, delta){
+  const idx = denominations.findIndex(x => x.c === c);
+  const stockAct = stock[idx] || 0;
+  const reserva = reservaMinima[c] || 0;
+  if(!window.__depManualCounts) window.__depManualCounts = {};
+  const n = window.__depManualCounts[c] || 0;
+
+  if(delta > 0 && reserva > 0){
+    const maxRemove = Math.max(0, stockAct - reserva);
+    if(n >= maxRemove){
+      mostrarToast("⚠️ Reserva mínima alcanzada (" + reserva + ")");
+      return;
+    }
+  }
+
+  window.__depManualCounts[c] = Math.max(0, n + delta);
+  renderDepManualPiezas();
+}
+
+function actualizarSumaDepManual(){
+  const counts = window.__depManualCounts || {};
+  let suma = 0;
+  Object.keys(counts).forEach(k => {
+    suma += parseInt(k) * (counts[k] || 0);
+  });
+  const el = document.getElementById("depManualPiezasSuma");
+  if(!el) return;
+  const imp = Math.round((parseFloat(document.getElementById("depManualImporte")?.value.replace(',','.'))||0)*100);
+  if(suma === 0){
+    el.innerHTML = "<span style='color:#64748b;font-size:14px;font-weight:700'>Sin piezas · se guardará solo el importe en el historial</span>";
+  } else if(imp > 0 && suma === imp){
+    el.innerHTML = "<span style='color:#4ade80;font-size:14px;font-weight:800'>✅ Suma de piezas: "+moneyText(suma)+" (coincide con el importe)</span>";
+  } else if(imp > 0){
+    el.innerHTML = "<span style='color:#fbbf24;font-size:14px;font-weight:800'>⚠️ Suma de piezas: "+moneyText(suma)+" · Importe: "+moneyText(imp)+" (no coincide, se ignorará el aprendizaje)</span>";
+  } else {
+    el.innerHTML = "<span style='color:#38bdf8;font-size:14px;font-weight:800'>Suma de piezas: "+moneyText(suma)+"</span>";
+  }
+}
+
+function añadirDepositoManual(){
+  let fs = (document.getElementById("depManualFechaTxt")?.value || "").trim();
+  if(!fs) fs = document.getElementById("depManualFecha")?.value || "";
+  let hs = (document.getElementById("depManualHoraTxt")?.value || "").trim();
+  if(!hs) hs = document.getElementById("depManualHora")?.value || "";
+
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fs)){ alert("Fecha inválida. Usa formato AAAA-MM-DD (ej: 2026-10-02)."); return; }
+  if(!/^\d{2}:\d{2}$/.test(hs)){ alert("Hora inválida. Usa formato HH:MM (ej: 14:30)."); return; }
+
+  const is=document.getElementById("depManualImporte").value;
+  const imp=Math.round((parseFloat(is.replace(',','.'))||0)*100);
+  if(imp<=0){alert("Escribe un importe válido.");return}
+
+  const [y,m,d]=fs.split("-").map(x=>parseInt(x));
+  const [hh,mi]=hs.split(":").map(x=>parseInt(x));
+  const fc=new Date(y,m-1,d,hh,mi,0);
+
+  const counts = window.__depManualCounts || {};
+  const piezas = [];
+  let sumaPiezas = 0;
+  Object.keys(counts).forEach(k => {
+    const c = parseInt(k);
+    const n = counts[k] || 0;
+    piezas.push({c, n});
+    sumaPiezas += c * n;
+  });
+  const tienePiezas = sumaPiezas>0 && sumaPiezas===imp;
+
+  const usados = [0,0,0,0,0];
+  if(tienePiezas){
+    piezas.forEach(p=>{
+      const i = denominations.findIndex(x => x.c === p.c);
+      if(i >= 0 && i < 5) usados[i] = p.n;
+    });
+  }
+
+  const cierres=loadCierres();
+  cierres.push({fecha:fc.toISOString(),total:imp,manual:true,usados:usados});
+  saveCierres(cierres);
+  renderCierreHistorico();
+
+  if(tienePiezas){
+    piezas.forEach(p=>{
+      const idx=denominations.findIndex(d=>d.c===p.c);
+      if(idx>=0 && p.n>0){
+        statsOps.deposited[idx]+=p.n;
+      }
+    });
+    saveStats();
+  }
+
+  document.getElementById("depManualImporte").value="";
+  window.__depManualCounts = {};
+  const box=document.getElementById("depositoManualBox");
+  if(box)box.style.display="none";
+
+  if(tienePiezas){
+    alert("✅ Depósito manual añadido:\n"+moneyText(imp)+"\n\nY contado para el aprendizaje.");
+  } else {
+    alert("✅ Depósito manual añadido:\n"+moneyText(imp));
+  }
+
+  programarAvisosDeposito();
+}
+
 function verDetalleDeposito(idx){
   const cierres = loadCierres();
   const c = cierres[idx];

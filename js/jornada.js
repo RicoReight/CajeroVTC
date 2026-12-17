@@ -16,20 +16,7 @@ let segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + fecha
 // Variables para los avisos de 6h y 30m
 let tiempoInicioTramoContinuo = parseInt(safeStorage.get("uberCambioTramoContinuoStart")) || Date.now();
 
-// Descanso obligatorio: 30 min tras 6 h de trabajo efectivo (Libre + Ocupado).
-const DESCANSO_MINIMO_SEG = 30 * 60;
-const DESCANSO_TOLERANCIA_SEG = 30;   // salir unos segundos antes de los 30 min también vale
-// Descanso acumulado desde el último descanso completo (se puede partir en varios tramos)
-function descansoBaseHoy() {
-  return parseInt(safeStorage.get("uberCambioDescansoTrasUltimoCompleto_" + fechaLocalStr())) || 0;
-}
-function descansoAcumuladoSeg(segsTramoActual) {
-  return Math.max(0, segundosDescansoHoy + (segsTramoActual || 0) - descansoBaseHoy());
-}
-// Tiempo efectivo que llevabas al acabar el último descanso válido de hoy (0 si no has descansado).
-function efectivoAlUltimoDescanso() {
-  return parseInt(safeStorage.get("uberCambioEfectivoTrasDescanso_" + fechaLocalStr())) || 0;
-}
+// (Las cuentas de tiempo y las constantes del descanso están en jornada-tiempo.js)
 let notificado6h = safeStorage.get("uberCambioNotificado6h") === "1";
 let notificadoDescanso30m = safeStorage.get("uberCambioNotificadoDescanso30m") === "1";
 
@@ -105,14 +92,8 @@ function abrirMenuEstado() {
     document.body.appendChild(drawer);
   }
 
-  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
-  const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-  
-  if (estadoApp === 'libre') sLibre += segsActuales;
-  if (estadoApp === 'ocupado') sOcupado += segsActuales;
-  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-  if (estadoApp === 'descanso') sDescanso += segsActuales;
-  if (estadoApp === 'fuera') sFuera += segsActuales;
+  const T = tiemposHoy();
+  let sLibre = T.libre, sOcupado = T.ocupado, sIncidencia = T.incidencia, sDescanso = T.descanso, sFuera = T.fuera;
 
   const formatT = (totalSegs) => {
     const h = Math.floor(totalSegs / 3600);
@@ -279,26 +260,12 @@ async function programarAvisosNativosJornada() {
     if(estadoApp !== 'libre' && estadoApp !== 'ocupado') return;
 
     const ahora = Date.now();
-    const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
-    
-    let sLibre = segundosLibreHoy;
-    let sOcupado = segundosOcupadoHoy;
-    let sIncidencia = segundosIncidenciaHoy;
-    let sFuera = segundosFueraHoy;
-    
-    if (estadoApp === 'libre') sLibre += segsActuales;
-    if (estadoApp === 'ocupado') sOcupado += segsActuales;
-    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-    if (estadoApp === 'fuera') sFuera += segsActuales;
-    
-    const tiempoEfectivoHoy = sLibre + sOcupado;
-    const tiempoTotalJornada = tiempoEfectivoHoy + sIncidencia + sFuera;
+    const T = tiemposHoy();
 
     const notificacionesAProgramar = [];
 
     // --- A) AVISO DE 6 HORAS (15 min antes = 5h 45m) ---
-    const objetivo6h = 20700; 
-    const restante6h = objetivo6h - (tiempoEfectivoHoy - efectivoAlUltimoDescanso());
+    const restante6h = restanteParaDescanso(T) - AVISO_DESCANSO_ANTES_SEG;
     
     if (restante6h > 0 && !notificado6h) {
       notificacionesAProgramar.push({
@@ -312,12 +279,8 @@ async function programarAvisosNativosJornada() {
     }
 
     // --- B) AVISO DE FIN DE JORNADA ---
-    const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
-    const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
-    const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
-    
     // Aviso 15 min antes de la hora de plegar configurada
-    const restanteFin = (segundosAvisoFin - 15 * 60) - tiempoTotalJornada;
+    const restanteFin = restanteParaPlegar(T) - AVISO_PLEGAR_ANTES_SEG;
 
     if (restanteFin > 0) {
       const enViaje = (estadoApp === 'ocupado');
@@ -436,7 +399,7 @@ function cambiarEstadoApp(nuevoEstado) {
   // Al terminar un descanso de 30 min (o más) se empieza a contar de nuevo hacia las 6 h:
   // guardamos cuánto tiempo efectivo (Libre + Ocupado) llevabas en ese momento.
   // (segundosDescansoHoy ya incluye este tramo; los tramos cortos se van sumando)
-  if (estadoApp === 'descanso' && nuevoEstado !== 'descanso' && descansoAcumuladoSeg(0) >= DESCANSO_MINIMO_SEG - DESCANSO_TOLERANCIA_SEG) {
+  if (estadoApp === 'descanso' && nuevoEstado !== 'descanso' && descansoCompletoAlSalir()) {
     safeStorage.set("uberCambioEfectivoTrasDescanso_" + hoy, String(segundosLibreHoy + segundosOcupadoHoy));
     safeStorage.set("uberCambioDescansoTrasUltimoCompleto_" + hoy, String(segundosDescansoHoy));
     if (typeof mostrarToast === 'function') mostrarToast("✅ Descanso hecho: la cuenta de 6 h vuelve a empezar");
@@ -528,14 +491,8 @@ function renderResumenJornada() {
   const kms = calcularKmsTotales(hoy);
   const viajes = contarViajesDia(hoy);
   
-  let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
-  const segsActuales = Math.floor((Date.now() - tiempoInicioEstado) / 1000);
-  
-  if (estadoApp === 'libre') sLibre += segsActuales;
-  if (estadoApp === 'ocupado') sOcupado += segsActuales;
-  if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-  if (estadoApp === 'descanso') sDescanso += segsActuales;
-  if (estadoApp === 'fuera') sFuera += segsActuales;
+  const T = tiemposHoy();
+  let sLibre = T.libre, sOcupado = T.ocupado, sIncidencia = T.incidencia, sDescanso = T.descanso, sFuera = T.fuera;
 
   const formatTime = (totalSegs) => {
     const h = Math.floor(totalSegs / 3600);
@@ -589,10 +546,8 @@ function obtenerBotonEstadoHTML() {
   let crono = "00:00";
   const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);
   
-  // 👇 SOLO LEEMOS. NO MODIFICAMOS LA VARIABLE GLOBAL AQUÍ. 👇
-  let tInicio = parseInt(safeStorage.get("uberCambioTiempoInicioEstado")) || Date.now();
-  const ahora = Date.now();
-  const segsActuales = Math.max(0, Math.floor((ahora - tInicio) / 1000));
+  const T = tiemposHoy();
+  const segsActuales = T.tramo;
   
   if (estadoApp !== 'offline' && tieneCoche) {
     const h = Math.floor(segsActuales / 3600).toString().padStart(2, '0');
@@ -607,14 +562,8 @@ function obtenerBotonEstadoHTML() {
   // Si estamos en descanso, calculamos la cuenta atrás
   {
     // Cálculo normal (también en Descanso: así "Faltan para plegar" sigue saliendo)
-    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
-    if (estadoApp === 'libre') sLibre += segsActuales;
-    if (estadoApp === 'ocupado') sOcupado += segsActuales;
-    if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-    if (estadoApp === 'fuera') sFuera += segsActuales;
-
-    const tiempoEfectivoHoy = sLibre + sOcupado;
-    const totalJornadaHoy = tiempoEfectivoHoy + sIncidencia + sFuera;
+    const tiempoEfectivoHoy = T.efectivo;
+    const totalJornadaHoy = T.total;
 
     if (tiempoEfectivoHoy === 0 && totalJornadaHoy === 0) {
       let esFestivoHoy = false;
@@ -626,17 +575,11 @@ function obtenerBotonEstadoHTML() {
       txtDescanso = esFestivoHoy ? "Festivo" : "Libre";
       txtFin = esFestivoHoy ? "Festivo" : "Libre";
     } else {
-      const restante6h = (6 * 3600) - (tiempoEfectivoHoy - efectivoAlUltimoDescanso());
-      if (restante6h > 0) txtDescanso = `${Math.floor(restante6h / 3600)}h ${Math.floor((restante6h % 3600) / 60)}m`;
-      else txtDescanso = "Completado";
+      const restante6h = restanteParaDescanso(T);
+      txtDescanso = restante6h > 0 ? formatoHM(restante6h) : "Completado";
 
-      const horaAvisoStr = safeStorage.get("uberCambioAvisoFinJornada") || "06:30";
-      const [hhAviso, mmAviso] = horaAvisoStr.split(":").map(Number);
-      const segundosAvisoFin = (hhAviso * 3600) + (mmAviso * 60);
-      
-      const restanteFin = segundosAvisoFin - totalJornadaHoy;
-      if (restanteFin > 0) txtFin = `${Math.floor(restanteFin / 3600)}h ${Math.floor((restanteFin % 3600) / 60)}m`;
-      else txtFin = "Finalizado";
+      const restanteFin = restanteParaPlegar(T);
+      txtFin = restanteFin > 0 ? formatoHM(restanteFin) : "Finalizado";
 
       // Con la jornada terminada ya no tiene sentido contar para el descanso
       if (restanteFin <= 0) txtDescanso = "Finalizado";
@@ -644,7 +587,7 @@ function obtenerBotonEstadoHTML() {
   }
   if (estadoApp === 'descanso') {
     // Cuenta atrás del descanso, sumando los tramos que ya hayas hecho
-    const restanteDescanso = DESCANSO_MINIMO_SEG - descansoAcumuladoSeg(segsActuales);
+    const restanteDescanso = restanteDescansoEnCurso();
     txtDescanso = restanteDescanso > DESCANSO_TOLERANCIA_SEG ? `Te quedan ${Math.ceil(restanteDescanso / 60)}min` : "Completado";
   }
 
@@ -739,19 +682,10 @@ function guardarJornadaEnHistorial(fechaObjetivo = null) {
     const hoy = fechaLocalStr();
     const fechaCalculo = fechaObjetivo || hoy; 
     
-    const ahora = Date.now();
-    const segsActuales = Math.floor((ahora - tiempoInicioEstado) / 1000);
-    const sumarTiempoVivo = (fechaCalculo === hoy);
-
-    let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sDescanso = segundosDescansoHoy, sFuera = segundosFueraHoy;
-    
-    if (sumarTiempoVivo) {
-      if (estadoApp === 'libre') sLibre += segsActuales;
-      if (estadoApp === 'ocupado') sOcupado += segsActuales;
-      if (estadoApp === 'incidencia') sIncidencia += segsActuales;
-      if (estadoApp === 'descanso') sDescanso += segsActuales;
-      if (estadoApp === 'fuera') sFuera += segsActuales;
-    }
+    // Hoy: con el tramo en curso. Otro día (p. ej. al cambiar de día): lo guardado.
+    const T = (fechaCalculo === hoy) ? tiemposHoy()
+      : { libre: segundosLibreHoy, ocupado: segundosOcupadoHoy, incidencia: segundosIncidenciaHoy, descanso: segundosDescansoHoy, fuera: segundosFueraHoy };
+    let sLibre = T.libre, sOcupado = T.ocupado, sIncidencia = T.incidencia, sDescanso = T.descanso, sFuera = T.fuera;
 
     // Incluye lo ya depositado ese día (las operaciones se borran al depositar)
     const tot = totalesOpsDia(fechaCalculo);
@@ -799,11 +733,8 @@ function guardarJornadaEnHistorial(fechaObjetivo = null) {
 function mostrarResumenFinJornada() {
   guardarJornadaEnHistorial();
   const hoy = fechaLocalStr();
-  let sLibre = parseInt(safeStorage.get("uberCambioTiempoLibre_" + hoy)) || segundosLibreHoy || 0;
-  let sOcupado = parseInt(safeStorage.get("uberCambioTiempoOcupado_" + hoy)) || segundosOcupadoHoy || 0;
-  let sIncidencia = parseInt(safeStorage.get("uberCambioTiempoIncidencia_" + hoy)) || segundosIncidenciaHoy || 0;
-  let sDescanso = parseInt(safeStorage.get("uberCambioTiempoDescanso_" + hoy)) || segundosDescansoHoy || 0;
-  let sFuera = parseInt(safeStorage.get("uberCambioTiempoFuera_" + hoy)) || segundosFueraHoy || 0;
+  const T = tiemposHoy();
+  let sLibre = T.libre, sOcupado = T.ocupado, sIncidencia = T.incidencia, sDescanso = T.descanso, sFuera = T.fuera;
 
   let efectivoHoy = 0, propinasHoy = 0;
   try { const tot = totalesOpsDia(hoy); efectivoHoy = tot.efectivo; propinasHoy = tot.propinas; } catch(e) {}

@@ -200,3 +200,26 @@ test("zonas calientes: ignora recogidas de hace más de 60 días y calibra con d
   assert.equal(zonas[0].estado, "Calibrada");
   await ctx.close();
 });
+
+// ---------------------------------------------------------------- Tiempo de jornada (jornada-tiempo.js)
+test("tarjeta, menú, historial y resumen usan el mismo tiempo", async () => {
+  const { page, ctx } = await abrirApp(URL_APP);
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('libre')`);
+  await avanzar(page, 95);
+  await page.evaluate("cambiarEstadoApp('ocupado')"); await avanzar(page, 40);
+  await page.evaluate("cambiarEstadoApp('incidencia')"); await avanzar(page, 12);
+  const r = await page.evaluate(() => {
+    const T = tiemposHoy();
+    guardarJornadaEnHistorial();
+    const h = JSON.parse(localStorage.getItem("uberCambioHistorialJornadas")).find((d) => d.fecha === fechaLocalStr());
+    abrirMenuEstado(); const menu = document.getElementById("drawerEstado").innerText; cerrarMenuEstado();
+    return { T, hTotal: h.totalJornada, menu, tarjeta: document.getElementById("widgetCochePrincipal").innerText,
+             plegar: formatoHM(restanteParaPlegar()), descanso: formatoHM(restanteParaDescanso()) };
+  });
+  assert.equal(r.hTotal, r.T.total);
+  assert.ok(r.menu.includes("Total Jornada:") && r.menu.includes(formatoLocal(r.T.total)), "menú: " + r.menu);
+  assert.ok(r.tarjeta.includes(r.plegar), `tarjeta sin ${r.plegar}`);
+  assert.ok(r.tarjeta.includes(r.descanso), `tarjeta sin ${r.descanso}`);
+  await ctx.close();
+});
+function formatoLocal(s) { return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; }

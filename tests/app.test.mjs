@@ -410,3 +410,32 @@ test("cambio de billetes: la recomendación que usa la hucha se aplica (no da 'n
   assert.match(alertas[0], /no cuadran/);
   await ctx.close();
 });
+
+test("el código que se ejecuta al cargar no usa nada de archivos que cargan después", async () => {
+  const acorn = await import("acorn"); const walk = await import("acorn-walk");
+  const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
+  const files = [...html.matchAll(/<script src="(js\/[^"]+)"/g)].map((m) => m[1]);
+  const declEn = {}, asts = {};
+  files.forEach((f, i) => {
+    asts[f] = acorn.parse(fs.readFileSync(path.join(RAIZ, f), "utf8"), { ecmaVersion: "latest", locations: true });
+    for (const st of asts[f].body) {
+      if (st.type === "FunctionDeclaration" || st.type === "ClassDeclaration") declEn[st.id.name] ??= i;
+      if (st.type === "VariableDeclaration") for (const d of st.declarations) if (d.id.type === "Identifier") declEn[d.id.name] ??= i;
+    }
+  });
+  const problemas = [];
+  files.forEach((f, i) => {
+    for (const st of asts[f].body) {
+      if (st.type === "FunctionDeclaration") continue;
+      const usados = new Set();
+      walk.recursive(st, null, {
+        FunctionExpression() {}, ArrowFunctionExpression() {}, FunctionDeclaration() {},
+        Identifier(n) { usados.add(n.name); },
+        MemberExpression(n, s, c) { c(n.object, s); if (n.computed) c(n.property, s); },
+        Property(n, s, c) { if (n.computed) c(n.key, s); c(n.value, s); },
+      });
+      for (const u of usados) if (declEn[u] > i) problemas.push(`${f}:${st.loc.start.line} usa ${u} de ${files[declEn[u]]}`);
+    }
+  });
+  assert.deepEqual(problemas, []);
+});

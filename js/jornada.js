@@ -655,7 +655,11 @@ function obtenerBotonEstadoHTML() {
   // en vez de los contadores se muestra qué día es.
   const diaLibre = tipoDiaLibre(hoy);
   const trabajandoHoy = (typeof cocheActual !== 'undefined' && cocheActual);
-  const filaContadores = (diaLibre && !trabajandoHoy)
+  const filaContadores = (estadoApp === 'descanso')
+    ? `      <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px;">
+        <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${txtDescanso === "Completado" ? "✅ Descanso completado" : "☕ " + txtDescanso}</span>
+      </div>`
+    : (diaLibre && !trabajandoHoy)
     ? `      <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px;">
         <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${diaLibre}</span>
       </div>`

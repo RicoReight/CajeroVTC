@@ -308,3 +308,62 @@ test("'Actualizar ahora' carga la versión nueva aunque estés en jornada", asyn
     await ctx.close();
   }
 });
+
+// ---------------------------------------------------------------- Red de seguridad general
+test("todas las pantallas y ventanas se abren sin errores", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T10:00:00" });
+  const r = await page.evaluate(async () => {
+    const fallos = [];
+    const nombres = Object.keys(window).filter((k) => /^(abrir|mostrar|render|ver)[A-ZÁÉÍÓÚ]/.test(k) && typeof window[k] === "function" && window[k].length === 0);
+    for (const n of nombres.sort()) {
+      try { const x = window[n](); if (x && x.then) await Promise.race([x, new Promise((res) => setTimeout(res, 300))]); }
+      catch (e) { fallos.push(n + ": " + e.message); }
+    }
+    // Las que necesitan datos
+    const mat = pinesLista[0].mat, hoy = fechaLocalStr();
+    for (const [n, args] of [["abrirChecklistCoche", [mat, hoy]], ["abrirDiaEmpresa", [hoy]], ["abrirReportesMatricula", [mat]]]) {
+      try { window[n](...args); } catch (e) { fallos.push(n + ": " + e.message); }
+    }
+    return { fallos, n: nombres.length };
+  });
+  assert.deepEqual(r.fallos, []);
+  assert.ok(r.n >= 55, `solo ${r.n} pantallas encontradas`);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test("ninguna función declarada en los .js se ha perdido", async () => {
+  const nombres = [];
+  for (const f of fs.readdirSync(path.join(RAIZ, "js")).filter((f) => f.endsWith(".js"))) {
+    const src = fs.readFileSync(path.join(RAIZ, "js", f), "utf8");
+    for (const m of src.matchAll(/^(?:async\s+)?function\s+([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\s*\(/gm)) nombres.push(m[1]);
+  }
+  // Funciones a las que llama el HTML (onclick=...) también tienen que existir
+  const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
+  for (const m of html.matchAll(/on(?:click|change|input)="([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\(/g)) nombres.push(m[1]);
+  // …y las de los botones que crea el JavaScript (onclick='x(' / onclick="x(" / onclick=\"x(\")
+  for (const f of fs.readdirSync(path.join(RAIZ, "js")).filter((f) => f.endsWith(".js"))) {
+    const src = fs.readFileSync(path.join(RAIZ, "js", f), "utf8");
+    for (const m of src.matchAll(/on(?:click|change|input)=\\?["'](?:event\.stopPropagation\(\);\s*)?([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\(/g)) {
+      if (!["document", "this", "event", "window", "if", "history"].includes(m[1])) nombres.push(m[1]);
+    }
+  }
+  const { page, ctx } = await abrirApp(URL_APP);
+  const faltan = await page.evaluate((ns) => [...new Set(ns)].filter((n) => typeof window[n] !== "function"), nombres);
+  assert.deepEqual(faltan, []);
+  await ctx.close();
+});
+
+test("los botones 'Resetear estadísticas' y 'Resetear todo' funcionan", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  const r = await page.evaluate(() => {
+    statsOps.operations = 42; saveStats();
+    resetEstadisticas();
+    const tras = statsOps.operations;
+    stock[0] = 3; saveStock(); resetTodo();
+    return { tras, stock0: stock[0] };
+  });
+  assert.deepEqual(r, { tras: 0, stock0: 0 });
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});

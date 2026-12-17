@@ -18,6 +18,14 @@ let tiempoInicioTramoContinuo = parseInt(safeStorage.get("uberCambioTramoContinu
 
 // Descanso obligatorio: 30 min tras 6 h de trabajo efectivo (Libre + Ocupado).
 const DESCANSO_MINIMO_SEG = 30 * 60;
+const DESCANSO_TOLERANCIA_SEG = 30;   // salir unos segundos antes de los 30 min también vale
+// Descanso acumulado desde el último descanso completo (se puede partir en varios tramos)
+function descansoBaseHoy() {
+  return parseInt(safeStorage.get("uberCambioDescansoTrasUltimoCompleto_" + fechaLocalStr())) || 0;
+}
+function descansoAcumuladoSeg(segsTramoActual) {
+  return Math.max(0, segundosDescansoHoy + (segsTramoActual || 0) - descansoBaseHoy());
+}
 // Tiempo efectivo que llevabas al acabar el último descanso válido de hoy (0 si no has descansado).
 function efectivoAlUltimoDescanso() {
   return parseInt(safeStorage.get("uberCambioEfectivoTrasDescanso_" + fechaLocalStr())) || 0;
@@ -219,7 +227,10 @@ async function programarAvisoDescanso() {
     if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
 
     // 2. Programamos el nuevo aviso a los 30 minutos exactos (30 * 60 * 1000)
-    const fechaAviso = new Date(Date.now() + (30 * 60 * 1000)); 
+    // (si ya habías descansado un rato, solo lo que falta hasta 30 min)
+    const yaDescansado = descansoAcumuladoSeg(0);
+    const faltaSeg = Math.max(60, DESCANSO_MINIMO_SEG - yaDescansado);
+    const fechaAviso = new Date(Date.now() + (faltaSeg * 1000)); 
     
     await LN.schedule({
       notifications: [{
@@ -424,8 +435,10 @@ function cambiarEstadoApp(nuevoEstado) {
 
   // Al terminar un descanso de 30 min (o más) se empieza a contar de nuevo hacia las 6 h:
   // guardamos cuánto tiempo efectivo (Libre + Ocupado) llevabas en ese momento.
-  if (estadoApp === 'descanso' && nuevoEstado !== 'descanso' && segundosTranscurridos >= DESCANSO_MINIMO_SEG) {
+  // (segundosDescansoHoy ya incluye este tramo; los tramos cortos se van sumando)
+  if (estadoApp === 'descanso' && nuevoEstado !== 'descanso' && descansoAcumuladoSeg(0) >= DESCANSO_MINIMO_SEG - DESCANSO_TOLERANCIA_SEG) {
     safeStorage.set("uberCambioEfectivoTrasDescanso_" + hoy, String(segundosLibreHoy + segundosOcupadoHoy));
+    safeStorage.set("uberCambioDescansoTrasUltimoCompleto_" + hoy, String(segundosDescansoHoy));
   }
 
   safeStorage.set("uberCambioTiempoLibre_" + hoy, segundosLibreHoy);
@@ -584,15 +597,8 @@ function obtenerBotonEstadoHTML() {
   let txtFin = "Libre";
 
   // Si estamos en descanso, calculamos la cuenta atrás
-  if (estadoApp === 'descanso') {
-    const restanteDescanso = (30 * 60) - segsActuales;
-    if (restanteDescanso > 0) {
-      txtDescanso = `Te quedan ${Math.ceil(restanteDescanso / 60)}min`;
-    } else {
-      txtDescanso = "Completado";
-    }
-  } else {
-    // Cálculo normal
+  {
+    // Cálculo normal (también en Descanso: así "Faltan para plegar" sigue saliendo)
     let sLibre = segundosLibreHoy, sOcupado = segundosOcupadoHoy, sIncidencia = segundosIncidenciaHoy, sFuera = segundosFueraHoy;
     if (estadoApp === 'libre') sLibre += segsActuales;
     if (estadoApp === 'ocupado') sOcupado += segsActuales;
@@ -627,6 +633,11 @@ function obtenerBotonEstadoHTML() {
       // Con la jornada terminada ya no tiene sentido contar para el descanso
       if (restanteFin <= 0) txtDescanso = "Finalizado";
     }
+  }
+  if (estadoApp === 'descanso') {
+    // Cuenta atrás del descanso, sumando los tramos que ya hayas hecho
+    const restanteDescanso = DESCANSO_MINIMO_SEG - descansoAcumuladoSeg(segsActuales);
+    txtDescanso = restanteDescanso > DESCANSO_TOLERANCIA_SEG ? `Te quedan ${Math.ceil(restanteDescanso / 60)}min` : "Completado";
   }
 
   const viajesHoy = (typeof contarViajesDia === 'function') ? contarViajesDia(hoy) : 0;

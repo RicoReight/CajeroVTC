@@ -57,6 +57,36 @@ function loadHistorialOps(){const s=safeStorage.get("uberCambioHistorialOps");if
 function loadCambios(){const s=safeStorage.get("uberCambioCambios");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}
 function loadCierres(){const s=safeStorage.get("uberCambioCierres");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}
 function loadHistoricoResets(){const s=safeStorage.get("uberCambioHistoricoResets");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}
+/* ---- Efectivo y propinas por día ----
+   Las operaciones se borran al depositar (y en el reset mensual), así que antes de
+   borrarlas se guardan los totales de cada día aquí; la jornada suma ambas cosas. */
+function fechaLocalDeOp(op){ try { return fechaLocalStr(new Date(op.fecha)); } catch(e){ return (op.fecha || "").slice(0,10); } }
+function loadOpsArchivadas(){ try { return JSON.parse(safeStorage.get("uberCambioOpsArchivadas") || "{}") || {}; } catch(e){ return {}; } }
+function archivarOpsPorDia(ops){
+  if(!Array.isArray(ops) || !ops.length) return;
+  const arch = loadOpsArchivadas();
+  ops.forEach(op => {
+    if(!op || !op.fecha) return;
+    const f = fechaLocalDeOp(op);
+    if(!arch[f]) arch[f] = { efectivo: 0, propinas: 0 };
+    arch[f].efectivo += (op.precio || 0);
+    arch[f].propinas += (op.propina || 0);
+  });
+  // Guardamos como mucho 90 días
+  const limite = new Date(); limite.setDate(limite.getDate() - 90);
+  const limStr = fechaLocalStr(limite);
+  Object.keys(arch).forEach(f => { if(f < limStr) delete arch[f]; });
+  safeStorage.set("uberCambioOpsArchivadas", JSON.stringify(arch));
+}
+function totalesOpsDia(fecha){
+  let efectivo = 0, propinas = 0;
+  try { loadHistorialOps().forEach(op => { if(op && op.fecha && fechaLocalDeOp(op) === fecha){ efectivo += (op.precio || 0); propinas += (op.propina || 0); } }); } catch(e){}
+  const a = loadOpsArchivadas()[fecha];
+  if(a){ efectivo += a.efectivo || 0; propinas += a.propinas || 0; }
+  const manual = safeStorage.get("uberCambioEfectivoManual_" + fecha);
+  if(manual !== null && manual !== "" && !isNaN(parseInt(manual))) efectivo = parseInt(manual);
+  return { efectivo, propinas };
+}
 function loadSaldoArrastre(){return parseInt(safeStorage.get("uberCambioSaldoArrastre"))||0}
 function calcularPendienteDeposito(){return loadHistorialOps().reduce((s,o)=>s+(o.precio||0),0)+loadSaldoArrastre()}
 function loadPeajesHistorial(){const s=safeStorage.get("uberCambioPeajesHistorial");if(s){try{return JSON.parse(s)||[]}catch(e){return[]}}return[]}

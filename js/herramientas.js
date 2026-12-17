@@ -194,6 +194,7 @@ function confirmarCierre(){
   // Los viajes pasan a estar depositados, pero lo que no se pudo dar en billetes
   // (o lo entregado de más) se arrastra al próximo depósito.
   saveSaldoArrastre(restante);
+  if(typeof archivarOpsPorDia === "function") archivarOpsPorDia(loadHistorialOps());
   if(typeof saveHistorialOps === "function") saveHistorialOps([]); 
   renderChuletaDeposito(); 
 

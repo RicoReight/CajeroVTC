@@ -371,7 +371,7 @@ function guardarHistorialManual() {
 }
 
 function cerrarHistorialOps(){ const m = document.getElementById("modalHistorialOps"); if(m) m.remove(); }
-function borrarHistorialOps(){ if(!confirm("¿Borrar TODO el historial de operaciones?\n\nNo afecta a propinas ni a la caja.")) return; saveHistorialOps([]); cerrarHistorialOps(); abrirHistorialOpsPantalla(); mostrarToast("🗑️ Historial borrado"); }
+function borrarHistorialOps(){ if(!confirm("¿Borrar TODO el historial de operaciones?\n\nNo afecta a propinas ni a la caja.")) return; archivarOpsPorDia(loadHistorialOps()); saveHistorialOps([]); cerrarHistorialOps(); abrirHistorialOpsPantalla(); mostrarToast("🗑️ Historial borrado"); }
 
 /* ==================== AVISOS (CAMPANA) ==================== */
 function obtenerAvisos(){
@@ -572,7 +572,7 @@ function checkAutoResetPropinas(){
   const now = new Date();
   if(now >= prox){
     const h = loadHistoricoResets(); h.push({ fecha: now.toISOString(), propinas: totalTips }); saveHistoricoResets(h);
-    totalTips = 0; saveTips(); saveHistorialOps([]);
+    totalTips = 0; saveTips(); archivarOpsPorDia(loadHistorialOps()); saveHistorialOps([]);
     // Lo pendiente (o entregado de más) se ajusta en la nómina: empezamos el periodo a cero
     if(typeof saveSaldoArrastre === "function") saveSaldoArrastre(0);
     safeStorage.remove("uberCambioPeajesHistorial");
@@ -942,7 +942,7 @@ function setupBackupUI(){
 }
 
 async function exportInventory(){
-  const data = { app: "uberCambioVTC", version: 12, exportedAt: new Date().toISOString(), stock, hucha, totalTips, pines: pinesLista, reservaMinima, topesRecibir, diaReset, resetSkip, ultimoResetPropinas, stats: statsOps, cierres: loadCierres(), historicoResets: loadHistoricoResets(), cambios: loadCambios(), festivos: festivos, diasPersonales: diasPersonales, vacacionesAsignadas: diasVacacionesAsignados, diasNoTrabajados: diasNoTrabajados, historialOps: loadHistorialOps(), saldoArrastre: loadSaldoArrastre(), vacDescontadasAnterior: safeStorage.get("uberCambioVacDescontadasAnterior") || "{}", logEstados: safeStorage.get("uberCambioLogEstados") || "[]" };
+  const data = { app: "uberCambioVTC", version: 12, exportedAt: new Date().toISOString(), stock, hucha, totalTips, pines: pinesLista, reservaMinima, topesRecibir, diaReset, resetSkip, ultimoResetPropinas, stats: statsOps, cierres: loadCierres(), historicoResets: loadHistoricoResets(), cambios: loadCambios(), festivos: festivos, diasPersonales: diasPersonales, vacacionesAsignadas: diasVacacionesAsignados, diasNoTrabajados: diasNoTrabajados, historialOps: loadHistorialOps(), saldoArrastre: loadSaldoArrastre(), vacDescontadasAnterior: safeStorage.get("uberCambioVacDescontadasAnterior") || "{}", logEstados: safeStorage.get("uberCambioLogEstados") || "[]", opsArchivadas: safeStorage.get("uberCambioOpsArchivadas") || "{}" };
   const js = JSON.stringify(data, null, 2);
   const st = new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
   const fn = "cambio-vtc-" + st + ".json";
@@ -1000,7 +1000,7 @@ function importInventory(file){
       if(data.vacacionesAsignadas && typeof data.vacacionesAsignadas === "object" && !Array.isArray(data.vacacionesAsignadas)){ diasVacacionesAsignados = data.vacacionesAsignadas; saveVacacionesAsignados(); }
       if(Array.isArray(data.festivos)){ festivos = data.festivos.map(f => ({ fechaDisfrute: null, ...f })); saveFestivos(); }
       if(Array.isArray(data.pines)){ pinesLista = data.pines.filter(x => x && x.mat && x.pin).map(x => ({ mat: x.mat, pin: x.pin, combustible: x.combustible !== false, pinturaBarca: !!x.pinturaBarca, sinPeaje: !!x.sinPeaje })); savePines(); }
-      if(Array.isArray(data.historialOps)){ saveHistorialOps(data.historialOps); } if(typeof data.saldoArrastre === "number"){ saveSaldoArrastre(data.saldoArrastre); } if(typeof data.vacDescontadasAnterior === "string"){ safeStorage.set("uberCambioVacDescontadasAnterior", data.vacDescontadasAnterior); }
+      if(Array.isArray(data.historialOps)){ saveHistorialOps(data.historialOps); } if(typeof data.saldoArrastre === "number"){ saveSaldoArrastre(data.saldoArrastre); } if(typeof data.vacDescontadasAnterior === "string"){ safeStorage.set("uberCambioVacDescontadasAnterior", data.vacDescontadasAnterior); } if(typeof data.opsArchivadas === "string"){ safeStorage.set("uberCambioOpsArchivadas", data.opsArchivadas); }
       saveStock(); saveTips(); renderStockList(); renderReservaList(); renderTopesList(); updateCashSummary(); renderCierreHistorico(); renderResetPanel();
       try{ renderDiasTrabajo(); }catch(e){}
       alert("✅ Copia restaurada.");

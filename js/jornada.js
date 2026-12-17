@@ -753,18 +753,9 @@ function guardarJornadaEnHistorial(fechaObjetivo = null) {
       if (estadoApp === 'fuera') sFuera += segsActuales;
     }
 
-    let efectivoHoy = 0, propinasHoy = 0;
-    try {
-      const ops = (typeof loadHistorialOps === 'function') ? loadHistorialOps() : [];
-      if (Array.isArray(ops)) {
-        ops.forEach(op => {
-          if (op && op.fecha && op.fecha.startsWith(fechaCalculo)) {
-            efectivoHoy += (op.precio || 0);
-            propinasHoy += (op.propina || 0);
-          }
-        });
-      }
-    } catch(e) {}
+    // Incluye lo ya depositado ese día (las operaciones se borran al depositar)
+    const tot = totalesOpsDia(fechaCalculo);
+    let efectivoHoy = tot.efectivo, propinasHoy = tot.propinas;
 
     const kms = (typeof calcularKmsTotales === "function") ? calcularKmsTotales(fechaCalculo) : "0.00";
     const viajes = (typeof contarViajesDia === "function") ? contarViajesDia(fechaCalculo) : 0;
@@ -815,7 +806,7 @@ function mostrarResumenFinJornada() {
   let sFuera = parseInt(safeStorage.get("uberCambioTiempoFuera_" + hoy)) || segundosFueraHoy || 0;
 
   let efectivoHoy = 0, propinasHoy = 0;
-  try { const ops = loadHistorialOps() || []; ops.forEach(op => { if (op.fecha && op.fecha.startsWith(hoy)) { efectivoHoy += (op.precio || 0); propinasHoy += (op.propina || 0); } }); } catch(e) {}
+  try { const tot = totalesOpsDia(hoy); efectivoHoy = tot.efectivo; propinasHoy = tot.propinas; } catch(e) {}
 
   const formatT = (segs) => `${Math.floor(segs / 3600)}h ${Math.floor((segs % 3600) / 60)}m`;
   const totalHorasApp = sLibre + sOcupado;
@@ -971,6 +962,29 @@ function renderJornadaHistorial() {
 }
 
 // 👇 FUNCIÓN NUEVA PARA VER EL DETALLE 👇
+// Corregir a mano el efectivo de un día (p. ej. si se perdió al depositar con una versión antigua)
+function editarEfectivoDia(fechaStr) {
+  const actual = totalesOpsDia(fechaStr).efectivo;
+  const r = prompt("Efectivo cobrado el " + fechaStr.split("-").reverse().join("/") + " (€).\nDéjalo vacío para volver al cálculo automático.", (actual / 100).toFixed(2));
+  if (r === null) return;
+  const t = String(r).trim();
+  if (t === "") safeStorage.remove("uberCambioEfectivoManual_" + fechaStr);
+  else {
+    const v = parseFloat(t.replace(",", "."));
+    if (isNaN(v) || v < 0) { alert("Importe no válido."); return; }
+    safeStorage.set("uberCambioEfectivoManual_" + fechaStr, String(Math.round(v * 100)));
+  }
+  // Actualizar el registro guardado de ese día
+  try {
+    const hist = JSON.parse(safeStorage.get("uberCambioHistorialJornadas") || "[]");
+    const d = hist.find(h => h.fecha === fechaStr);
+    if (d) { d.efectivo = totalesOpsDia(fechaStr).efectivo; safeStorage.set("uberCambioHistorialJornadas", JSON.stringify(hist)); }
+  } catch(e) {}
+  const prev = document.getElementById("modalDetalleJornada"); if (prev) prev.remove();
+  abrirDetalleJornada(fechaStr);
+  if (typeof renderHistorialJornadas === 'function') { try { renderHistorialJornadas(); } catch(e){} }
+}
+
 function abrirDetalleJornada(fechaStr) {
   let historial = [];
   try { historial = JSON.parse(safeStorage.get("uberCambioHistorialJornadas") || "[]"); } catch(e){}
@@ -1042,7 +1056,7 @@ function abrirDetalleJornada(fechaStr) {
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
         <div style="background:#0f172a; padding:10px; border-radius:8px; text-align:center;">
           <div style="font-size:10px; color:#94a3b8; font-weight:700;">EFECTIVO</div>
-          <div style="font-size:16px; color:#fff; font-weight:900;">${typeof moneyText === 'function' ? moneyText(dia.efectivo || 0) : dia.efectivo}</div>
+          <div style="font-size:16px; color:#fff; font-weight:900;">${typeof moneyText === 'function' ? moneyText(dia.efectivo || 0) : dia.efectivo} <span onclick="event.stopPropagation(); editarEfectivoDia('${fechaStr}')" style="cursor:pointer;font-size:13px">✏️</span></div>
         </div>
         <div style="background:#0f172a; padding:10px; border-radius:8px; text-align:center;">
           <div style="font-size:10px; color:#94a3b8; font-weight:700;">PROPINAS</div>

@@ -439,3 +439,37 @@ test("el código que se ejecuta al cargar no usa nada de archivos que cargan des
   });
   assert.deepEqual(problemas, []);
 });
+
+// ---------------------------------------------------------------- Sin coche no hay jornada
+test("sin coche no se puede cambiar de estado ni cuenta el tiempo", async () => {
+  const { page, ctx } = await abrirApp(URL_APP);
+  await page.evaluate("cambiarEstadoApp('libre')");
+  await avanzar(page, 30);
+  const r = await page.evaluate(() => ({ estado: estadoApp, total: tiemposHoy().total }));
+  assert.notEqual(r.estado, "libre");
+  assert.equal(r.total, 0);
+  await ctx.close();
+});
+
+test("al abrir la app con un estado puesto pero sin coche, se apaga sin sumar (fallo 18/12 00:16)", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T00:16:00", datos: {
+    uberCambioEstadoApp: "fuera", uberCambioCocheActual: "", uberCambioTiempoInicioEstado: String(new Date("2026-12-17T17:10:00+01:00").getTime()),
+  } });
+  await avanzar(page, 1);
+  const r = await page.evaluate(() => ({ estado: estadoApp, total: tiemposHoy().total, tarjeta: document.getElementById("widgetCochePrincipal").innerText }));
+  assert.equal(r.estado, "offline");
+  assert.equal(r.total, 0);
+  await ctx.close();
+});
+
+test("al liberarse el coche solo a la hora de fin, la jornada se apaga y cuenta hasta esa hora", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T09:00:00", datos: { uberCambioHoraFinJornada: "18:00" } });
+  await page.evaluate(`${conCoche}; cambiarEstadoApp('libre')`);
+  await page.clock.fastForward(9 * 3600000 + 5 * 60000);   // 18:05
+  await page.evaluate(() => checkResetCoche());
+  const r = await page.evaluate(() => ({ estado: estadoApp, coche: cocheActual, libre: segundosLibreHoy }));
+  assert.equal(r.estado, "offline");
+  assert.equal(r.coche, "");
+  assert.ok(Math.abs(r.libre - 9 * 3600) < 120, `libre = ${r.libre}`);
+  await ctx.close();
+});

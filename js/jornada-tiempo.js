@@ -17,9 +17,14 @@ const DESCANSO_TOLERANCIA_SEG = 30;         // salir unos segundos antes de los 
 const AVISO_DESCANSO_ANTES_SEG = 15 * 60;   // el aviso de descanso salta 15 min antes de las 6 h
 const AVISO_PLEGAR_ANTES_SEG = 15 * 60;     // el aviso de fin de jornada salta 15 min antes de plegar
 
-/** Segundos que llevas en el estado actual (0 si la jornada está apagada). */
+/** ¿Hay jornada en marcha? Sin coche asignado no hay jornada y no cuenta el tiempo. */
+function jornadaEnMarcha() {
+  return estadoApp !== 'offline' && typeof cocheActual !== 'undefined' && !!cocheActual;
+}
+
+/** Segundos que llevas en el estado actual (0 si no hay jornada en marcha). */
 function segundosTramoActual() {
-  if (estadoApp === 'offline') return 0;
+  if (!jornadaEnMarcha()) return 0;
   return Math.max(0, Math.floor((Date.now() - tiempoInicioEstado) / 1000));
 }
 

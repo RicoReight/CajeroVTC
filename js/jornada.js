@@ -24,6 +24,13 @@ let notificadoDescanso30m = safeStorage.get("uberCambioNotificadoDescanso30m") =
 // estados ya terminados. El tramo en curso se calcula siempre desde tiempoInicioEstado,
 // así que al reabrir la app no hay que sumar nada (antes se sumaba dos veces y el
 // reloj volvía a 00:00). Solo si el tramo viene de otro día lo cortamos a medianoche.
+// Sin coche no hay jornada: si se quedó un estado puesto sin coche (p. ej. al pulsar un
+// botón de una notificación después de liberarlo), se apaga sin sumar ese tiempo.
+if (estadoApp !== 'offline' && !cocheActual) {
+  estadoApp = 'offline';
+  safeStorage.set("uberCambioEstadoApp", estadoApp);
+}
+
 if (estadoApp !== 'offline') {
   const medianocheHoy = new Date(); medianocheHoy.setHours(0,0,0,0);
   if (tiempoInicioEstado < medianocheHoy.getTime()) {
@@ -55,6 +62,12 @@ try {
 function cambiarEstadoApp(nuevoEstado) {
   cerrarMenuEstado();
   const hoy = fechaLocalStr();
+
+  // Sin coche no hay jornada: no se puede cambiar de estado (el tiempo no contaría)
+  if (nuevoEstado !== 'offline' && (typeof cocheActual === 'undefined' || !cocheActual)) {
+    if (typeof mostrarToast === 'function') mostrarToast("🚗 Asigna un coche para empezar la jornada");
+    return;
+  }
   
   if(estadoApp === nuevoEstado) {
     if (nuevoEstado === 'ocupado') {
@@ -232,10 +245,12 @@ function iniciarJornada() {
   safeStorage.set("uberCambioNotificadoFinJornada", "0");
 }
 
-function detenerJornada() {
+// opciones.hasta: contar el tramo actual solo hasta esa hora (ms); opciones.silencioso: sin aviso ni resumen
+function detenerJornada(opciones) {
+  opciones = opciones || {};
   if(estadoApp !== 'offline') {
-    const ahora = Date.now();
-    const segundosTranscurridos = Math.floor((ahora - tiempoInicioEstado) / 1000);
+    const ahora = Math.min(Date.now(), opciones.hasta || Date.now());
+    const segundosTranscurridos = Math.max(0, Math.floor((ahora - tiempoInicioEstado) / 1000));
     if (estadoApp === 'libre') segundosLibreHoy += segundosTranscurridos;
     if (estadoApp === 'ocupado') segundosOcupadoHoy += segundosTranscurridos;
     if (estadoApp === 'incidencia') segundosIncidenciaHoy += segundosTranscurridos;
@@ -253,8 +268,10 @@ function detenerJornada() {
     safeStorage.set("uberCambioEstadoApp", estadoApp);
   if (typeof avisarSWJornada === "function") avisarSWJornada();
     if(typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
-    mostrarToast("🛑 Jornada finalizada");
-    setTimeout(() => { mostrarResumenFinJornada(); }, 500);
+    if (!opciones.silencioso) {
+      mostrarToast("🛑 Jornada finalizada");
+      setTimeout(() => { mostrarResumenFinJornada(); }, 500);
+    }
     notificado6h40m = false;
     safeStorage.set("uberCambioNotificado6h40m", "0");
 
@@ -270,7 +287,7 @@ setInterval(() => {
   const medianoche = new Date(); medianoche.setHours(0,0,0,0);
 
   // El tramo en curso hasta medianoche se apunta al día anterior
-  if (estadoApp !== 'offline' && tiempoInicioEstado < medianoche.getTime()) {
+  if (jornadaEnMarcha() && tiempoInicioEstado < medianoche.getTime()) {
     const segsAyer = Math.floor((medianoche.getTime() - tiempoInicioEstado) / 1000);
     if (estadoApp === 'libre') segundosLibreHoy += segsAyer;
     if (estadoApp === 'ocupado') segundosOcupadoHoy += segsAyer;

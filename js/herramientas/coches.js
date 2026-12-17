@@ -205,6 +205,9 @@ function checkResetCoche(){
   let ultimoReset = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), hh, mm, 0);
   if(ahora < ultimoReset) ultimoReset.setDate(ultimoReset.getDate() - 1);
   if(timestampSeleccionCoche < ultimoReset.getTime()){
+    // La jornada se apaga contando solo hasta la hora de fin (si la app estuvo cerrada
+    // desde el día anterior no se suma nada a hoy)
+    if (typeof detenerJornada === 'function') detenerJornada({ hasta: ultimoReset.getTime(), silencioso: true });
     cocheActual = ""; timestampSeleccionCoche = 0; saveCocheActual();
   if (typeof avisarSWJornada === "function") avisarSWJornada();
     if(document.getElementById("pinesResultados")) renderPinesResultados();

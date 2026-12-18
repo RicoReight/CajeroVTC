@@ -24,7 +24,7 @@ export function arrancarServidor() {
       res.writeHead(200, { "Content-Type": TIPOS[path.extname(archivo)] || "application/octet-stream" });
       fs.createReadStream(archivo).pipe(res);
     });
-    srv.listen(0, "127.0.0.1", () => resolve({ srv, url: `http://127.0.0.1:${srv.address().port}/index.html` }));
+    srv.listen(0, "127.0.0.1", () => resolve({ srv, url: `http://localhost:${srv.address().port}/index.html` }));
   });
 }
 
@@ -47,7 +47,7 @@ export async function abrirApp(url, { fecha = "2026-12-17T08:00:00", datos = {},
   page.on("pageerror", (e) => errores.push(String(e)));
   page.on("dialog", (d) => d.accept().catch(() => {}));
   // Nada de internet: solo la app local (mapas, OCR, etc. no hacen falta para las pruebas)
-  await page.route("**/*", (r) => (r.request().url().startsWith("http://127.0.0.1") ? r.continue() : r.abort()));
+  await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(r.request().url()) ? r.continue() : r.abort()));
   const pre = Object.entries(datos).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(typeof v === "string" ? v : JSON.stringify(v))});`).join("");
   await page.addInitScript(`try{${pre}}catch(e){}; ${antes}`);
   await page.clock.install({ time: new Date(fecha + "+01:00") });

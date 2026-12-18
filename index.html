@@ -245,6 +245,11 @@
       style="--c1:#7f1d1d;--c2:#991b1b;--cb:#ef4444">
       <span class="ico">⚙️</span><span class="lbl">Sistema</span>
     </button>
+    <button type="button" id="tabBorrar" onclick="drawerTab('borrar')"
+      class="drawer-tab drawer-tab-idle"
+      style="--c1:#450a0a;--c2:#7f1d1d;--cb:#b91c1c">
+      <span class="ico">🗑️</span><span class="lbl">Borrar</span>
+    </button>
   </div>
 
   <div id="drawerTabCaja">
@@ -341,6 +346,23 @@
       <span style="color:#64748b;font-size:16px">›</span>
     </button>
 
+
+
+    <div style="margin-top:18px;padding-top:16px;border-top:1px solid #334155">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:#0f172a;border:1px solid #334155;border-radius:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
+          <span style="font-size:18px">🐞</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14px;color:#fff;font-weight:700">Modo debug</div>
+            <div style="font-size:11px;color:#64748b;margin-top:2px">Consola en pantalla</div>
+          </div>
+        </div>
+        <button type="button" id="btnDebugToggle" onclick="toggleModoDebug()" style="background:#334155;color:#94a3b8;border:none;border-radius:20px;padding:6px 14px;font-weight:800;font-size:12px;cursor:pointer;min-width:60px">OFF</button>
+      </div>
+    </div>
+  </div>
+  <div id="drawerTabBorrar" style="display:none">
+    <div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:12px;line-height:1.4">Aquí está todo lo que borra o resetea datos. Cada botón pide confirmación.</div>
     <div style="font-size:11px;color:#f87171;font-weight:900;letter-spacing:0.8px;text-align:center;margin-bottom:12px">
       ⚠️ ACCIONES PELIGROSAS
     </div>
@@ -384,19 +406,6 @@
       style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;margin-top:12px;background:linear-gradient(135deg,#b91c1c,#dc2626);border:2px solid #ef4444;border-radius:12px;color:#fff;cursor:pointer;font-size:15px;font-weight:900;letter-spacing:0.5px">
       <span style="font-size:20px">⚠️</span><span>RESETEAR TODO</span>
     </button>
-
-    <div style="margin-top:18px;padding-top:16px;border-top:1px solid #334155">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:#0f172a;border:1px solid #334155;border-radius:10px">
-        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
-          <span style="font-size:18px">🐞</span>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:14px;color:#fff;font-weight:700">Modo debug</div>
-            <div style="font-size:11px;color:#64748b;margin-top:2px">Consola en pantalla</div>
-          </div>
-        </div>
-        <button type="button" id="btnDebugToggle" onclick="toggleModoDebug()" style="background:#334155;color:#94a3b8;border:none;border-radius:20px;padding:6px 14px;font-weight:800;font-size:12px;cursor:pointer;min-width:60px">OFF</button>
-      </div>
-    </div>
   </div>
   <div id="appVersion" style="text-align:center;font-size:11px;color:#64748b;font-weight:700;margin:18px 0 6px">Gestor VTC · versión</div>
 </div>

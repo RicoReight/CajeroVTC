@@ -6,7 +6,8 @@ function drawerTab(nombre){
   const tabs = {
     caja:         { btn:"tabCaja",         cont:"drawerTabCaja",         c1:"#1e3a8a", c2:"#1e40af", cb:"#3b82f6" },
     herramientas: { btn:"tabHerramientas", cont:"drawerTabHerramientas", c1:"#4c1d95", c2:"#6d28d9", cb:"#8b5cf6" },
-    sistema:      { btn:"tabSistema",      cont:"drawerTabSistema",      c1:"#7f1d1d", c2:"#991b1b", cb:"#ef4444" }
+    sistema:      { btn:"tabSistema",      cont:"drawerTabSistema",      c1:"#7f1d1d", c2:"#991b1b", cb:"#ef4444" },
+    borrar:       { btn:"tabBorrar",       cont:"drawerTabBorrar",       c1:"#450a0a", c2:"#7f1d1d", cb:"#b91c1c" }
   };
   Object.keys(tabs).forEach(k => {
     const t = tabs[k], b = document.getElementById(t.btn), c = document.getElementById(t.cont);

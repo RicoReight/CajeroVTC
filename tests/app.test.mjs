@@ -536,3 +536,22 @@ test("aviso para fichar: 20 min antes del turno, solo los días que trabajas", a
   assert.equal(cero, 0);
   await ctx.close();
 });
+
+test("configuración del aviso para fichar: se elige la hora y muestra cuándo avisa", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T08:00:00", datos: { uberCambioMiTurnoInicio: "09:00" } });
+  const r = await page.evaluate(() => {
+    renderResetPanel();
+    const antes = document.getElementById("textoAvisoFichar").textContent;
+    document.getElementById("inputHoraFichar").value = "08:45"; actualizarTextoAvisoFichar();
+    const vista = document.getElementById("textoAvisoFichar").textContent;
+    guardarHoraJornadaDesdeReset();
+    const min = minutosAvisoFichar();
+    document.getElementById("chkAvisoFichar").checked = false; guardarHoraJornadaDesdeReset();
+    return { antes, vista, min, apagado: minutosAvisoFichar() };
+  });
+  assert.match(r.antes, /08:39:40/);
+  assert.match(r.vista, /08:44:40/);
+  assert.equal(r.min, 15);
+  assert.equal(r.apagado, 0);
+  await ctx.close();
+});

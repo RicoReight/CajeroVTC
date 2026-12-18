@@ -130,7 +130,7 @@ function renderResetPanel(){
       boxCoche.style.cssText = "margin-top:16px; margin-bottom:16px; padding:14px; background:#1e293b; border-radius:12px; border:1px solid #334155";
       btnSaltar.parentNode.insertBefore(boxCoche, btnSaltar.nextSibling);
     }
-    if(!(document.activeElement && ["inputHoraJornadaReset","inputAvisoFinJornada","inputInicioTurno","inputMiFlota","inputAvisoFichar"].includes(document.activeElement.id))){
+    if(!(document.activeElement && ["inputHoraJornadaReset","inputAvisoFinJornada","inputInicioTurno","inputMiFlota","inputHoraFichar"].includes(document.activeElement.id))){
       const cocheSel = (typeof cocheActual !== "undefined" && cocheActual) ? cocheActual : "Ninguno";
       const horaSel = (typeof horaFinJornada !== "undefined") ? horaFinJornada : "18:00";
       
@@ -153,9 +153,16 @@ function renderResetPanel(){
            </div>
         </div>
 
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-          <div style="flex:1;font-size:12px;color:#94a3b8;line-height:1.3">🕘 <b style="color:#fff">Aviso para fichar</b>: minutos antes de empezar (0 = sin aviso). Solo los días que trabajas.</div>
-          <input type="number" id="inputAvisoFichar" min="0" max="120" value="${(typeof minutosAvisoFichar === 'function' ? minutosAvisoFichar() : 20)}" style="width:70px;font-size:18px;font-weight:900;padding:8px;border-radius:10px;border:2px solid #475569;background:#0f172a;color:#fff;text-align:center;outline:none">
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:12px">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#fff;font-weight:800;cursor:pointer">
+            <input type="checkbox" id="chkAvisoFichar" ${minutosAvisoFichar() > 0 ? 'checked' : ''} onchange="actualizarTextoAvisoFichar()" style="width:18px;height:18px">
+            🕘 Avisarme para fichar
+          </label>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+            <div style="flex:1;font-size:13px;color:#94a3b8;white-space:nowrap">Puedo fichar desde</div>
+            <input type="time" id="inputHoraFichar" value="${horaFicharTexto()}" oninput="actualizarTextoAvisoFichar()" style="width:130px;font-size:18px;font-weight:900;padding:6px 8px;border-radius:10px;border:2px solid #475569;background:#1e293b;color:#fff;text-align:center;outline:none">
+          </div>
+          <div id="textoAvisoFichar" style="font-size:12px;color:#4ade80;margin-top:6px;font-weight:700">${textoAvisoFichar()}</div>
         </div>
 
         <div style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.4">Liberar coche: a esta hora el coche se libera solo y se apaga la jornada. Plegar tras: horas de jornada para el aviso y "Faltan para plegar".</div>
@@ -229,8 +236,14 @@ function guardarHoraJornadaDesdeReset(){
   const inpFlota = document.getElementById("inputMiFlota");
   if(inpFlota) safeStorage.set("uberCambioMiFlota", inpFlota.value.trim());
   if (typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
-  const inpFichar = document.getElementById("inputAvisoFichar");
-  if(inpFichar && inpFichar.value !== "" && !isNaN(parseInt(inpFichar.value))) safeStorage.set("uberCambioAvisoFicharMin", String(Math.max(0, parseInt(inpFichar.value))));
+  // Aviso para fichar: se guarda como minutos antes de empezar el turno
+  const chkFichar = document.getElementById("chkAvisoFichar");
+  const inpHoraFichar = document.getElementById("inputHoraFichar");
+  if (chkFichar && !chkFichar.checked) safeStorage.set("uberCambioAvisoFicharMin", "0");
+  else if (inpHoraFichar && /^\d{2}:\d{2}$/.test(inpHoraFichar.value)) {
+    const min = minutosEntre(inpHoraFichar.value, cargarMiTurnoEmpresa());
+    if (min > 0) safeStorage.set("uberCambioAvisoFicharMin", String(min));
+  }
   if (typeof programarAvisosNativosJornada === 'function') programarAvisosNativosJornada();
   if (typeof programarAvisosFichar === 'function') programarAvisosFichar();
   
@@ -254,4 +267,34 @@ function saltarProximoReset(){
   const siguiente = new Date(prox.getTime()); siguiente.setMonth(siguiente.getMonth() + 1);
   if(!confirm("⏭️ SALTAR PRÓXIMO RESET\n\nSe saltará el de " + prox.getDate() + " de " + meses[prox.getMonth()] + ".\nEl siguiente será " + siguiente.getDate() + " de " + meses[siguiente.getMonth()] + ".\n\nLas propinas NO se resetearán hasta entonces.\n\n¿Saltar?")) return;
   resetSkip++; saveResetSkip(); renderResetPanel(); mostrarToast("⏭️ Reset saltado. Nuevo: " + siguiente.getDate() + " de " + meses[siguiente.getMonth()]);
+}
+
+/* ---- Aviso para fichar en la configuración: se muestra como hora, no como minutos ---- */
+function minutosEntre(desdeHHMM, hastaHHMM) {
+  const [h1, m1] = desdeHHMM.split(":").map(Number), [h2, m2] = hastaHHMM.split(":").map(Number);
+  return (h2 * 60 + m2) - (h1 * 60 + m1);
+}
+function horaFicharTexto(turno, minAntes) {
+  turno = turno || cargarMiTurnoEmpresa();
+  minAntes = (minAntes === undefined) ? (minutosAvisoFichar() || 20) : minAntes;
+  const [h, m] = turno.split(":").map(Number);
+  const t = h * 60 + m - minAntes;
+  return String(Math.floor(((t % 1440) + 1440) % 1440 / 60)).padStart(2, "0") + ":" + String(((t % 60) + 60) % 60).padStart(2, "0");
+}
+function textoAvisoFichar() {
+  if (minutosAvisoFichar() <= 0) return "Sin aviso";
+  const [h, m] = horaFicharTexto().split(":").map(Number);
+  const aviso = new Date(2000, 0, 1, h, m, 0); aviso.setSeconds(aviso.getSeconds() - AVISO_FICHAR_ANTES_SEG);
+  return "🔔 Te aviso a las " + [aviso.getHours(), aviso.getMinutes(), aviso.getSeconds()].map(x => String(x).padStart(2, "0")).join(":") + " (los días que trabajas)";
+}
+function actualizarTextoAvisoFichar() {
+  const el = document.getElementById("textoAvisoFichar"); if (!el) return;
+  const chk = document.getElementById("chkAvisoFichar"), inp = document.getElementById("inputHoraFichar");
+  if (chk && !chk.checked) { el.textContent = "Sin aviso"; el.style.color = "#64748b"; return; }
+  const turno = (document.getElementById("inputInicioTurno") || {}).value || cargarMiTurnoEmpresa();
+  if (!inp || !/^\d{2}:\d{2}$/.test(inp.value) || minutosEntre(inp.value, turno) <= 0) { el.textContent = "⚠️ Tiene que ser antes de tu hora de empezar (" + turno + ")"; el.style.color = "#f87171"; return; }
+  const [h, m] = inp.value.split(":").map(Number);
+  const aviso = new Date(2000, 0, 1, h, m, 0); aviso.setSeconds(aviso.getSeconds() - AVISO_FICHAR_ANTES_SEG);
+  el.textContent = "🔔 Te aviso a las " + [aviso.getHours(), aviso.getMinutes(), aviso.getSeconds()].map(x => String(x).padStart(2, "0")).join(":") + " (los días que trabajas)";
+  el.style.color = "#4ade80";
 }

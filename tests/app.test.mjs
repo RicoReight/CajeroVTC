@@ -601,3 +601,38 @@ test("ID de empleado: sale en la pantalla principal y en pins, y se puede cambia
   assert.equal(r.vacio, "");
   await ctx.close();
 });
+
+test("corregir tiempos de hoy a mano (en Descanso el tramo en curso sigue sumando)", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T13:20:00", datos: {
+    uberCambioCocheActual: "9444NDF", uberCambioEstadoApp: "descanso",
+    uberCambioTiempoInicioEstado: String(new Date("2026-12-18T13:12:00").getTime()) } });
+  const r = await page.evaluate(() => {
+    abrirCorregirTiemposHoy();
+    const set = (id, v) => { document.getElementById(id).value = v; };
+    set("corrH_libre", 1); set("corrM_libre", 40); set("corrH_ocupado", 1); set("corrM_ocupado", 47);
+    set("corrH_fuera", 1); set("corrM_fuera", 4); set("corrH_descanso", 0); set("corrM_descanso", 8); set("corrViajes", 9);
+    guardarCorregirTiemposHoy();
+    const T = tiemposHoy();
+    return { T, viajes: contarViajesDia("2026-12-18"), guardadoLibre: localStorage.getItem("uberCambioTiempoLibre_2026-12-18") };
+  });
+  assert.equal(r.T.libre, 6000);
+  assert.equal(r.T.ocupado, 6420);
+  assert.equal(r.T.fuera, 3840);
+  assert.equal(Math.round(r.T.descanso / 60), 8);
+  assert.equal(r.viajes, 9);
+  assert.equal(r.guardadoLibre, "6000");
+  await ctx.close();
+});
+
+test("si los contadores guardados se pierden se recuperan del historial al abrir", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T13:20:00", datos: {
+    uberCambioCocheActual: "9444NDF", uberCambioEstadoApp: "descanso",
+    uberCambioTiempoInicioEstado: String(new Date("2026-12-18T13:12:00").getTime()),
+    uberCambioHistorialJornadas: JSON.stringify([{ fecha: "2026-12-18", sLibre: 6000, sOcupado: 6420, sIncidencia: 0, sFuera: 3840, sDescanso: 0, viajes: 7, kms: 60 }]) } });
+  const r = await page.evaluate(() => ({ T: tiemposHoy(), viajes: contarViajesDia("2026-12-18") }));
+  assert.equal(r.T.libre, 6000);
+  assert.equal(r.T.ocupado, 6420);
+  assert.equal(r.T.fuera, 3840);
+  assert.equal(r.viajes, 7);
+  await ctx.close();
+});

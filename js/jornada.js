@@ -13,6 +13,38 @@ let segundosIncidenciaHoy = parseInt(safeStorage.get("uberCambioTiempoIncidencia
 let segundosDescansoHoy = parseInt(safeStorage.get("uberCambioTiempoDescanso_" + fechaJornadaActual)) || 0;
 let segundosFueraHoy = parseInt(safeStorage.get("uberCambioTiempoFuera_" + fechaJornadaActual)) || 0;
 
+// Si los contadores guardados se quedaron atrás (p. ej. memoria llena), se recuperan
+// del historial de jornadas, que se guarda cada 5 minutos.
+(function recuperarContadoresDelHistorial(){
+  try {
+    const h = JSON.parse(safeStorage.get("uberCambioHistorialJornadas") || "[]");
+    const r = Array.isArray(h) ? h.find(x => x && x.fecha === fechaJornadaActual) : null;
+    if (!r) return;
+    // El historial incluye el tramo en curso de cuando se guardó: solo se usa si es mayor
+    // que lo guardado + el tramo en curso actual (para no contar dos veces).
+    const tramo = Math.max(0, Math.floor((Date.now() - tiempoInicioEstado) / 1000));
+    const ajusta = (actual, hist, est) => {
+      hist = parseInt(hist) || 0;
+      const conTramo = actual + (estadoApp === est ? tramo : 0);
+      return hist > conTramo ? hist - (estadoApp === est ? tramo : 0) : actual;
+    };
+    const antes = segundosLibreHoy + segundosOcupadoHoy + segundosIncidenciaHoy + segundosFueraHoy;
+    segundosLibreHoy = Math.max(0, ajusta(segundosLibreHoy, r.sLibre, 'libre'));
+    segundosOcupadoHoy = Math.max(0, ajusta(segundosOcupadoHoy, r.sOcupado, 'ocupado'));
+    segundosIncidenciaHoy = Math.max(0, ajusta(segundosIncidenciaHoy, r.sIncidencia, 'incidencia'));
+    segundosFueraHoy = Math.max(0, ajusta(segundosFueraHoy, r.sFuera, 'fuera'));
+    if (segundosLibreHoy + segundosOcupadoHoy + segundosIncidenciaHoy + segundosFueraHoy > antes) {
+      console.warn("♻️ Contadores recuperados del historial de jornadas");
+      safeStorage.set("uberCambioTiempoLibre_" + fechaJornadaActual, segundosLibreHoy);
+      safeStorage.set("uberCambioTiempoOcupado_" + fechaJornadaActual, segundosOcupadoHoy);
+      safeStorage.set("uberCambioTiempoIncidencia_" + fechaJornadaActual, segundosIncidenciaHoy);
+      safeStorage.set("uberCambioTiempoFuera_" + fechaJornadaActual, segundosFueraHoy);
+    }
+    const vGuard = parseInt(safeStorage.get("uberCambioViajes_" + fechaJornadaActual)) || 0;
+    if ((parseInt(r.viajes) || 0) > vGuard) safeStorage.set("uberCambioViajes_" + fechaJornadaActual, String(r.viajes));
+  } catch(e){ console.warn("No se pudo recuperar del historial:", e); }
+})();
+
 // Variables para los avisos de 6h y 30m
 let tiempoInicioTramoContinuo = parseInt(safeStorage.get("uberCambioTramoContinuoStart")) || Date.now();
 

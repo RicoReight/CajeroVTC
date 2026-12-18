@@ -105,6 +105,20 @@ async function iniciarGeolocalizacion(){
       requestPermissions: true, stale: false, distanceFilter: 15
     }, onLocation);
     geoActivo = true;
+    safeStorage.set("uberCambioGeoEncendido", "1");
     actualizarEstadoGeo();
   } catch(e){ console.error('Error general:', e); alert('❌ Error: ' + (e.message || JSON.stringify(e))); geoActivo = false; actualizarEstadoGeo(); }
 }
+
+/* Si la app se cierra o se actualiza con el GPS encendido y la jornada en marcha,
+   al volver a abrirla se enciende solo. */
+document.addEventListener("DOMContentLoaded", () => {
+  setTimeout(() => {
+    try {
+      if (safeStorage.get("uberCambioGeoEncendido") !== "1" || geoActivo) return;
+      if (typeof jornadaEnMarcha === "function" && !jornadaEnMarcha()) return;
+      if (!window.Capacitor || !window.Capacitor.Plugins || !window.Capacitor.Plugins.BackgroundGeolocation) return;
+      iniciarGeolocalizacion();
+    } catch(e){ console.warn("No se pudo reanudar el GPS:", e); }
+  }, 2500);
+});

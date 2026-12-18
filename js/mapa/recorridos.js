@@ -378,6 +378,7 @@ function guardarRecorridoActualForzado() {
 }
 
 async function detenerGeolocalizacion(){
+  safeStorage.set("uberCambioGeoEncendido", "0");
   try {
     const Cap = window.Capacitor;
     if(!Cap || !Cap.Plugins || !Cap.Plugins.BackgroundGeolocation) return;
@@ -522,3 +523,7 @@ function togglePlayRuta() {
     }, 100);
   }
 }
+
+// Los recorridos GPS ocupan mucho: al abrir la app se borran los de más de 7 días
+// (antes solo se borraban en el reset y llenaban la memoria).
+setTimeout(() => { try { limpiarRutasAntiguas(7); } catch(e){} }, 4000);

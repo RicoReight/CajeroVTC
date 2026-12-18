@@ -42,7 +42,7 @@ version → actualizaciones → core → calculadora → caja → calendario (+ 
 - herramientas.js: variables compartidas (cocheActual, pinesLista…) y loadPines.
 - herramientas/depositos.js: depósito (arrastre del sobrante), historial, depósito
   manual y chuleta.
-- herramientas/coches.js: PINs, asignar/liberar coche, historial de coches con reportes,
+- herramientas/coches.js: PINs, ID de empleado (uberCambioIdEmpleado, por defecto 42487), asignar/liberar coche, historial de coches con reportes,
   revisión del coche y vídeo.
 - herramientas/hucha.js · cambio-billetes.js (usa la hucha primero) · reponer.js ·
   diagnostico.js · movimiento.js · peaje.js.
@@ -77,7 +77,8 @@ version → actualizaciones → core → calculadora → caja → calendario (+ 
 - sistema/reset.js: reseteos (cuenta, propinas, historiales, estadísticas, todo).
 - sistema/historial-ops.js: historial de operaciones.
 - sistema/avisos.js: campana de avisos y notificaciones programadas.
-- sistema/sonidos.js · sistema/backup.js (debug, copia de seguridad, imagen compartida).
+- sistema/sonidos.js · sistema/backup.js (debug, copia de seguridad, imagen compartida, 💾 Memoria de la app).
+- core.js safeStorage.set: si la memoria está llena borra el recorrido GPS más viejo (nunca el de hoy) y reintenta; devuelve true/false.
 
 10. sync.js — sincronización.
 

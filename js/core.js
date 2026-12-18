@@ -3,9 +3,49 @@
 /* ==================== ALMACENAMIENTO Y CONSTANTES ==================== */
 const safeStorage = {
   get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
-  set(k,v){ try { localStorage.setItem(k,v) } catch(e){} },
+  // Si la memoria está llena, borra los recorridos GPS más antiguos (nunca el de hoy) y
+  // vuelve a intentarlo. Devuelve true si se ha guardado.
+  set(k,v){
+    for (let intento = 0; intento < 60; intento++) {
+      try { localStorage.setItem(k, v); return true; }
+      catch(e){ if (!liberarEspacioAlmacenamiento()) break; }
+    }
+    avisarMemoriaLlena();
+    return false;
+  },
   remove(k){ try { localStorage.removeItem(k) } catch(e){} }
 };
+
+/** Borra el recorrido GPS más antiguo (no el de hoy). Devuelve false si ya no queda ninguno. */
+function liberarEspacioAlmacenamiento(){
+  try {
+    const d = new Date(), hoy = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+    const rutas = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("uberCambioRecorrido_")) {
+        const f = k.replace("uberCambioRecorrido_", "").replace("Matched_", "");
+        if (f !== hoy) rutas.push([f, k]);
+      }
+    }
+    if (!rutas.length) return false;
+    rutas.sort((a, b) => a[0].localeCompare(b[0]));
+    const f = rutas[0][0];
+    rutas.filter(r => r[0] === f).forEach(r => localStorage.removeItem(r[1]));
+    console.warn("🧹 Memoria llena: borrado el recorrido GPS del " + f);
+    return true;
+  } catch(e){ return false; }
+}
+
+let __ultimoAvisoMemoria = 0;
+function avisarMemoriaLlena(){
+  console.error("⚠️ No se ha podido guardar: memoria de la app llena");
+  if (Date.now() - __ultimoAvisoMemoria < 60000) return;
+  __ultimoAvisoMemoria = Date.now();
+  setTimeout(() => {
+    if (typeof mostrarToast === "function") mostrarToast("⚠️ Memoria de la app llena: no se ha podido guardar. Mira ⚙️ Sistema → Memoria de la app");
+  }, 0);
+}
 
 const denominations = [
   {c:10000,n:"100 €",short:"100€",type:"bill",class:"b-100"},{c:5000,n:"50 €",short:"50€",type:"bill",class:"b-50"},

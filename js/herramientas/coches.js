@@ -15,6 +15,18 @@ function abrirPinesPantalla(){
 }
 function cerrarPinesPantalla(){ const p = document.getElementById("pinesPantalla"); if(p) p.style.display = "none"; }
 
+/** Nº de empleado (Sistema → Turno). Vacío = no se muestra. */
+function cargarIdEmpleado(){ const v = safeStorage.get("uberCambioIdEmpleado"); return v === null ? "42487" : v; }
+function htmlIdEmpleado(grande){
+  const id = String(cargarIdEmpleado() || "").replace(/[^0-9A-Za-z-]/g, "");
+  if(!id) return "";
+  return grande
+    ? `<div onclick="copiarIdEmpleado('${id}')" title="Mi ID de empleado (toca para copiar)" style="flex-shrink:0;background:#0f172a;border:2px solid #38bdf8;border-radius:10px;padding:6px 10px;text-align:center;cursor:pointer"><div style="font-size:9px;color:#7dd3fc;font-weight:900;letter-spacing:1px">MI ID</div><div style="font-size:18px;font-weight:900;color:#fff;letter-spacing:1px;line-height:1.1">${id}</div></div>`
+    : `<div onclick="copiarIdEmpleado('${id}')" title="Mi ID de empleado" style="flex-shrink:0;height:38px;box-sizing:border-box;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;padding:2px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer"><span style="font-size:8px;color:#7dd3fc;font-weight:900;letter-spacing:0.5px;line-height:1">ID</span><span style="font-size:12px;font-weight:900;color:#fff;line-height:1.2">${id}</span></div>`;
+}
+
+function copiarIdEmpleado(id){ try { navigator.clipboard.writeText(id).then(() => mostrarToast("✅ ID copiado: " + id)).catch(() => mostrarToast("🪪 Mi ID: " + id)); } catch(e){ mostrarToast("🪪 Mi ID: " + id); } }
+
 function renderPinesResultados(){
   const cont = document.getElementById("pinesResultados"); if(!cont) return;
   const inp = document.getElementById("pinesBuscador");
@@ -39,7 +51,7 @@ function renderPinesResultados(){
 
   let html = `
     <div style="background:${cocheData ? 'linear-gradient(135deg,#064e3b,#065f46)' : '#1e293b'};border:2px solid ${cocheData ? '#10b981' : '#475569'};border-radius:16px;padding:16px;margin-bottom:14px">
-      <div style="font-size:13px;color:${cocheData ? '#a7f3d0' : '#94a3b8'};font-weight:900;letter-spacing:1px;margin-bottom:${cocheData ? '12px' : '4px'}">🚗 ${cocheData ? 'MI COCHE AHORA' : 'SIN COCHE ASIGNADO'}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:${cocheData ? '12px' : '4px'}"><div style="font-size:13px;color:${cocheData ? '#a7f3d0' : '#94a3b8'};font-weight:900;letter-spacing:1px">🚗 ${cocheData ? 'MI COCHE AHORA' : 'SIN COCHE ASIGNADO'}</div>${htmlIdEmpleado(true)}</div>
       ${cocheData ? `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
           <div style="flex:1;min-width:0"><div style="font-size:26px;font-weight:900;color:#fff;letter-spacing:2px;line-height:1">${cocheData.mat}</div><div style="font-size:44px;font-weight:900;color:#4ade80;letter-spacing:6px;margin-top:6px;line-height:1">${cocheData.pin}</div></div>
@@ -290,6 +302,7 @@ function actualizarBotonCochePrincipal(){
   // Pintamos todo
   widget.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;">
+      ${htmlIdEmpleado(false)}
       ${carHtml}
       ${mapaHtml}
       ${audioHtml}
@@ -543,8 +556,11 @@ async function subirVideoCoche(e, mat, fecha) {
     } catch(e){}
 
     datos.video = { path: relativePath, uri: uriGuardado, fecha: new Date().toISOString() };
-    safeStorage.set(clave, JSON.stringify(datos));
-    
+    if (!safeStorage.set(clave, JSON.stringify(datos))) {
+      alert("❌ El vídeo se ha grabado pero no se ha podido apuntar: la memoria de la app está llena.\nVe a ⚙️ Sistema → 💾 Memoria de la app para liberar espacio.");
+      return;
+    }
+
     mostrarToast("✅ Vídeo guardado correctamente");
     document.getElementById('modalChecklistCoche').remove();
     abrirChecklistCoche(mat, fecha);

@@ -555,3 +555,49 @@ test("configuración del aviso para fichar: se elige la hora y muestra cuándo a
   assert.equal(r.apagado, 0);
   await ctx.close();
 });
+
+test("memoria llena: se borran los recorridos GPS más viejos y se guarda igual", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T10:00:00" });
+  const r = await page.evaluate(() => {
+    const real = Storage.prototype.setItem;
+    let llena = true;
+    Storage.prototype.setItem = function(k, v){
+      if (llena && k === "uberCambioCheck_2026-12-18_1234ABC") {
+        if (this.getItem("uberCambioRecorrido_2026-12-01") !== null) throw new DOMException("full", "QuotaExceededError");
+      }
+      return real.call(this, k, v);
+    };
+    localStorage.setItem("uberCambioRecorrido_2026-12-01", "[]");
+    localStorage.setItem("uberCambioRecorrido_2026-12-10", "[]");
+    localStorage.setItem("uberCambioRecorrido_2026-12-18", "[]");
+    const ok = safeStorage.set("uberCambioCheck_2026-12-18_1234ABC", JSON.stringify({ video: { path: "x" } }));
+    Storage.prototype.setItem = real;
+    return { ok, guardado: !!localStorage.getItem("uberCambioCheck_2026-12-18_1234ABC"),
+      viejo: localStorage.getItem("uberCambioRecorrido_2026-12-01"), medio: localStorage.getItem("uberCambioRecorrido_2026-12-10"),
+      hoy: localStorage.getItem("uberCambioRecorrido_2026-12-18") };
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.guardado, true);
+  assert.equal(r.viejo, null, "el recorrido más viejo se borra");
+  assert.equal(r.medio, "[]", "los demás se quedan");
+  assert.equal(r.hoy, "[]", "el de hoy nunca se borra");
+  await ctx.close();
+});
+
+test("ID de empleado: sale en la pantalla principal y en pins, y se puede cambiar", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T10:00:00" });
+  const r = await page.evaluate(() => {
+    actualizarBotonCochePrincipal();
+    const principal = (document.getElementById("widgetCochePrincipal") || {}).textContent || "";
+    renderPinesResultados();
+    const pins = (document.getElementById("pinesResultados") || {}).textContent || "";
+    renderResetPanel();
+    document.getElementById("inputIdEmpleado").value = "";
+    guardarHoraJornadaDesdeReset();
+    return { principal, pins, vacio: htmlIdEmpleado(false) };
+  });
+  assert.match(r.principal, /42487/);
+  assert.match(r.pins, /42487/);
+  assert.equal(r.vacio, "");
+  await ctx.close();
+});

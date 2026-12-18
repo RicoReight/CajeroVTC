@@ -153,6 +153,11 @@ function renderResetPanel(){
            </div>
         </div>
 
+        <div style="margin-bottom:12px">
+          <div style="font-size:11px;color:#7dd3fc;font-weight:800;margin-bottom:4px">MI ID DE EMPLEADO (vacío = no mostrar)</div>
+          <input type="text" inputmode="numeric" id="inputIdEmpleado" value="${(typeof cargarIdEmpleado === 'function' ? cargarIdEmpleado() : '')}" placeholder="42487" style="width:100%;font-size:18px;font-weight:900;padding:10px;border-radius:10px;border:2px solid #38bdf8;background:#0f172a;color:#fff;text-align:center;outline:none;box-sizing:border-box">
+        </div>
+
         <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:12px">
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#fff;font-weight:800;cursor:pointer">
             <input type="checkbox" id="chkAvisoFichar" ${minutosAvisoFichar() > 0 ? 'checked' : ''} onchange="actualizarTextoAvisoFichar()" style="width:18px;height:18px">
@@ -235,6 +240,8 @@ function guardarHoraJornadaDesdeReset(){
   if(inpTurno && /^\d{2}:\d{2}$/.test(inpTurno.value)) safeStorage.set("uberCambioMiTurnoInicio", inpTurno.value);
   const inpFlota = document.getElementById("inputMiFlota");
   if(inpFlota) safeStorage.set("uberCambioMiFlota", inpFlota.value.trim());
+  const inpId = document.getElementById("inputIdEmpleado");
+  if(inpId) safeStorage.set("uberCambioIdEmpleado", inpId.value.trim().replace(/[^0-9A-Za-z-]/g, ""));
   if (typeof actualizarBotonCochePrincipal === 'function') actualizarBotonCochePrincipal();
   // Aviso para fichar: se guarda como minutos antes de empezar el turno
   const chkFichar = document.getElementById("chkAvisoFichar");

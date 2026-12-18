@@ -107,3 +107,55 @@ window.recibirImagenCompartida = async function(){
     setTimeout(()=>{ Fs.deleteFile({ path: 'shared_image.png', directory: dirUsado }).catch(()=>{}); }, 3000);
   } catch(e){ console.warn('Error leyendo imagen compartida:', e); } finally { setTimeout(() => { __procesandoCompartida = false; }, 3000); }
 };
+
+
+/* ==================== MEMORIA DE LA APP ====================
+   Qué ocupa la memoria interna (localStorage, unos 5-10 MB) y limpiar recorridos antiguos. */
+function calcularUsoMemoria(){
+  const grupos = {
+    "🗺️ Recorridos GPS": k => k.startsWith("uberCambioRecorrido_"),
+    "📷 Fotos de comunicados": k => k.startsWith("uberCambioFotoEmpresa_"),
+    "📍 Recogidas (zonas calientes)": k => k === "uberCambioMarcadoresViajes",
+    "📋 Revisiones de coche": k => k.startsWith("uberCambioCheck_"),
+    "⏱️ Jornadas y tiempos": k => k.startsWith("uberCambioTiempo") || k.startsWith("uberCambioHistorialJornadas") || k === "uberCambioLogEstados",
+  };
+  const r = {}; let total = 0, diasRutas = new Set();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i), v = localStorage.getItem(k) || "";
+    const bytes = (k.length + v.length) * 2;
+    total += bytes;
+    const g = Object.keys(grupos).find(n => grupos[n](k)) || "📦 Resto";
+    r[g] = (r[g] || 0) + bytes;
+    if (k.startsWith("uberCambioRecorrido_")) diasRutas.add(k.replace("uberCambioRecorrido_", "").replace("Matched_", ""));
+  }
+  return { total, grupos: r, diasRutas: [...diasRutas].sort() };
+}
+
+function abrirMemoriaApp(){
+  const u = calcularUsoMemoria();
+  const mb = b => (b / 1048576).toFixed(2).replace(".", ",") + " MB";
+  const filas = Object.entries(u.grupos).sort((a, b) => b[1] - a[1]).map(([n, b]) =>
+    `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #334155;font-size:13px"><span style="color:#e2e8f0">${n}</span><span style="color:#fff;font-weight:800">${mb(b)}</span></div>`).join("");
+  const prev = document.getElementById("modalMemoriaApp"); if (prev) prev.remove();
+  const m = document.createElement("div");
+  m.id = "modalMemoriaApp";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
+  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155">
+    <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center">💾 Memoria de la app</div>
+    <div style="font-size:24px;font-weight:900;color:#fff;text-align:center;margin:10px 0 2px">${mb(u.total)}</div>
+    <div style="font-size:11px;color:#94a3b8;text-align:center;margin-bottom:12px">El límite suele estar entre 5 y 10 MB. Si se llena, la app borra sola los recorridos GPS más antiguos.</div>
+    ${filas}
+    <div style="font-size:12px;color:#94a3b8;margin:12px 0 6px">Recorridos guardados: <b style="color:#fff">${u.diasRutas.length} días</b>${u.diasRutas.length ? ` (desde el ${u.diasRutas[0].split("-").reverse().join("/")})` : ""}</div>
+    <button type="button" onclick="limpiarRecorridosDesdeMemoria(7)" style="width:100%;background:#0891b2;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;margin-top:4px">🧹 Borrar recorridos de más de 7 días</button>
+    <button type="button" onclick="document.getElementById('modalMemoriaApp').remove()" style="width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;margin-top:8px">Cerrar</button>
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener("click", e => { if (e.target === m) m.remove(); });
+}
+
+function limpiarRecorridosDesdeMemoria(dias){
+  if (!confirm("¿Borrar los recorridos GPS de hace más de " + dias + " días?\n(Los km y viajes de cada jornada ya guardados no se pierden.)")) return;
+  limpiarRutasAntiguas(dias);
+  abrirMemoriaApp();
+  if (typeof mostrarToast === "function") mostrarToast("🧹 Recorridos antiguos borrados");
+}

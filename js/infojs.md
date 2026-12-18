@@ -90,3 +90,7 @@ version → actualizaciones → core → calculadora → caja → calendario (+ 
   jornada, descanso, avisos, depósitos, efectivo, calendario, zonas calientes y
   actualizaciones.
 - GitHub las pasa en cada push (pestaña Actions). Ver tests/LEEME.md.
+
+## Correcciones a mano (por consola, modo debug)
+- Km extra de un día: localStorage uberCambioKmsExtra_<fecha> (se suman a los del recorrido en calcularKmsTotales).
+- Tiempos de hoy: abrirCorregirTiemposHoy() / guardarCorregirTiemposHoy() (sin botón; se abre desde consola).

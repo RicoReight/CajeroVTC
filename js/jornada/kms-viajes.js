@@ -30,5 +30,7 @@ function calcularKmsTotales(fechaStr) {
   for (let i = 1; i < puntos.length; i++) {
     kms += calcularDistanciaKm(puntos[i-1].lat, puntos[i-1].lon, puntos[i].lat, puntos[i].lon);
   }
+  // Km añadidos a mano (p. ej. un recorrido que no se pudo guardar): uberCambioKmsExtra_<fecha>
+  kms += parseFloat(safeStorage.get("uberCambioKmsExtra_" + fechaStr)) || 0;
   return kms.toFixed(2);
 }

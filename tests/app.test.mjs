@@ -649,3 +649,10 @@ test("la limpieza de recorridos también borra los 'Matched' antiguos", async ()
   assert.deepEqual(r, [null, null, "[1]"]);
   await ctx.close();
 });
+
+test("km extra a mano se suman a los del recorrido", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T13:00:00", datos: { "uberCambioKmsExtra_2026-12-18": "67.53" } });
+  const km = await page.evaluate(() => calcularKmsTotales("2026-12-18"));
+  assert.equal(km, "67.53");
+  await ctx.close();
+});

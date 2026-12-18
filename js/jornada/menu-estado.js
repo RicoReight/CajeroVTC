@@ -45,7 +45,7 @@ function abrirMenuEstado() {
     
     <div style="padding:20px; overflow-y:auto; flex:1;">
       <div style="background:#0f172a; border:1px solid #334155; border-radius:12px; padding:12px; margin-bottom:20px;">
-        <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:8px;"><span style="font-size:11px; color:#94a3b8; font-weight:800;">RESUMEN DE HOY</span><button type="button" onclick="abrirCorregirTiemposHoy()" style="background:#1e293b;border:1px solid #475569;border-radius:6px;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;cursor:pointer">✏️ Corregir</button></div>
+        <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:8px;"><span style="font-size:11px; color:#94a3b8; font-weight:800;">RESUMEN DE HOY</span></div>
         
         <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="font-size:12px; color:#4ade80; font-weight:700;">🟢 Libre:</span><span style="font-size:12px; color:#fff; font-weight:900;">${formatT(sLibre)}</span></div>
         <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="font-size:12px; color:#f87171; font-weight:700;">🔴 Ocupado:</span><span style="font-size:12px; color:#fff; font-weight:900;">${formatT(sOcupado)}</span></div>

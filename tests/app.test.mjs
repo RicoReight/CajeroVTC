@@ -636,3 +636,16 @@ test("si los contadores guardados se pierden se recuperan del historial al abrir
   assert.equal(r.viajes, 7);
   await ctx.close();
 });
+
+test("la limpieza de recorridos también borra los 'Matched' antiguos", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-18T10:00:00" });
+  const r = await page.evaluate(() => {
+    localStorage.setItem("uberCambioRecorridoMatched_2026-11-01", "[1]");
+    localStorage.setItem("uberCambioRecorrido_2026-11-01", "[1]");
+    localStorage.setItem("uberCambioRecorridoMatched_2026-12-17", "[1]");
+    limpiarRutasAntiguas(7);
+    return [localStorage.getItem("uberCambioRecorridoMatched_2026-11-01"), localStorage.getItem("uberCambioRecorrido_2026-11-01"), localStorage.getItem("uberCambioRecorridoMatched_2026-12-17")];
+  });
+  assert.deepEqual(r, [null, null, "[1]"]);
+  await ctx.close();
+});

@@ -23,8 +23,8 @@ function liberarEspacioAlmacenamiento(){
     const rutas = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith("uberCambioRecorrido_")) {
-        const f = k.replace("uberCambioRecorrido_", "").replace("Matched_", "");
+      if (k && k.startsWith("uberCambioRecorrido")) {
+        const f = k.replace("uberCambioRecorridoMatched_", "").replace("uberCambioRecorrido_", "");
         if (f !== hoy) rutas.push([f, k]);
       }
     }

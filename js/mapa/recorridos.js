@@ -414,8 +414,8 @@ function limpiarRutasAntiguas(diasAConservar = 3) {
     const clavesABorrar = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith("uberCambioRecorrido_")) {
-        const fechaStr = k.replace("uberCambioRecorrido_", "").replace("Matched_", "");
+      if (k && k.startsWith("uberCambioRecorrido")) {
+        const fechaStr = k.replace("uberCambioRecorridoMatched_", "").replace("uberCambioRecorrido_", "");
         const p = fechaStr.split("-");
         if (p.length === 3) {
           const fecha = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));

@@ -113,7 +113,7 @@ window.recibirImagenCompartida = async function(){
    Qué ocupa la memoria interna (localStorage, unos 5-10 MB) y limpiar recorridos antiguos. */
 function calcularUsoMemoria(){
   const grupos = {
-    "🗺️ Recorridos GPS": k => k.startsWith("uberCambioRecorrido_"),
+    "🗺️ Recorridos GPS": k => k.startsWith("uberCambioRecorrido"),
     "📷 Fotos de comunicados": k => k.startsWith("uberCambioFotoEmpresa_"),
     "📍 Recogidas (zonas calientes)": k => k === "uberCambioMarcadoresViajes",
     "📋 Revisiones de coche": k => k.startsWith("uberCambioCheck_"),
@@ -126,7 +126,7 @@ function calcularUsoMemoria(){
     total += bytes;
     const g = Object.keys(grupos).find(n => grupos[n](k)) || "📦 Resto";
     r[g] = (r[g] || 0) + bytes;
-    if (k.startsWith("uberCambioRecorrido_")) diasRutas.add(k.replace("uberCambioRecorrido_", "").replace("Matched_", ""));
+    if (k.startsWith("uberCambioRecorrido")) diasRutas.add(k.replace("uberCambioRecorridoMatched_", "").replace("uberCambioRecorrido_", ""));
   }
   return { total, grupos: r, diasRutas: [...diasRutas].sort() };
 }

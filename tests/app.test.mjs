@@ -656,3 +656,15 @@ test("km extra a mano se suman a los del recorrido", async () => {
   assert.equal(km, "67.53");
   await ctx.close();
 });
+
+test("festivo en día de libranza a final de año se puede pedir para el año siguiente", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-24T10:00:00", datos: { uberCambioDiasNoTrabajados: JSON.stringify([5]) } });
+  const r = await page.evaluate(() => {
+    const cad = fechaCaducidad("2026-12-25");
+    const f = { fecha: "2026-12-25", nombre: "Navidad", trabajado: false, solicitado: true, aprobado: true, fechaDisfrute: "2027-04-10" };
+    return { cad: fechaLocalStr(cad), pendiente: estaPendiente(f) };
+  });
+  assert.equal(r.cad, "2027-12-25");
+  assert.equal(r.pendiente, true);
+  await ctx.close();
+});

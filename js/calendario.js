@@ -16,8 +16,11 @@ function fechaCaducidad(festivo){
   const enVac = diasPersonales.find(x => x.fecha === fecha && x.tipo === "vacacion");
   if(enVac) return null;
 
+  // Festivo en día de libranza: se puede disfrutar hasta un año después (aunque caiga
+  // a final de año, se puede pedir para meses del año siguiente)
   if(esDiaNoTrabajado(fecha)){
-    return new Date(parseInt(p[0]), 11, 31, 23, 59, 59);
+    const c = sumarMesesExacto(d, 12); c.setHours(23,59,59,0);
+    return c;
   }
   return sumarMesesExacto(d, 2);
 }
@@ -131,6 +134,9 @@ function nombreEstado(est){
 function estaPendiente(f){
   const enVac = diasPersonales.find(x => x.fecha === f.fecha && x.tipo === "vacacion");
   if(enVac) return false;
+  // Solicitado con el día de disfrute aún por llegar: pendiente aunque sea de libranza
+  // (para no archivarlo al cambiar de año)
+  if(f.solicitado && f.fechaDisfrute && !f.sacrificado && f.fechaDisfrute >= fechaLocalStr()) return true;
   if(!f.trabajado) return false;
   if(f.sacrificado) return false;
   if(!f.solicitado){

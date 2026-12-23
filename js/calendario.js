@@ -16,11 +16,10 @@ function fechaCaducidad(festivo){
   const enVac = diasPersonales.find(x => x.fecha === fecha && x.tipo === "vacacion");
   if(enVac) return null;
 
-  // Festivo en día de libranza: se puede disfrutar hasta un año después (aunque caiga
-  // a final de año, se puede pedir para meses del año siguiente)
+  // Festivo en día de libranza: hay que solicitarlo antes de fin de año
+  // (el día de disfrute sí puede caer en el año siguiente: ver fechaMaximaDisfrute)
   if(esDiaNoTrabajado(fecha)){
-    const c = sumarMesesExacto(d, 12); c.setHours(23,59,59,0);
-    return c;
+    return new Date(parseInt(p[0]), 11, 31, 23, 59, 59);
   }
   return sumarMesesExacto(d, 2);
 }
@@ -63,6 +62,16 @@ function diasHastaCaducar(festivo){
   ahora.setHours(0,0,0,0);
   cad.setHours(0,0,0,0);
   return Math.ceil((cad - ahora) / (1000*60*60*24));
+}
+
+/** Último día que se puede elegir para disfrutarlo. Libranza: cualquier día hasta fin
+    del año siguiente (caduca a fin de año para solicitarlo, no para disfrutarlo). */
+function fechaMaximaDisfrute(festivo){
+  const cad = fechaCaducidad(festivo);
+  if(!cad) return null;
+  const fecha = (typeof festivo === "string") ? festivo : festivo.fecha;
+  if(esDiaNoTrabajado(fecha)) return new Date(parseInt(fecha.slice(0,4)) + 1, 11, 31, 23, 59, 59);
+  return cad;
 }
 
 function fechaMinimaSolicitud(fechaFestivo){

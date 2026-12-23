@@ -161,7 +161,7 @@ function pedirFechaDisfrute(f, callback){
   if(prev) prev.remove();
 
   const minDate = fechaMinimaSolicitud(f.fecha);
-  const maxDate = fechaCaducidad(f);
+  const maxDate = fechaMaximaDisfrute(f);
   if(!maxDate){ alert("⚠️ Este festivo no se puede solicitar."); callback(null); return; }
   minDate.setHours(0,0,0,0); maxDate.setHours(23,59,59,999);
 

@@ -670,3 +670,13 @@ test("festivo en día de libranza: caduca a fin de año pero se puede disfrutar 
   assert.equal(r.pendiente, true);
   await ctx.close();
 });
+
+test("el reset automático del día 22 se hace al pasar ese día y pone a cero lo entregado de más", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-24T00:40:00", datos: {
+    uberCambioDiaReset: "22", uberCambioUltimoResetPropinas: "2026-11-22T08:00:00.000Z", uberCambioSaldoArrastre: "-69" } });
+  const r = await page.evaluate(() => { checkAutoResetPropinas(); return { saldo: loadSaldoArrastre(), ultimo: ultimoResetPropinas.slice(0,10), prox: fechaLocalStr(proximoResetDesde(new Date(ultimoResetPropinas))) }; });
+  assert.equal(r.saldo, 0);
+  assert.equal(r.ultimo, "2026-12-23");
+  assert.equal(r.prox, "2027-01-22");
+  await ctx.close();
+});

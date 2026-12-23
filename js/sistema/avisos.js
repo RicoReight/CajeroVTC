@@ -237,7 +237,7 @@ async function checkFestivosCaducidad(){
 function checkAutoResetPropinas(){
   if(diaReset === 0) return;
   if(!ultimoResetPropinas){ ultimoResetPropinas = new Date().toISOString(); saveUltimoResetPropinas(); return; }
-  const prox = calcularProximoReset(); if(!prox) return;
+  const prox = proximoResetDesde(new Date(ultimoResetPropinas)); if(!prox) return;
   const now = new Date();
   if(now >= prox){
     const h = loadHistoricoResets(); h.push({ fecha: now.toISOString(), propinas: totalTips }); saveHistoricoResets(h);

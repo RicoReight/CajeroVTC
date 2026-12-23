@@ -185,6 +185,21 @@ function calcularProximoReset(){
   return candidato;
 }
 
+/** Primer reset que toca después de "base" (el último reset hecho), saltando los que se
+    hayan saltado a mano. calcularProximoReset() cuenta desde ahora y por eso nunca
+    llegaba: sirve para mostrar el siguiente, no para saber si ya ha pasado. */
+function proximoResetDesde(base){
+  if(diaReset === 0 || !(base instanceof Date) || isNaN(base)) return null;
+  const skips = Math.max(0, parseInt(resetSkip) || 0);
+  const c = new Date(base.getFullYear(), base.getMonth(), 1, 0, 0, 0);
+  c.setDate(Math.min(diaReset, new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate()));
+  let meses = (c <= base) ? 1 : 0;
+  meses += skips;
+  c.setDate(1); c.setMonth(c.getMonth() + meses);
+  c.setDate(Math.min(diaReset, new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate()));
+  return c;
+}
+
 // Detector de deslizamiento desde el borde izquierdo
 
 /* ==================== GESTOS TÁCTILES (SWIPE) BLINDADO ==================== */

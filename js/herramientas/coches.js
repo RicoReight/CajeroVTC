@@ -294,7 +294,14 @@ function actualizarBotonCochePrincipal(){
     campanaColor = urgente ? "#fca5a5" : "#fed7aa";
     campanaBg = urgente ? "#7f1d1d" : "#7c2d12";
   }
-  const campanaHtml = `<button onclick="abrirModalAvisos()" style="${btnStyle} background:${campanaBg}; border:1px solid ${campanaColor}; color:#fff; position:relative;">🔔${avisos.length > 0 ? `<span style="position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:2px 5px;border-radius:10px;">${avisos.length}</span>` : ''}</button>`;
+  // Si hay festivos por caducar, la campana se agita para que la veas al abrir la app
+  const campanaAgita = avisos.some(a => a.tipo === "urgente");
+  if (campanaAgita && !document.getElementById("estiloCampanaAgita")) {
+    const st = document.createElement("style"); st.id = "estiloCampanaAgita";
+    st.textContent = "@keyframes campanaAgita{0%,50%,100%{transform:rotate(0)}5%,15%,25%,35%{transform:rotate(-14deg)}10%,20%,30%,40%{transform:rotate(14deg)}}@keyframes campanaBrillo{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.7)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}.campana-agita{animation:campanaBrillo 1.6s infinite}.campana-agita .campana-icono{display:inline-block;animation:campanaAgita 2.4s infinite;transform-origin:50% 10%}";
+    document.head.appendChild(st);
+  }
+  const campanaHtml = `<button onclick="abrirModalAvisos()" class="${campanaAgita ? 'campana-agita' : ''}" style="${btnStyle} background:${campanaBg}; border:1px solid ${campanaColor}; color:#fff; position:relative;"><span class="campana-icono">🔔</span>${avisos.length > 0 ? `<span style="position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:2px 5px;border-radius:10px;">${avisos.length}</span>` : ''}</button>`;
 
   // --- ESTADO (ANCHO COMPLETO) ---
   let estadoHtml = (typeof obtenerBotonEstadoHTML === "function") ? obtenerBotonEstadoHTML() : "";

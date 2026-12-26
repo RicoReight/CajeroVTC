@@ -99,6 +99,34 @@ function calcularProximoAviso(){
   return proximo;
 }
 
+/* Festivos por caducar: un aviso cada día de trabajo a la hora de empezar el turno
+   (no al abrir la app: para eso está la campana). IDs 300000-300099. */
+function calcularAvisosFestivosTurno(desde){
+  const lista = [];
+  const turno = (typeof cargarMiTurnoEmpresa === 'function' ? cargarMiTurnoEmpresa() : "09:00") || "09:00";
+  const [th, tm] = turno.split(":").map(Number);
+  for (let d = 0; d < 14; d++) {
+    const dia = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate() + d, th || 0, tm || 0, 0);
+    if (dia.getTime() <= desde.getTime()) continue;
+    const fecha = fechaLocalStr(dia);
+    if (typeof tipoDiaLibre === 'function' && tipoDiaLibre(fecha)) continue;
+    const inicioDia = new Date(dia); inicioDia.setHours(0,0,0,0);
+    const urg = festivos.filter(f => {
+      if(!f.trabajado || f.solicitado || f.sacrificado) return false;
+      const cad = fechaCaducidad(f); if(!cad) return false;
+      const c = new Date(cad); c.setHours(0,0,0,0);
+      const quedan = Math.ceil((c - inicioDia) / 86400000);
+      return quedan >= 0 && quedan <= 15;
+    });
+    if (!urg.length) continue;
+    const body = urg.length === 1
+      ? `Te queda poco para solicitar el festivo del ${formatearFechaBonita(urg[0].fecha)} (${urg[0].nombre}).`
+      : `Tienes ${urg.length} festivos a punto de caducar. Revísalos.`;
+    lista.push({ id: 300000 + d, title: '💼 Días pendientes de solicitar', body, channelId: 'recordatorios-alta', schedule: { at: dia, allowWhileIdle: true } });
+  }
+  return lista;
+}
+
 async function programarAvisosFestivos(){
   const Cap = window.Capacitor; if(!Cap || !Cap.Plugins || !Cap.Plugins.LocalNotifications) return;
   const LN = Cap.Plugins.LocalNotifications;
@@ -106,19 +134,7 @@ async function programarAvisosFestivos(){
     const perm = await LN.checkPermissions(); if(perm.display !== 'granted') return;
     await crearCanalRecordatorios();
     const pending = await LN.getPending(); const aBorrar = pending.notifications.filter(n => n.id >= 300000 && n.id < 400000); if(aBorrar.length > 0) await LN.cancel({ notifications: aBorrar });
-    const ahora = new Date();
-    const pendientes = festivos.filter(f => { if(!f.trabajado || f.solicitado || f.sacrificado) return false; const d = diasHastaCaducar(f); return d > 0 && d <= 90; });
-    const notificaciones = [];
-    pendientes.forEach(f => {
-      const caducidad = fechaCaducidad(f.fecha); if(!caducidad) return;
-      const p = f.fecha.split("-"); const idBase = (parseInt(p[0]) * 10000 + parseInt(p[1]) * 100 + parseInt(p[2])) % 9000;
-      [15, 5, 1].forEach((diasAntes, k) => {
-        const [hh, mm] = horaRecordatorio.split(":").map(Number);
-        const fechaAviso = new Date(caducidad.getTime()); fechaAviso.setDate(fechaAviso.getDate() - diasAntes); fechaAviso.setHours(hh, mm, 0, 0);
-        if(fechaAviso.getTime() <= ahora.getTime()) return;
-        notificaciones.push({ id: 300000 + idBase * 10 + k, title: '💼 Festivo a punto de caducar', body: `Te quedan ${diasAntes} día${diasAntes !== 1 ? 's' : ''} para solicitar el festivo del ${formatearFechaBonita(f.fecha)} (${f.nombre}).`, channelId: 'recordatorios-alta', schedule: { at: fechaAviso, allowWhileIdle: true } });
-      });
-    });
+    const notificaciones = calcularAvisosFestivosTurno(new Date());
     if(notificaciones.length > 0){ await LN.schedule({ notifications: notificaciones }); }
   } catch(e){}
 }

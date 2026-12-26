@@ -62,7 +62,6 @@ async function init(){
   try { solicitarPermisoNotificaciones(); } catch(e){}
   setTimeout(() => { activarPantallaSiempreActiva(); }, 600);
   setTimeout(() => { crearCanalNotificacionesZona(); }, 500);
-  setTimeout(() => { checkFestivosCaducidad(); }, 1500);
   setTimeout(() => { programarAvisosFestivos(); }, 2000);
   setTimeout(() => { programarAvisosResetPropinas(); }, 2200);
   setTimeout(() => { programarAvisosDeposito(); }, 2400);

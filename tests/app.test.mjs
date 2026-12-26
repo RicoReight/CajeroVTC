@@ -680,3 +680,18 @@ test("el reset automático del día 22 se hace al pasar ese día y pone a cero l
   assert.equal(r.prox, "2027-01-22");
   await ctx.close();
 });
+
+test("festivos por caducar: aviso los días de trabajo a la hora del turno y la campana se agita", async () => {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-26T01:55:00", datos: {
+    uberCambioMiTurnoInicio: "09:00", uberCambioDiasNoTrabajados: JSON.stringify([1]),
+    uberCambioFestivos: JSON.stringify([{ fecha: "2026-10-12", nombre: "Día Nacional", trabajado: true, solicitado: false, aprobado: false, fechaSolicitud: null, fechaDisfrute: null, sacrificado: false }]) } });
+  const r = await page.evaluate(() => {
+    const l = calcularAvisosFestivosTurno(new Date());
+    actualizarBotonCochePrincipal();
+    return { dias: l.map(n => fechaLocalStr(n.schedule.at) + " " + n.schedule.at.getHours()), agita: !!document.querySelector("#widgetCochePrincipal .campana-agita") };
+  });
+  // El 12/10 cae en lunes (libranza): caduca el 31/12. Avisa a las 9 los días de trabajo hasta el 31, el lunes 28 no.
+  assert.deepEqual(r.dias, ["2026-12-26 9", "2026-12-27 9", "2026-12-29 9", "2026-12-30 9", "2026-12-31 9"]);
+  assert.equal(r.agita, true);
+  await ctx.close();
+});

@@ -49,6 +49,25 @@ test("la versión de la app coincide con el número de commits", { skip: !fs.exi
   if (!parcial) assert.ok(v === commits || v === commits + 1, `APP_VERSION=${v} pero hay ${commits} commits`);
 });
 
+
+test("rediseño: ninguna función del diseño anterior (clasica/) se ha perdido", () => {
+  const nombres = (dir) => {
+    const out = new Set();
+    for (const f of archivosJs(dir)) for (const m of fs.readFileSync(f, "utf8").matchAll(/^(?:async\s+)?function\s+([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)\s*\(/gm)) out.add(m[1]);
+    return out;
+  };
+  const antes = nombres(path.join(RAIZ, "clasica", "js")), ahora = nombres(path.join(RAIZ, "js"));
+  assert.deepEqual([...antes].filter((n) => !ahora.has(n)), []);
+});
+
+test("rediseño: la copia del diseño anterior (clasica/) carga sin errores y comparte los datos", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP.replace("/index.html", "/clasica/index.html"), { datos: { uberCambioIdEmpleado: "12345" } });
+  await avanzar(page, 1);
+  assert.deepEqual(errores, []);
+  assert.match(await page.evaluate(() => document.getElementById("widgetCochePrincipal")?.innerText || ""), /12345/);
+  await ctx.close();
+});
+
 // ---------------------------------------------------------------- Jornada
 test("el reloj grande avanza y la tarjeta cuadra con el menú", async () => {
   const { page, errores, ctx } = await abrirApp(URL_APP);

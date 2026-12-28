@@ -14,51 +14,57 @@ function cerrarPeajePantalla(){ document.getElementById("peajePantalla").style.d
 function renderPeajePantalla(){
   const cont = document.getElementById("peajeContenido"); if(!cont) return;
   const st = peajeState;
+  const peajesMes = loadPeajesHistorial().filter(p => p.fecha.startsWith(fechaLocalStr().slice(0,7)));
+  const totalMes = peajesMes.reduce((s, p) => s + p.importe, 0);
+  const sub = document.getElementById("peajeSub"); if (sub) sub.textContent = "Gastado este mes: " + moneyText(totalMes);
+  const pieza = (d, n, extra) => `<div class="pz">${n > 0 ? `<span class="badge"${extra || ""}>×${n}</span>` : ""}${uiPieza(d)}</div>`;
 
   if(st.fase === 1){
-    const peajesMes = loadPeajesHistorial().filter(p => p.fecha.startsWith(fechaLocalStr().slice(0,7)));
-    const totalMes = peajesMes.reduce((s, p) => s + p.importe, 0);
+    const ultimos = peajesMes.slice(-3).reverse();
     cont.innerHTML = `
-      <div class="card" style="margin:0 0 12px 0;text-align:center;background:#1e293b;border:1px solid #475569">
-        <div style="font-size:14px;color:#94a3b8;font-weight:800;margin-bottom:12px">¿CUÁNTO VALE EL PEAJE?</div>
-        <input type="number" id="peajeInput" inputmode="decimal" step="0.01" placeholder="Ej: 4.20" style="width:100%;font-size:32px;font-weight:900;padding:16px;border-radius:12px;border:2px solid #3b82f6;background:#0f172a;color:#38bdf8;text-align:center;outline:none;margin-bottom:14px">
-        <button type="button" onclick="calcPeajeSugerencia()" style="width:100%;background:#0284c7;color:#fff;border:none;border-radius:10px;padding:16px;font-weight:900;font-size:16px;cursor:pointer">🔎 Calcular cómo pagar</button>
-      </div>
-      <div class="card" style="margin:0 0 12px 0;background:#0f172a;border:1px solid #334155;text-align:center">
-        <div style="font-size:11px;color:#94a3b8;font-weight:700">GASTADO ESTE MES</div>
-        <div style="font-size:20px;font-weight:900;color:#fca5a5;margin-top:4px">${moneyText(totalMes)}</div>
-      </div>`;
+      <div class="lbl sep">¿CUÁNTO VALE EL PEAJE?</div>
+      <div class="inp grande"><input type="number" id="peajeInput" inputmode="decimal" step="0.01" placeholder="0,00"><span>€</span></div>
+      <button type="button" class="btn p ancho" style="min-height:60px;font-size:17px" onclick="calcPeajeSugerencia()">${ico("search")} Calcular cómo pagar</button>
+      <div class="card fila-ajuste" style="margin-top:14px"><div><b>Gastado este mes</b><small>${peajesMes.length} peaje${peajesMes.length !== 1 ? "s" : ""}</small></div><b style="font-size:20px;color:#ff8f8f">${moneyText(totalMes)}</b></div>
+      ${ultimos.length ? `<div class="grp">ÚLTIMOS PEAJES</div><div class="card" style="padding:2px 16px">${ultimos.map(p => { const d = new Date(p.fecha); return `<div class="ln"><span>${d.toLocaleDateString("es-ES",{day:"2-digit",month:"2-digit"})} · ${d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span><b>${moneyText(p.importe)}</b></div>`; }).join("")}</div>` : ""}`;
     setTimeout(() => { const inp = document.getElementById("peajeInput"); if(inp) inp.focus(); }, 100);
     return;
   }
 
   if(st.fase === 2){
-    let html = `<div class="card" style="margin:0 0 12px 0;background:#1e293b;border:2px solid #0284c7"><div style="font-size:12px;color:#93c5fd;font-weight:900;letter-spacing:0.5px;margin-bottom:8px">💵 PAGA CON ESTO (${moneyText(st.importe)})</div><div class="change-grid" style="margin-bottom:12px">`;
-    let totEntregado = 0;
+    let piezas = "", totEntregado = 0;
     Object.keys(st.pagado).forEach(cStr => {
       const c = parseInt(cStr), n = st.pagado[c], d = denominations.find(x => x.c === c);
-      if(d && n > 0){ totEntregado += n * c; const cl = d.type === "bill" ? "bill-graphic " : "coin-graphic "; html += `<div class="cash-item"><div class="badge">x${n}</div><div class="${cl}${d.class}">${d.short}</div></div>`; }
+      if(d && n > 0){ totEntregado += n * c; piezas += pieza(d, n); }
     });
-    html += `</div>`;
     const dif = totEntregado - st.importe;
-    if(dif > 0) html += `<div style="font-size:12px;color:#fbbf24;background:#78350f;padding:8px;border-radius:8px;text-align:center;margin-bottom:10px">⚠️ Te tienen que devolver <b>${moneyText(dif)}</b></div>`;
-    else html += `<div style="font-size:12px;color:#4ade80;background:#064e3b;padding:8px;border-radius:8px;text-align:center;margin-bottom:10px">✅ Pago exacto. No te dan cambio.</div>`;
-    html += `<button type="button" onclick="confirmarPagoPeaje()" style="width:100%;background:#b45309;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;font-size:15px;cursor:pointer">💸 He pagado</button></div>`;
-    cont.innerHTML = html; return;
+    cont.innerHTML = `
+      <div class="card">
+        <div class="lbl">ENTREGA ESTO · ${moneyText(st.importe)}</div>
+        <div class="piezas" style="margin:12px 0 4px">${piezas}</div>
+      </div>
+      ${dif > 0 ? `<div class="alert w">${ico("arrow-left-right")}<div>Te tienen que devolver <b>${moneyText(dif)}</b></div></div>`
+               : `<div class="alert g">${ico("circle-check")}<div>Pago exacto. No te dan cambio.</div></div>`}
+      <div class="cta">
+        <button type="button" class="btn" style="flex:0 0 60px" onclick="abrirPeajePantalla()" aria-label="Volver a empezar">${ico("undo-2")}</button>
+        <button type="button" class="btn p" style="min-height:60px;font-size:17px" onclick="confirmarPagoPeaje()">${ico("check")} He pagado</button>
+      </div>`;
+    return;
   }
 
   if(st.fase === 3){
-    let html = `<div class="card" style="margin:0 0 12px 0;background:#1e293b;border:2px solid #fbbf24"><div style="font-size:12px;color:#fbbf24;font-weight:900;letter-spacing:0.5px;margin-bottom:8px">🪙 ¿QUÉ CAMBIO TE HAN DADO?</div><div style="font-size:12px;color:#94a3b8;margin-bottom:12px;text-align:center">Pulsa las piezas que te han devuelto.</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px">`;
-    denominations.forEach(d => {
-      const n = st.cambioRecibido[d.c] || 0, cl = d.type === "bill" ? "bill-graphic " : "coin-graphic ";
-      html += `<div onclick="addCambioPeaje(${d.c})" style="background:${n>0?'#4c1d95':'#283548'};border:2px solid ${n>0?'#8b5cf6':'#475569'};border-radius:10px;padding:8px;text-align:center;cursor:pointer;position:relative"><div class="${cl}${d.class}" style="font-size:12px;margin-bottom:4px">${d.short}</div><div style="font-size:11px;color:#fff;font-weight:800">${d.n}</div>${n > 0 ? `<div style="position:absolute;top:-6px;right:-6px;background:#8b5cf6;color:#fff;font-size:11px;font-weight:900;padding:2px 6px;border-radius:10px">x${n}</div>` : ""}</div>`;
-    });
-    html += `</div>`;
     let totCambio = 0; Object.keys(st.cambioRecibido).forEach(cStr => { totCambio += parseInt(cStr) * st.cambioRecibido[cStr]; });
     const esperado = st.totEntregado - st.importe, cuadra = (totCambio === esperado);
-    html += `<div style="text-align:center;font-size:14px;font-weight:800;color:${cuadra?'#4ade80':'#fbbf24'};padding:10px;background:#0f172a;border-radius:8px;margin-bottom:12px">Cambio marcado: ${moneyText(totCambio)} / ${moneyText(esperado)}</div>`;
-    html += `<button type="button" onclick="finalizarPeaje()" style="width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;margin-bottom:8px">✅ Guardar y cerrar</button><button type="button" onclick="resetCambioPeaje()" style="width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer">🗑️ Limpiar cambio</button></div>`;
-    cont.innerHTML = html; return;
+    cont.innerHTML = `
+      <div class="lbl sep">¿QUÉ CAMBIO TE HAN DADO?</div>
+      <div class="nota">Toca las piezas que te han devuelto.</div>
+      <div class="pz-grid">${denominations.map(d => { const n = st.cambioRecibido[d.c] || 0; return `<button type="button" class="pz-b${n > 0 ? " on" : ""}" onclick="addCambioPeaje(${d.c})">${n > 0 ? `<span class="badge">×${n}</span>` : ""}${uiPieza(d)}</button>`; }).join("")}</div>
+      <div class="card centro-c" style="font-weight:800;color:${cuadra ? "var(--money)" : "var(--warn)"}">Cambio marcado: ${moneyText(totCambio)} de ${moneyText(esperado)}</div>
+      <div class="cta">
+        <button type="button" class="btn" style="flex:0 0 60px" onclick="resetCambioPeaje()" aria-label="Limpiar cambio">${ico("trash-2")}</button>
+        <button type="button" class="btn p" style="min-height:60px;font-size:17px" onclick="finalizarPeaje()">${ico("check")} Guardar y cerrar</button>
+      </div>`;
+    return;
   }
 }
 

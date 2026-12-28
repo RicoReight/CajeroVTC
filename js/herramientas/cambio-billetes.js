@@ -95,52 +95,29 @@ function renderRecomendacionCambio(){
     const pedirKeys = Object.keys(pedir).map(k => parseInt(k)).filter(c => pedir[c] > 0).sort((a, b) => b - a);
     const huchaKeys = Object.keys(sacarHucha).map(k => parseInt(k)).filter(c => sacarHucha[c] > 0).sort((a, b) => b - a);
 
-    html += `<div class="card" style="margin:0 0 12px 0;background:#1e293b;border:2px solid #3b82f6">`;
-    html += `<div style="font-size:12px;color:#93c5fd;font-weight:900;letter-spacing:1px;margin-bottom:8px">💵 DESGLOSE DE BILLETES</div>`;
-    html += `<div style="font-size:11px;color:#94a3b8;margin-bottom:10px;line-height:1.4">Tienes <b style="color:#93c5fd">${moneyText(totalSobra)}</b> en billetes que acumulas. Cámbialos por piezas más útiles.</div>`;
-
-    if(entregarKeys.length){
-      html += `<div style="font-size:11px;color:#f87171;font-weight:800;margin-bottom:4px">📤 ENTREGAS</div>`;
-      entregarKeys.forEach(c => {
-        const d = denominations.find(x => x.c === c);
-        if(d) html += `<div style="display:flex;justify-content:space-between;font-size:13px;color:#fff;padding:2px 0"><span>${entregar[c]} × ${d.n}</span><span style="color:#f87171;font-weight:700">${moneyText(entregar[c] * c)}</span></div>`;
-      });
-    }
-    if(huchaKeys.length){
-      html += `<div style="font-size:11px;color:#c4b5fd;font-weight:800;margin:8px 0 4px">🐷 SACAS DE LA HUCHA</div>`;
-      huchaKeys.forEach(c => {
-        const d = denominations.find(x => x.c === c);
-        if(d) html += `<div style="display:flex;justify-content:space-between;font-size:13px;color:#fff;padding:2px 0"><span>${sacarHucha[c]} × ${d.n}</span><span style="color:#c4b5fd;font-weight:700">${moneyText(sacarHucha[c] * c)}</span></div>`;
-      });
-    }
-    if(pedirKeys.length){
-      html += `<div style="font-size:11px;color:#4ade80;font-weight:800;margin:8px 0 4px">📥 PIDES AL BANCO</div>`;
-      pedirKeys.forEach(c => {
-        const d = denominations.find(x => x.c === c);
-        if(d) html += `<div style="display:flex;justify-content:space-between;font-size:13px;color:#fff;padding:2px 0"><span>${pedir[c]} × ${d.n}</span><span style="color:#4ade80;font-weight:700">${moneyText(pedir[c] * c)}</span></div>`;
-      });
-    }
-    
-    // 👇 AQUÍ ESTÁ LA MAGIA: Si sobra algo que no se puede cambiar, te manda a depositar
+    const filas = (keys, obj) => keys.map(c => { const d = denominations.find(x => x.c === c); return d ? `<div class="ln"><span>${obj[c]} × ${d.n}</span><b>${moneyText(obj[c] * c)}</b></div>` : ""; }).join("");
+    html += `<div class="card rec-c" style="--c:var(--info)">
+      <div class="lbl" style="color:var(--info)">${ico("sparkles")} DESGLOSE DE BILLETES</div>
+      <div class="nota" style="margin:6px 0 8px">Tienes <b style="color:var(--tx)">${moneyText(totalSobra)}</b> en billetes que acumulas. Cámbialos por piezas más útiles.</div>
+      ${entregarKeys.length ? `<div class="sub-t mal">${ico("upload")} ENTREGAS</div>${filas(entregarKeys, entregar)}` : ""}
+      ${huchaKeys.length ? `<div class="sub-t" style="color:#c4b5fd">${ico("piggy-bank")} SACAS DE LA HUCHA</div>${filas(huchaKeys, sacarHucha)}` : ""}
+      ${pedirKeys.length ? `<div class="sub-t ok">${ico("download")} PIDES AL BANCO</div>${filas(pedirKeys, pedir)}` : ""}`;
     if (restante > 0) {
-      html += `<div style="margin-top:12px;padding:10px;background:#78350f;border:1px solid #b45309;border-radius:8px;font-size:12px;color:#fbbf24;line-height:1.4">
-         ⚠️ Te sobran <b>${moneyText(restante)}</b> en billetes, pero <b>ya tienes suficiente cambio</b> de piezas pequeñas. No hace falta que los cambies.
-      </div>
-      <button type="button" onclick="cerrarCambioPantalla(); abrirCierrePantalla();" style="width:100%;margin-top:10px;background:#b45309;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">🏦 IR A DEPOSITAR AL BANCO</button>`;
+      html += `<div class="alert w" style="margin:10px 0 8px">${ico("triangle-alert")}<div>Te sobran <b>${moneyText(restante)}</b> en billetes, pero <b>ya tienes suficiente cambio</b> de piezas pequeñas. No hace falta cambiarlos.</div></div>
+      <button type="button" class="btn sec ancho" onclick="cerrarCambioPantalla(); abrirCierrePantalla();">${ico("landmark")} Ir a depositar</button>`;
     } else if (tE > 0) {
-      html += `<button type="button" onclick="aplicarRecomendacionCambio(${tE})" style="width:100%;margin-top:10px;background:#1e40af;color:#fff;border:1px solid #3b82f6;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">✅ USAR ESTA RECOMENDACIÓN</button>`;
+      html += `<button type="button" class="btn p ancho" style="margin-top:10px" onclick="aplicarRecomendacionCambio(${tE})">${ico("check")} Usar esta recomendación</button>`;
     }
     html += `</div>`;
   }
 
   if(monedasSobran.length){
-    html += `<div class="card" style="margin:0 0 12px 0;background:#2e1065;border:2px solid #7c3aed">`;
-    html += `<div style="font-size:12px;color:#c4b5fd;font-weight:900;letter-spacing:1px;margin-bottom:8px">🐷 MONEDAS · MOVER A HUCHA</div>`;
-    html += `<div style="font-size:11px;color:#e9d5ff;margin-bottom:10px;line-height:1.4">Las monedas <b>no se pueden llevar al banco</b>. Llévalas a casa y apúntalas en la Hucha. Total: <b style="color:#c4b5fd">${moneyText(totalMonedasSobra)}</b></div>`;
-    monedasSobran.forEach(x => {
-      html += `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #3b0764"><span style="font-size:13px;color:#fff;font-weight:700">${x.cantidad} × ${x.d.n}</span><button type="button" onclick="abrirModalMoverHucha(${x.index}, ${x.cantidad})" style="background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:800;font-size:12px;cursor:pointer">🐷 Mover</button></div>`;
-    });
-    html += `<button type="button" onclick="moverTodasMonedasAHucha()" style="width:100%;margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">🐷 Mover TODAS a la Hucha</button></div>`;
+    html += `<div class="card rec-c" style="--c:#b07cff">
+      <div class="lbl" style="color:#c4b5fd">${ico("piggy-bank")} MONEDAS · MOVER A LA HUCHA</div>
+      <div class="nota" style="margin:6px 0 8px">Las monedas <b>no se pueden llevar al banco</b>. Llévalas a casa y apúntalas en la hucha. Total: <b style="color:#c4b5fd">${moneyText(totalMonedasSobra)}</b></div>
+      ${monedasSobran.map(x => `<div class="ln"><span>${x.cantidad} × ${x.d.n}</span><button type="button" class="btn-mini gris" onclick="abrirModalMoverHucha(${x.index}, ${x.cantidad})">${ico("piggy-bank")} Mover</button></div>`).join("")}
+      <button type="button" class="btn sec ancho" style="margin-top:8px" onclick="moverTodasMonedasAHucha()">${ico("piggy-bank")} Mover todas a la hucha</button>
+    </div>`;
   }
 
   return html;
@@ -179,18 +156,17 @@ function moverTodasMonedasAHucha(){
 function renderCambioInicio(){
   const cont=document.getElementById("cambioContenido"); if(!cont)return;
   let html = renderRecomendacionCambio();
-  html += "<div class='card' style='margin:0 0 12px 0'>";
-  html+="<div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>¿QUÉ VAS A CAMBIAR?</div>";
-  html+="<div style='font-size:12px;color:#64748b;margin-bottom:10px'>Pulsa las piezas que entregarás. Debajo verás cuántas tienes.</div>";
-  html+="<div style='font-size:11px;color:#4ade80;font-weight:800;letter-spacing:0.5px;margin-bottom:6px'>💵 BILLETES</div>";
-  html+="<div id='cambioBotonesBilletes' style='display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px'></div>";
-  html+="<div style='font-size:11px;color:#facc15;font-weight:800;letter-spacing:0.5px;margin-bottom:6px'>🪙 MONEDAS</div>";
-  html+="<div id='cambioBotonesMonedas' style='display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px'></div>";
-  html+="<div style='display:flex;justify-content:space-between;align-items:center;padding:10px;background:#1e293b;border-radius:8px;margin-bottom:12px'><span style='font-size:13px;color:#94a3b8;font-weight:700'>Total a cambiar:</span><span id='cambioTotal' style='font-size:18px;font-weight:900;color:#38bdf8'>0,00 €</span></div>";
-  html+="<button type='button' onclick='calcularCambio()' style='width:100%;background:#1e40af;color:#fff;border:1px solid #3b82f6;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:8px'>🔀 Continuar</button>";
-  html+="<div style='display:flex;gap:8px;margin-bottom:8px'><button type='button' onclick='deshacerCambioEntregar()' style='flex:1;background:#78350f;color:#fbbf24;border:1px solid #b45309;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>↩ Deshacer</button><button type='button' onclick='resetCambioEntregar()' style='flex:1;background:#7f1d1d;color:#fff;border:1px solid #b91c1c;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>🗑️ Limpiar</button></div>";
-  html+="<button type='button' onclick='cerrarCambioPantalla()' style='width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>✖ Cancelar</button></div>";
-  html+="<div id='cambioHistorial'></div>";
+  html += `<div class="lbl sep">¿QUÉ VAS A CAMBIAR?</div>
+    <div class="nota">Toca las piezas que entregas. Debajo ves cuántas tienes.</div>
+    <div class="section">BILLETES</div><div id="cambioBotonesBilletes" class="pz-grid g5"></div>
+    <div class="section">MONEDAS</div><div id="cambioBotonesMonedas" class="pz-grid"></div>
+    <div class="card fila-ajuste"><b>Total a cambiar</b><b id="cambioTotal" style="font-size:22px;color:var(--info)">0,00 €</b></div>
+    <div class="cta" style="margin-top:0">
+      <button type="button" class="btn" style="flex:0 0 56px" onclick="deshacerCambioEntregar()" aria-label="Deshacer">${ico("undo-2")}</button>
+      <button type="button" class="btn" style="flex:0 0 56px" onclick="resetCambioEntregar()" aria-label="Limpiar">${ico("trash-2")}</button>
+      <button type="button" class="btn p" onclick="calcularCambio()">${ico("arrow-left-right")} Continuar</button>
+    </div>
+    <div id="cambioHistorial"></div>`;
   cont.innerHTML=html;
   renderCambioBotones('cambioBotonesBilletes', [10000,5000,2000,1000,500]);
   renderCambioBotones('cambioBotonesMonedas', [200,100,50,20,10,5,2,1]);
@@ -207,7 +183,7 @@ function renderCambioBotones(containerId, valores){
     if(idx < 0) return;
 
     const wrap = document.createElement("div");
-    wrap.style.cssText = "position:relative";
+    wrap.className = "pz-w";
 
     const b = document.createElement("button");
     b.type = "button";
@@ -227,7 +203,7 @@ function renderCambioBotones(containerId, valores){
 
     const bd = document.createElement("div");
     bd.id = "cambioBadge" + c;
-    bd.style.cssText = "position:absolute;top:-6px;right:-6px;background:#38bdf8;color:#0f172a;font-size:11px;font-weight:900;padding:2px 6px;border-radius:10px;display:none";
+    bd.className = "badge"; bd.style.display = "none";
 
     wrap.appendChild(b);
     wrap.appendChild(bd);
@@ -240,27 +216,14 @@ function renderCambioBotones(containerId, valores){
 function actualizarBotonCambio(c){
   const b = document.getElementById("cambioBtn" + c);
   if(!b) return;
-
   const i = denominations.findIndex(x => x.c === c);
   if(i < 0) return;
-
   const d = denominations[i];
   const sa = stock[i] || 0;
   const sel = cambioState.aEntregar[c] || 0;
   const rest = Math.max(0, sa - sel);
-
-  b.innerHTML =
-    "<div style='font-size:14px;font-weight:800'>" + (c / 100) + " €</div>" +
-    "<div style='font-size:10px;color:#94a3b8;font-weight:600;margin-top:2px'>" +
-      "tienes " + sa + (sel > 0 ? " · quedan " + rest : "") +
-    "</div>";
-
-  b.style.cssText =
-    "width:100%;background:#283548;border:1px solid #475569;color:#fff;" +
-    "padding:10px 4px;border-radius:10px;" +
-    "cursor:" + (rest <= 0 ? "not-allowed" : "pointer") + ";" +
-    "opacity:" + (rest <= 0 ? "0.45" : "1");
-
+  b.className = "pz-b" + (sel > 0 ? " on" : "");
+  b.innerHTML = uiPieza(d) + `<small>tienes ${sa}${sel > 0 ? " · quedan " + rest : ""}</small>`;
   b.disabled = rest <= 0;
 }
 
@@ -269,7 +232,7 @@ function actualizarCambioInicio(){
   denominations.forEach(d=>{
     const n=cambioState.aEntregar[d.c]||0; tot+=d.c*n;
     const bd=document.getElementById("cambioBadge"+d.c);
-    if(bd){ if(n>0){bd.textContent="x"+n;bd.style.display="block"} else bd.style.display="none"; }
+    if(bd){ if(n>0){bd.textContent="×"+n;bd.style.display="block"} else bd.style.display="none"; }
   });
   const el=document.getElementById("cambioTotal"); if(el)el.textContent=moneyText(tot);
   
@@ -303,34 +266,33 @@ function renderCambioManual(total,minEnt,soloMonedas){
   const opc = soloMonedas ? denominations.slice() : denominations.filter(d => d.c < minE);
 
   let html="";
-  if(cambioState.sinDatos){ html+="<div class='card' style='margin:0 0 12px 0;background:#1e3a8a;border:1px solid #3b82f6'><div style='font-size:13px;color:#bfdbfe;font-weight:800;margin-bottom:6px'>🧠 Aún no tengo datos suficientes</div><div style='font-size:12px;color:#93c5fd;line-height:1.5'>Necesito al menos <b>10 operaciones</b> para sugerirte. De momento elige a mano.<br><br>Llevas <b>"+statsOps.operations+"</b> operaciones.</div></div>"; }
-  html+="<div class='card' style='margin:0 0 12px 0'>";
-  html+="<div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>✍️ ELIGE A MANO</div>";
-  html+="<div style='font-size:12px;color:#64748b;margin-bottom:10px'>Marca las piezas que quieres recibir. La suma debe ser "+moneyText(total)+".</div>";
-  if(soloMonedas){ html+="<div style='font-size:11px;color:#fbbf24;font-weight:700;margin-bottom:10px;padding:6px 10px;background:#78350f;border-radius:8px'>💡 Entregas monedas: puedes pedir cualquier pieza, incluso un billete más grande.</div>"; }
-  html+="<div id='cambioManBotones' style='display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px'></div></div>";
-  html+="<div class='card' style='margin:0 0 12px 0'><div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px'><span style='font-size:13px;color:#94a3b8'>Suma actual:</span><span id='cambioManSuma' style='font-size:18px;font-weight:900;color:#38bdf8'>0,00 €</span></div><div style='display:flex;justify-content:space-between;align-items:center'><span style='font-size:13px;color:#94a3b8'>Objetivo:</span><span style='font-size:18px;font-weight:900;color:#4ade80'>"+moneyText(total)+"</span></div><div id='cambioManEstado' style='text-align:center;font-size:13px;font-weight:700;margin-top:10px'></div></div>";
-  html+="<button type='button' onclick='confirmarCambio("+total+")' id='cambioManBtn' style='width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:8px'>✅ Confirmar cambio</button>";
-  html+="<div style='display:flex;gap:8px;margin-bottom:8px'><button type='button' onclick='deshacerCambioRecibir("+total+")' style='flex:1;background:#78350f;color:#fbbf24;border:1px solid #b45309;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>↩ Deshacer</button><button type='button' onclick='resetCambioManual("+total+")' style='flex:1;background:#7f1d1d;color:#fff;border:1px solid #b91c1c;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>🗑️ Limpiar</button></div>";
-  html+="<button type='button' onclick='cerrarCambioPantalla()' style='width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>✖ Cancelar</button>";
+  if(cambioState.sinDatos){ html+=`<div class="alert i">${ico("info")}<div><b>Aún no tengo datos suficientes.</b> Necesito al menos 10 operaciones para sugerirte; de momento elige a mano. Llevas <b>${statsOps.operations}</b>.</div></div>`; }
+  html+=`<div class="lbl sep">ELIGE A MANO</div><div class="nota">Toca las piezas que quieres recibir. La suma tiene que ser ${moneyText(total)}.</div>`;
+  if(soloMonedas){ html+=`<div class="alert w">${ico("info")}<div>Entregas monedas: puedes pedir cualquier pieza, incluso un billete más grande.</div></div>`; }
+  html+=`<div id="cambioManBotones" class="pz-grid"></div>
+    <div class="card" style="padding:2px 16px"><div class="ln"><span>Suma actual</span><b id="cambioManSuma" style="color:var(--info);font-size:18px">0,00 €</b></div><div class="ln"><span>Objetivo</span><b class="ok" style="font-size:18px">${moneyText(total)}</b></div></div>
+    <div id="cambioManEstado" class="centro-c" style="font-weight:800;margin-bottom:10px"></div>
+    <div class="cta" style="margin-top:0">
+      <button type="button" class="btn" style="flex:0 0 56px" onclick="deshacerCambioRecibir(${total})" aria-label="Deshacer">${ico("undo-2")}</button>
+      <button type="button" class="btn" style="flex:0 0 56px" onclick="resetCambioManual(${total})" aria-label="Limpiar">${ico("trash-2")}</button>
+      <button type="button" class="btn p" id="cambioManBtn" onclick="confirmarCambio(${total})">${ico("check")} Confirmar cambio</button>
+    </div>`;
   cont.innerHTML=html;
   const bot=document.getElementById("cambioManBotones");
   opc.forEach(d=>{
     const idx=denominations.findIndex(x=>x.c===d.c), sa=stock[idx]||0;
-    const wrap=document.createElement("div"); wrap.style.cssText="position:relative";
-    const b=document.createElement("button"); b.type="button";
-    b.innerHTML="<div style='font-size:13px;font-weight:800'>"+d.n+"</div><div style='font-size:10px;color:#94a3b8;font-weight:600;margin-top:2px'>tienes "+sa+"</div>";
-    b.style.cssText="width:100%;background:#283548;border:1px solid #475569;color:#fff;padding:8px 4px;border-radius:10px;cursor:pointer";
+    const wrap=document.createElement("div"); wrap.className="pz-w";
+    const b=document.createElement("button"); b.type="button"; b.className="pz-b";
+    b.innerHTML=uiPieza(d)+`<small>tienes ${sa}</small>`;
     b.onclick=()=>{ cambioState.aRecibir[d.c]=(cambioState.aRecibir[d.c]||0)+1; if(!cambioState.ordenRecibir)cambioState.ordenRecibir=[]; cambioState.ordenRecibir.push(d.c); actualizarCambioManual(total); };
-    const bd=document.createElement("div"); bd.id="cambioManBadge"+d.c;
-    bd.style.cssText="position:absolute;top:-6px;right:-6px;background:#38bdf8;color:#0f172a;font-size:11px;font-weight:900;padding:2px 6px;border-radius:10px;display:none";
+    const bd=document.createElement("div"); bd.id="cambioManBadge"+d.c; bd.className="badge"; bd.style.display="none";
     wrap.appendChild(b); wrap.appendChild(bd); bot.appendChild(wrap);
   });
   actualizarCambioManual(total);
 }
 function resetCambioManual(total){cambioState.aRecibir={};cambioState.ordenRecibir=[];renderCambioManual(total)}
 function deshacerCambioRecibir(total){if(!cambioState.ordenRecibir)cambioState.ordenRecibir=[];const last=cambioState.ordenRecibir.pop();if(last==null)return;if(cambioState.aRecibir[last]>0){cambioState.aRecibir[last]--;if(cambioState.aRecibir[last]<=0)delete cambioState.aRecibir[last]}actualizarCambioManual(total)}
-function actualizarCambioManual(total){let s=0;denominations.forEach(d=>{const n=cambioState.aRecibir[d.c]||0;s+=d.c*n;const bd=document.getElementById("cambioManBadge"+d.c);if(bd){if(n>0){bd.textContent="x"+n;bd.style.display="block"}else bd.style.display="none"}});const el=document.getElementById("cambioManSuma");if(el)el.textContent=moneyText(s);const est=document.getElementById("cambioManEstado");const btn=document.getElementById("cambioManBtn");if(est&&btn){if(s===total){est.innerHTML="<span style='color:#4ade80'>✅ Cuadra perfectamente</span>";btn.style.opacity="1";btn.style.pointerEvents="auto"}else if(s<total){est.innerHTML="<span style='color:#fbbf24'>⚠️ Te faltan "+moneyText(total-s)+"</span>";btn.style.opacity="0.5";btn.style.pointerEvents="none"}else{est.innerHTML="<span style='color:#ef4444'>⚠️ Te pasas por "+moneyText(s-total)+"</span>";btn.style.opacity="0.5";btn.style.pointerEvents="none"}}}
+function actualizarCambioManual(total){let s=0;denominations.forEach(d=>{const n=cambioState.aRecibir[d.c]||0;s+=d.c*n;const bd=document.getElementById("cambioManBadge"+d.c);if(bd){if(n>0){bd.textContent="×"+n;bd.style.display="block"}else bd.style.display="none"}});const el=document.getElementById("cambioManSuma");if(el)el.textContent=moneyText(s);const est=document.getElementById("cambioManEstado");const btn=document.getElementById("cambioManBtn");if(est&&btn){if(s===total){est.innerHTML="<span class='ok'>Cuadra perfectamente</span>";btn.style.opacity="1";btn.style.pointerEvents="auto"}else if(s<total){est.innerHTML="<span class='wr'>Te faltan "+moneyText(total-s)+"</span>";btn.style.opacity="0.5";btn.style.pointerEvents="none"}else{est.innerHTML="<span class='mal'>Te pasas por "+moneyText(s-total)+"</span>";btn.style.opacity="0.5";btn.style.pointerEvents="none"}}}
 
 function confirmarCambio(total){
   let s = 0; denominations.forEach(d => { s += d.c * (cambioState.aRecibir[d.c] || 0); });
@@ -425,35 +387,34 @@ function renderCambioResultado(total){
 
   if(ord.length === 0){
     const esJuntar = (total <= 200) || Object.keys(cambioState.aEntregar).every(k=>parseInt(k)<=200);
-    let msg = esJuntar ? "🤔 No hay ninguna pieza mayor que <b>"+moneyText(total)+"</b> que puedas pedir.<br><br><span style='color:#94a3b8;font-size:13px'>Puedes juntar más monedas para conseguir un billete o una pieza más grande.</span>" : "🤔 No hay piezas disponibles para dar cambio de <b>"+moneyText(total)+"</b>.<br><br><span style='color:#94a3b8;font-size:13px'>Revisa el inventario o repón caja.</span>";
-    let html = "<div class='card' style='margin:0 0 12px 0;text-align:center'><div style='font-size:44px;margin-bottom:10px'>🤔</div><div style='font-size:14px;color:#fbbf24;line-height:1.6;font-weight:700'>"+msg+"</div></div><button type='button' onclick='cerrarCambioPantalla()' style='width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer'>✖ Cerrar</button>";
-    cont.innerHTML = html; return;
+    const msg = esJuntar ? `No hay ninguna pieza mayor que <b>${moneyText(total)}</b> que puedas pedir.<br>Puedes juntar más monedas para conseguir un billete o una pieza más grande.`
+                         : `No hay piezas disponibles para dar cambio de <b>${moneyText(total)}</b>.<br>Revisa el inventario o repón caja.`;
+    cont.innerHTML = `<div class="alert w">${ico("circle-alert")}<div>${msg}</div></div><button type="button" class="btn ancho" onclick="cerrarCambioPantalla()">Cerrar</button>`;
+    return;
   }
-
-  let html="<div class='card' style='margin:0 0 12px 0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:12px'>🤖 PROPUESTA BASADA EN TUS HÁBITOS</div><div style='font-size:12px;color:#4ade80;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>ENTREGAS AL BANCO</div><div class='change-grid'>";
-  Object.keys(cambioState.aEntregar).forEach(k=>{
-    const c=parseInt(k), n=cambioState.aEntregar[c];
-    if(n>0){ const d=denominations.find(x=>x.c===c); if(d){ const cl = d.type==="bill" ? "bill-graphic " : "coin-graphic "; html+="<div class='cash-item'><div class='badge'>x"+n+"</div><div class='"+cl+d.class+"'>"+d.short+"</div></div>"; } }
-  });
-  html+="</div><div style='font-size:12px;color:#38bdf8;font-weight:800;letter-spacing:0.5px;margin:16px 0 8px;padding-top:14px;border-top:1px solid #334155'>PIDE QUE TE DEVUELVAN</div><div class='change-grid'>";
-  ord.forEach(c=>{ const n=cambioState.aRecibir[c], d=denominations.find(x=>x.c===c); if(d){ const cl=d.type==="bill"?"bill-graphic ":"coin-graphic "; html+="<div class='cash-item'><div class='badge'>x"+n+"</div><div class='"+cl+d.class+"'>"+d.short+"</div></div>"; } });
-  html+="</div><div style='display:flex;justify-content:space-between;padding:14px 0 0;margin-top:14px;border-top:1px solid #334155;font-size:16px;color:#fff'><span style='font-weight:800'>Total:</span><span style='font-weight:900;color:#4ade80'>"+moneyText(total)+"</span></div></div>";
-  html+="<button type='button' onclick='confirmarCambio("+total+")' style='width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:8px'>✅ Confirmar cambio</button>";
-  html+="<button type='button' onclick='pasarAModoManual("+total+")' style='width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:8px'>✍️ Ajustar a mano</button>";
-  html+="<button type='button' onclick='cerrarCambioPantalla()' style='width:100%;background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>✖ Cancelar</button>";
-  cont.innerHTML=html;
+  const piezas = (obj) => Object.keys(obj).map(k => parseInt(k)).filter(c => obj[c] > 0).sort((a,b) => b-a).map(c => { const d = denominations.find(x => x.c === c); return d ? `<div class="pz"><span class="badge">×${obj[c]}</span>${uiPieza(d)}</div>` : ""; }).join("");
+  cont.innerHTML = `<div class="card">
+      <div class="lbl">${ico("sparkles")} PROPUESTA SEGÚN TUS HÁBITOS</div>
+      <div class="sub-t mal" style="margin-top:12px">${ico("upload")} ENTREGAS</div><div class="piezas">${piezas(cambioState.aEntregar)}</div>
+      <div class="sep-l"></div>
+      <div class="sub-t" style="color:var(--info)">${ico("download")} PIDE QUE TE DEN</div><div class="piezas">${piezas(cambioState.aRecibir)}</div>
+      <div class="sep-l"></div>
+      <div class="fila-titulo" style="margin:0"><b>Total</b><b class="ok" style="font-size:20px">${moneyText(total)}</b></div>
+    </div>
+    <button type="button" class="btn p ancho" style="min-height:58px" onclick="confirmarCambio(${total})">${ico("check")} Confirmar cambio</button>
+    <button type="button" class="btn sec ancho" style="margin-top:8px" onclick="pasarAModoManual(${total})">${ico("pencil")} Ajustar a mano</button>`;
 }
 function pasarAModoManual(total){cambioState.modo="manual";cambioState.sinDatos=false;cambioState.aRecibir={};cambioState.ordenRecibir=[];renderCambioManual(total)}
 
 function renderCambioHistorial(){
   const box=document.getElementById("cambioHistorial"); if(!box)return;
   const cm=loadCambios(); if(!cm.length){box.innerHTML="";return}
-  let html="<div class='card' style='margin:0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>📜 HISTORIAL DE CAMBIOS</div>";
+  let html=`<div class="grp">HISTORIAL DE CAMBIOS</div><div class="card" style="padding:2px 16px">`;
   cm.slice(-15).reverse().forEach(c=>{
     const d=new Date(c.fecha), f=d.toLocaleDateString("es-ES")+" · "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
     const ent=Object.keys(c.aEntregar).map(k=>{const ce=parseInt(k),n=c.aEntregar[k],p=denominations.find(x=>x.c===ce);return n+"×"+(p?p.short:(ce/100)+"€")}).join(" + ");
     const rec=Object.keys(c.aRecibir).map(k=>{const ce=parseInt(k),n=c.aRecibir[k],p=denominations.find(x=>x.c===ce);return n+"×"+(p?p.short:(ce/100)+"€")}).join(" + ");
-    html+="<div style='padding:10px 0;border-bottom:1px solid #334155'><div style='font-size:12px;color:#94a3b8;margin-bottom:4px'>📝 "+f+"</div><div style='font-size:13px;color:#fff'><b>Cambio de "+moneyText(c.total)+"</b></div><div style='font-size:12px;color:#4ade80;margin-top:2px'>→ "+ent+"</div><div style='font-size:12px;color:#38bdf8;margin-top:2px'>← "+rec+"</div></div>";
+    html+=`<div class="hist-f"><small>${f}</small><b>Cambio de ${moneyText(c.total)}</b><div class="mal">${ico("upload")} ${ent}</div><div style="color:var(--info)">${ico("download")} ${rec}</div></div>`;
   });
-  box.innerHTML=html;
+  box.innerHTML=html+`</div>`;
 }

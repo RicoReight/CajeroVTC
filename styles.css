@@ -623,3 +623,18 @@ body.sin-nav .cobrar-hoja,body:not(.en-cobrar) .cobrar-hoja{display:none}
 .ctr button{width:38px;height:38px;border-radius:11px;background:var(--s3);border:none;color:var(--tx);font-weight:900;font-size:20px;padding:0}
 .ctr button:disabled{opacity:.3}
 .ctr span{width:34px;text-align:center;font-weight:900;font-size:17px;color:var(--tx3)}
+.pz-grid.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pz-w{position:relative}
+.pz-w .badge{background:var(--info);color:#04140d}
+.pz-b small{position:absolute;bottom:3px;left:0;right:0;font-size:9.5px;color:var(--tx3);font-weight:700;text-align:center}
+.pz-w .pz-b{width:100%;height:72px;padding-bottom:14px}
+.pz-b:disabled{opacity:.4}
+.pz-grid.g5 .pz-b .bill-graphic{width:48px;height:28px;font-size:11px}
+.rec-c{border-left:3px solid var(--c)}
+.sub-t{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:900;letter-spacing:1px;margin:10px 0 2px}
+.sub-t .ico{width:14px;height:14px}
+.hist-f{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.hist-f:last-child{border-bottom:none}
+.hist-f small{display:block;color:var(--tx3);font-size:12px}
+.hist-f>div{display:flex;align-items:center;gap:5px;font-size:12.5px;margin-top:2px}
+.hist-f .ico{width:13px;height:13px}

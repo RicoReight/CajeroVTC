@@ -59,7 +59,7 @@ function actualizarReponerPropuesta(){
         ${conHucha.map(x => `<div class="stp">${uiPieza(x.d)}<div class="nm">${x.deHucha} × ${x.d.n}<small>${moneyText(x.deHucha * x.d.c)}</small></div></div>`).join("")}
         <button type="button" class="btn sec ancho" style="margin-top:8px" onclick="sacarTodaLaHuchaReponer()">${ico("piggy-bank")} Sacar de la hucha</button></div>`;
     }
-    // El banco solo da billetes: las monedas que falten (y no estén apuntadas en la hucha) salen de casa
+    // Al banco no se le piden monedas sueltas: las que falten (y no estén en la hucha) se sacan cambiando un billete o de casa
     const rowF = x => {
       const d = x.d, c = d.c, marc = reponerState.marcados[c] !== false;
       return `<label class="stp rep-f${marc ? "" : " off"}"><input type="checkbox" data-c="${c}" ${marc?'checked':''} onchange="toggleMarcadoReponer(this)">${uiPieza(d)}<div class="nm reponerFila">${x.deBanco} × ${d.n}<small>${moneyText(x.deBanco * c)}</small></div></label>`;
@@ -79,8 +79,8 @@ function actualizarReponerPropuesta(){
       const lista = o => Object.keys(o).map(k => parseInt(k)).filter(c => o[c] > 0).sort((a,b) => b-a).map(c => o[c] + " × " + denominations.find(d => d.c === c).n).join(", ");
       html += `<div class="card rec-c" style="--c:#b07cff"><div class="fila-titulo" style="margin:0"><span class="lbl" style="color:#c4b5fd">${ico(usar ? "arrow-left-right" : "piggy-bank")} ${usar ? "MONEDAS · CAMBIA UN BILLETE" : "MONEDAS · SÁCALAS DE CASA"}</span><b id="reponerTotalCasa" style="font-size:22px">${moneyText(usar ? plan.valor : tot(m))}</b></div>
         <div class="nota" style="margin:4px 0 6px">${usar
-          ? `El banco no da monedas y no las tienes en la hucha. Coge ${[lista(plan.billetes) ? `<b style="color:var(--tx)">${lista(plan.billetes)}</b> de la hucha` : "", lista(plan.billetesCaja) ? `<b style="color:var(--tx)">${lista(plan.billetesCaja)}</b> de los que te sobran en la caja` : ""].filter(Boolean).join(" y ")} y ${Object.values(plan.billetes).concat(Object.values(plan.billetesCaja)).reduce((a,b)=>a+b,0) > 1 ? "cámbialos" : "cámbialo"} por estas monedas.`
-          : `El banco no da monedas. No las tienes apuntadas en la hucha: cógelas de casa si las tienes.`}</div>
+          ? `No las tienes en la hucha. Coge ${[lista(plan.billetes) ? `<b style="color:var(--tx)">${lista(plan.billetes)}</b> de la hucha` : "", lista(plan.billetesCaja) ? `<b style="color:var(--tx)">${lista(plan.billetesCaja)}</b> de los que te sobran en la caja` : ""].filter(Boolean).join(" y ")} y ${Object.values(plan.billetes).concat(Object.values(plan.billetesCaja)).reduce((a,b)=>a+b,0) > 1 ? "cámbialos" : "cámbialo"} en el banco por estas monedas.`
+          : `No las tienes apuntadas en la hucha: cógelas de casa si las tienes.`}</div>
         ${m.map(rowF).join("")}
         ${usar && plan.restoValor > 0 ? `<div class="nota" style="margin:8px 0 0">Del cambio te sobran <b style="color:var(--tx)">${moneyText(plan.restoValor)}</b>: pídelos en ${lista(plan.resto)}. También van a la caja.</div>` : ""}
         ${plan ? `<label class="fila-ajuste" style="margin-top:10px"><div><b style="font-size:14px">Cambiar un billete</b><small>Si no, las coges de casa</small></div><input type="checkbox" class="sw" ${usar ? "checked" : ""} onchange="reponerState.cambiarBillete=this.checked;actualizarReponerPropuesta()"></label>` : ""}

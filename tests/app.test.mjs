@@ -464,7 +464,7 @@ test("cambio de billetes: la recomendación con hucha se aplica y el banco tiene
   await ctx.close();
 });
 
-test("cambio de billetes: el banco solo da billetes y la hucha no se contradice", async () => {
+test("cambio de billetes: en el banco nunca entregas monedas, todo cuadra y la hucha no se contradice", async () => {
   const { page, ctx } = await abrirApp(URL_APP);
   const r = await page.evaluate(() => {
     const st = {2000:5,1000:15,500:4,200:9,100:10,50:8,20:12,10:8,5:19,2:14,1:19};
@@ -482,7 +482,6 @@ test("cambio de billetes: el banco solo da billetes y la hucha no se contradice"
              contradiccion: Object.keys(sacarHucha).filter(c => sacarHucha[c] > 0 && mover.includes(+c)) };
   });
   assert.ok(r.banco, "lo que entregas en el banco = lo que te da");
-  assert.equal(r.pidesMonedas, false);
   assert.equal(r.entregasMonedas, false);
   assert.deepEqual(r.contradiccion, []);
   assert.match(r.html, /SACA DE LA HUCHA/);
@@ -556,6 +555,30 @@ test("reponer: si faltan monedas que no están en la hucha, cambia un billete (h
   assert.equal(r.huchaBaja, 2000, "sale de la hucha el billete");
   assert.equal(r.cajaSube, r.plan.valor - deCaja, "en la caja: entran monedas por todo el valor y salen los billetes de la caja");
   assert.match(alertas.at(-1), /Billete cambiado por monedas/);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test("billetes que sobran: se proponen a la hucha y se mueven con confirmación", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  const r = await page.evaluate(() => {
+    const st = {2000:5,1000:15,500:4,200:9,100:10,50:8,20:12,10:8,5:19,2:14,1:19};
+    denominations.forEach((d,i) => { stock[i] = st[d.c] || 0; hucha[i] = 0; });
+    statsOps.operations = 200;
+    const sp = {500:120,200:150,100:200,50:90,20:100,10:60,5:50,2:30,1:30};
+    denominations.forEach((d,i) => statsOps.spent[i] = sp[d.c] || 0);
+    const html = renderRecomendacionCambio();
+    const a = JSON.parse(JSON.stringify(__billetesAHucha));
+    const caja0 = denominations.reduce((t,d,i) => t + d.c*stock[i], 0);
+    moverBilletesSobrantesAHucha();
+    const caja1 = denominations.reduce((t,d,i) => t + d.c*stock[i], 0), h1 = denominations.reduce((t,d,i) => t + d.c*hucha[i], 0);
+    renderStockList();
+    return { html, a, baja: caja0 - caja1, h1, sug: document.getElementById("recomendacionesBox").innerHTML };
+  });
+  assert.match(r.html, /BILLETES QUE SOBRAN/);
+  const valor = Object.keys(r.a).reduce((t,c) => t + c*r.a[c], 0);
+  assert.ok(valor > 0);
+  assert.equal(r.baja, valor); assert.equal(r.h1, valor);
   assert.deepEqual(errores, []);
   await ctx.close();
 });

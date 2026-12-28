@@ -213,7 +213,9 @@ function renderRecomendaciones(){
     const total=billetesMas.reduce((t,x)=>t+x.n*x.d.c,0);
     html+=`<div class="sug-g"><div class="sub-t" style="color:var(--info)">${ico("banknote")} BILLETES DE MÁS · ${moneyText(total)}</div>`;
     billetesMas.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}<small>no los necesitas${aguantaTxt(x)}</small></span><b style="color:var(--info)">${x.n} de más</b></div>`; });
-    html+=`<div class="sug-acc"><button type="button" class="btn sec" onclick="abrirCambioPantalla()">${ico("arrow-left-right")} Cambiar</button><button type="button" class="btn sec" onclick="abrirCierrePantalla()">${ico("landmark")} Depositar</button></div></div>`;
+    const lista="{"+billetesMas.map(x=>x.d.c+":"+x.n).join(",")+"}";
+    html+=`<div class="nota" style="margin:6px 0 0">Guárdalos en la hucha y, cuando te falten monedas, los cambias en el banco.</div>
+      <div class="sug-acc"><button type="button" class="btn p" onclick="moverBilletesSobrantesAHucha(${lista})">${ico("piggy-bank")} A la hucha</button><button type="button" class="btn sec" onclick="abrirCambioPantalla()">${ico("arrow-left-right")} Cambiar</button><button type="button" class="btn sec" onclick="abrirCierrePantalla()">${ico("landmark")} Depositar</button></div></div>`;
   }
   if(monedasMas.length){
     const total=monedasMas.reduce((t,x)=>t+x.n*x.d.c,0);

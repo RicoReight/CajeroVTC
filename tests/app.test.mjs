@@ -68,6 +68,29 @@ test("rediseño: la copia del diseño anterior (clasica/) carga sin errores y co
   await ctx.close();
 });
 
+
+test("rediseño: las 6 pestañas y todo lo de Más se abren sin errores", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T10:00:00" });
+  const r = await page.evaluate(async () => {
+    const fallos = [];
+    seleccionarCoche(pinesLista[0].mat); cambiarEstadoApp("libre");
+    for (const t of ["mapa", "jornada", "coche", "calendario", "mas", "cobrar"]) {
+      try { irPestana(t); const activa = document.querySelector("#navInferior .on"); if (!activa || activa.dataset.tab !== t) fallos.push("pestaña " + t + " no marcada"); }
+      catch (e) { fallos.push(t + ": " + e.message); }
+    }
+    irPestana("mas");
+    for (const b of document.querySelectorAll("#masPantalla .it")) {
+      if (/diseño anterior/.test(b.textContent)) continue;
+      try { b.click(); cerrarTodasLasPantallas(); document.querySelectorAll(".ventana").forEach((v) => v.remove()); irPestana("mas"); }
+      catch (e) { fallos.push(b.textContent.trim() + ": " + e.message); }
+    }
+    return fallos;
+  });
+  assert.deepEqual(r, []);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
 // ---------------------------------------------------------------- Jornada
 test("el reloj grande avanza y la tarjeta cuadra con el menú", async () => {
   const { page, errores, ctx } = await abrirApp(URL_APP);

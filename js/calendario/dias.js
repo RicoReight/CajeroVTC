@@ -8,31 +8,32 @@ function abrirDiasNoTrabajadosPantalla(){
   const d = document.getElementById("drawer"), o = document.getElementById("overlay");
   if(d) d.classList.remove("active"); if(o) o.classList.remove("active");
   const prev = document.getElementById("modalDiasNoTrab"); if(prev) prev.remove();
-  const m = document.createElement("div");
-  m.id = "modalDiasNoTrab"; m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
+  const m = uiVentana("modalDiasNoTrab", "");
   const renderBotones = () => ORDEN_DIAS_VISUAL.map(dia => {
     const activo = diasNoTrabajados.includes(dia);
-    const bg = activo ? "#7f1d1d" : "#1e293b", borde = activo ? "#ef4444" : "#475569", color = activo ? "#fca5a5" : "#94a3b8";
-    return `<button type="button" data-dia="${dia}" style="flex:1;min-width:0;padding:14px 4px;border-radius:10px;border:2px solid ${borde};background:${bg};color:${color};font-weight:900;font-size:15px;cursor:pointer">${NOMBRES_DIAS_CORTOS[dia]}</button>`;
+    return `<button type="button" data-dia="${dia}" class="opc${activo ? " on" : ""}" style="--c:#ff5c5c;flex:1;min-width:0;padding:0">${NOMBRES_DIAS_CORTOS[dia]}</button>`;
   }).join("");
-  const textoTotales = () => { if(diasNoTrabajados.length === 0) return "⚠️ No has marcado ningún día libre"; const ordenados = diasNoTrabajados.slice().sort((a,b) => ORDEN_DIAS_VISUAL.indexOf(a) - ORDEN_DIAS_VISUAL.indexOf(b)); return "Días libres: " + ordenados.map(d => NOMBRES_DIAS_CORTOS[d]).join(", "); };
+  const textoTotales = () => { if(diasNoTrabajados.length === 0) return "No has marcado ningún día libre"; const ordenados = diasNoTrabajados.slice().sort((a,b) => ORDEN_DIAS_VISUAL.indexOf(a) - ORDEN_DIAS_VISUAL.indexOf(b)); return "Días libres: " + ordenados.map(d => NOMBRES_DIAS_CORTOS[d]).join(", "); };
   const pintar = () => {
-    m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:400px;width:100%;border:1px solid #334155"><div style="font-size:16px;font-weight:900;color:#fca5a5;text-align:center;margin-bottom:6px">📅 Días no trabajados</div><div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:18px;line-height:1.4">Marca los días que <b>NO</b> trabajas.<br>Los festivos que caigan en estos días caducan el <b>31 de diciembre</b>.</div><div id="diasNoTrabBotones" style="display:flex;gap:6px;margin-bottom:18px">${renderBotones()}</div><div style="font-size:12px;color:#a7f3d0;background:#164e63;padding:10px 12px;border-radius:8px;margin-bottom:16px;line-height:1.4;text-align:center">${textoTotales()}</div><div style="display:flex;gap:8px"><button type="button" id="diasNoTrabCancelar" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cancelar</button><button type="button" id="diasNoTrabGuardar" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">✅ Guardar</button></div></div>`;
+    m.querySelector(".ventana-c").innerHTML = `<div class="grab"></div><h3>${ico("calendar-x")} Días no trabajados</h3><div class="sub">Marca los días que <b>no</b> trabajas. Los festivos que caigan en estos días caducan el 31 de diciembre.</div>
+      <div id="diasNoTrabBotones" style="display:flex;gap:6px;margin-bottom:14px">${renderBotones()}</div>
+      <div class="alert ${diasNoTrabajados.length ? "i" : "w"}">${ico("calendar-days")}<div>${textoTotales()}</div></div>
+      <div class="cta"><button type="button" class="btn" id="diasNoTrabCancelar">Cancelar</button><button type="button" class="btn p" id="diasNoTrabGuardar">${ico("check")} Guardar</button></div>`;
     m.querySelectorAll("[data-dia]").forEach(btn => { btn.onclick = () => { const dia = parseInt(btn.dataset.dia); const idx = diasNoTrabajados.indexOf(dia); if(idx >= 0) diasNoTrabajados.splice(idx, 1); else diasNoTrabajados.push(dia); pintar(); }; });
     document.getElementById("diasNoTrabCancelar").onclick = () => m.remove();
     document.getElementById("diasNoTrabGuardar").onclick = () => { saveDiasNoTrabajados(); m.remove(); const txt = diasNoTrabajados.length ? diasNoTrabajados.slice().sort((a,b) => ORDEN_DIAS_VISUAL.indexOf(a) - ORDEN_DIAS_VISUAL.indexOf(b)).map(d => NOMBRES_DIAS_CORTOS[d]).join(", ") : "ninguno"; mostrarToast("✅ Días no trabajados: " + txt); try { renderDiasTrabajo(); } catch(e){} try { renderResetPanel(); } catch(e){} try { programarAvisosFestivos(); } catch(e){} };
   };
-  document.body.appendChild(m); m.addEventListener("click", (e) => { if(e.target === m) m.remove(); }); pintar();
+  pintar();
 }
 
 /* ==================== MODALES DEL CALENDARIO ==================== */
 function abrirModalDiasAsignados(){
   const anio = diasAnioVista, actuales = parseInt(diasVacacionesAsignados[String(anio)]) || 0;
   const prev = document.getElementById("modalDiasAsignados"); if(prev) prev.remove();
-  const m = document.createElement("div");
-  m.id = "modalDiasAsignados"; m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155"><div style="font-size:16px;font-weight:900;color:#22d3ee;text-align:center;margin-bottom:6px">🏖️ Días de vacaciones</div><div style="font-size:13px;color:#94a3b8;text-align:center;margin-bottom:18px">Año ${anio}</div><div style="font-size:12px;color:#94a3b8;font-weight:700;margin-bottom:8px;line-height:1.4;text-align:center">¿Cuántos días te ha asignado la empresa este año?</div><input type="number" id="diasAsignadosInput" min="0" max="365" value="${actuales}" style="width:100%;font-size:36px;font-weight:900;padding:16px;border-radius:12px;border:2px solid #0891b2;background:#0f172a;color:#22d3ee;text-align:center;outline:none;margin-bottom:8px"><div style="display:flex;justify-content:center;gap:6px;margin-bottom:18px"><button type="button" onclick="setDiasAsignadosQuick(20)" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer">20</button><button type="button" onclick="setDiasAsignadosQuick(22)" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer">22</button><button type="button" onclick="setDiasAsignadosQuick(25)" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer">25</button><button type="button" onclick="setDiasAsignadosQuick(30)" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer">30</button></div><div style="display:flex;gap:8px"><button type="button" onclick="cerrarModalDiasAsignados()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cancelar</button><button type="button" onclick="guardarDiasAsignados()" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">✅ Guardar</button></div></div>`;
-  document.body.appendChild(m); m.addEventListener("click", (e) => { if(e.target === m) cerrarModalDiasAsignados(); });
+  uiVentana("modalDiasAsignados", `<h3>${ico("tree-palm")} Días de vacaciones</h3><div class="sub">Año ${anio} · ¿cuántos días te ha asignado la empresa?</div>
+    <input type="number" id="diasAsignadosInput" min="0" max="365" value="${actuales}" style="font-size:38px;font-weight:900;text-align:center;color:#22d3ee">
+    <div class="rapidos" style="justify-content:center">${[20,22,25,30].map(n => `<button type="button" class="btn-mini gris" onclick="setDiasAsignadosQuick(${n})">${n}</button>`).join("")}</div>
+    <div class="cta"><button type="button" class="btn" onclick="cerrarModalDiasAsignados()">Cancelar</button><button type="button" class="btn p" onclick="guardarDiasAsignados()">${ico("check")} Guardar</button></div>`);
 }
 function cerrarModalDiasAsignados(){ const m = document.getElementById("modalDiasAsignados"); if(m) m.remove(); }
 function setDiasAsignadosQuick(n){ const inp = document.getElementById("diasAsignadosInput"); if(inp) inp.value = n; }
@@ -48,10 +49,10 @@ function abrirModalDiaPersonal(fechaExistente){
   const esNuevo = !fechaExistente; const hoy = new Date();
   const fechaDefault = hoy.getFullYear() + "-" + String(hoy.getMonth()+1).padStart(2,"0") + "-" + String(hoy.getDate()).padStart(2,"0");
   const fecha = fechaExistente || fechaDefault; const existente = fechaExistente ? diasPersonales.find(d => d.fecha === fechaExistente) : null;
-  const m = document.createElement("div");
-  m.id = "modalDiaPersonal"; m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155"><div style="font-size:16px;font-weight:900;color:#a78bfa;text-align:center;margin-bottom:16px">${esNuevo ? "👤 Nuevo día personal" : "👤 Editar día personal"}</div><div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px">FECHA</div><input type="date" id="dpFecha" value="${fecha}" style="width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:14px;outline:none"><div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px">NOTA (OPCIONAL)</div><input type="text" id="dpNota" placeholder="Ej: fiesta familiar" value="${existente && existente.nota ? existente.nota : ''}" style="width:100%;font-size:14px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:16px;outline:none"><div style="display:flex;gap:8px"><button type="button" onclick="cerrarModalDiaPersonal()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cancelar</button><button type="button" onclick="guardarDiaPersonal('${fechaExistente || ''}')" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">✅ Guardar</button></div></div>`;
-  document.body.appendChild(m); m.addEventListener("click", (e) => { if(e.target === m) cerrarModalDiaPersonal(); });
+  uiVentana("modalDiaPersonal", `<h3>${ico("user")} ${esNuevo ? "Nuevo día personal" : "Editar día personal"}</h3><div class="sub">Tienes 2 al año</div>
+    <label class="campo">Fecha<input type="date" id="dpFecha" value="${fecha}"></label>
+    <label class="campo">Nota (opcional)<input type="text" id="dpNota" placeholder="Ej: fiesta familiar" value="${existente && existente.nota ? existente.nota : ''}"></label>
+    <div class="cta"><button type="button" class="btn" onclick="cerrarModalDiaPersonal()">Cancelar</button><button type="button" class="btn p" onclick="guardarDiaPersonal('${fechaExistente || ''}')">${ico("check")} Guardar</button></div>`);
 }
 function cerrarModalDiaPersonal(){ const m = document.getElementById("modalDiaPersonal"); if(m) m.remove(); }
 function guardarDiaPersonal(fechaVieja){

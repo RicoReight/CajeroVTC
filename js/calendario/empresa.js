@@ -61,8 +61,8 @@ async function compartirFotoEmpresa(fechaStr, dataUrl, motivo){
 
 function verFotoEmpresaGrande(dataUrl){
   const v = document.createElement("div");
-  v.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:100000;display:flex;align-items:center;justify-content:center;padding:10px";
-  v.innerHTML = `<img src="${dataUrl}" style="max-width:100%;max-height:100%;border-radius:8px">`;
+  v.className = "ventana centro foto-grande";
+  v.innerHTML = `<img src="${dataUrl}" alt="Foto del mensaje">`;
   v.onclick = () => v.remove();
   document.body.appendChild(v);
 }
@@ -104,58 +104,39 @@ function cargarMiFlotaEmpresa(){ const v = safeStorage.get("uberCambioMiFlota");
 function abrirDiaEmpresa(fechaStr){
   const existente = diasPersonales.find(d => d.fecha === fechaStr && d.tipo === "empresa");
   let fotoActual = existente ? cargarFotoEmpresa(fechaStr) : null;
-  const prev = document.getElementById("modalDiaEmpresa"); if(prev) prev.remove();
-  const m = document.createElement("div");
-  m.id = "modalDiaEmpresa";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto";
-  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:400px;width:100%;border:1px solid #9a3412">
-    <div style="font-size:16px;font-weight:900;color:#fb923c;text-align:center;margin-bottom:4px">🏢 No trabajado por la empresa</div>
-    <div style="font-size:13px;color:#cbd5e1;text-align:center;margin-bottom:14px">${formatearFechaBonita(fechaStr)}</div>
-    <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-bottom:6px">MOTIVO (opcional)</div>
-    <textarea id="diaEmpresaMotivo" rows="3" placeholder="Ej. Sin coche disponible, taller, me mandaron a casa…" style="width:100%;box-sizing:border-box;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:10px;padding:10px;font-size:14px;resize:vertical">${existente ? escapeHtmlEmpresa(existente.nota || "") : ""}</textarea>
-
-    <div style="font-size:11px;color:#94a3b8;font-weight:800;margin:12px 0 6px">📷 FOTO DEL MENSAJE (prueba)</div>
-    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:11px;color:#94a3b8">
-      <span>Tu turno empieza a las</span>
-      <input id="diaEmpresaMiTurno" type="time" value="${cargarMiTurnoEmpresa()}" style="background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px;font-size:12px">
-      <span>· flota</span>
-      <input id="diaEmpresaMiFlota" type="text" value="${escapeHtmlEmpresa(cargarMiFlotaEmpresa())}" placeholder="Cupra" style="width:70px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px;font-size:12px">
+  const m = uiVentana("modalDiaEmpresa", `
+    <h3>${ico("briefcase")} No trabajado por la empresa</h3><div class="sub">${formatearFechaBonita(fechaStr)}</div>
+    <label class="campo">Motivo (opcional)<textarea id="diaEmpresaMotivo" rows="3" placeholder="Ej. Sin coche disponible, taller, me mandaron a casa…" style="font-size:15px;resize:vertical">${existente ? escapeHtmlEmpresa(existente.nota || "") : ""}</textarea></label>
+    <div class="lbl" style="margin:10px 0 6px">FOTO DEL MENSAJE (PRUEBA)</div>
+    <div class="fila-turno">
+      <span>Tu turno empieza a las</span><input id="diaEmpresaMiTurno" type="time" value="${cargarMiTurnoEmpresa()}">
+      <span>· flota</span><input id="diaEmpresaMiFlota" type="text" value="${escapeHtmlEmpresa(cargarMiFlotaEmpresa())}" placeholder="Cupra">
     </div>
     <div id="diaEmpresaFotoBox"></div>
     <input type="file" id="diaEmpresaFotoInput" accept="image/*" style="display:none">
-    <div id="diaEmpresaOcrEstado" style="font-size:11px;color:#94a3b8;margin-top:6px;min-height:14px"></div>
-
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button type="button" id="diaEmpresaCancelar" style="flex:1;background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;cursor:pointer">Cancelar</button>
-      <button type="button" id="diaEmpresaGuardar" style="flex:1;background:#ea580c;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">${existente ? "Guardar" : "Marcar"}</button>
+    <div id="diaEmpresaOcrEstado" class="nota" style="margin:6px 0 0;min-height:14px"></div>
+    <div class="cta">
+      <button type="button" class="btn" id="diaEmpresaCancelar">Cancelar</button>
+      <button type="button" class="btn p" id="diaEmpresaGuardar">${existente ? "Guardar" : "Marcar"}</button>
     </div>
-    ${existente ? `<button type="button" id="diaEmpresaQuitar" style="width:100%;margin-top:8px;background:#7f1d1d;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;cursor:pointer">🗑️ Quitar la marca (lo trabajé)</button>` : ""}
-  </div>`;
-  document.body.appendChild(m);
-  m.addEventListener("click", (e) => { if(e.target === m) m.remove(); });
+    ${existente ? `<button type="button" id="diaEmpresaQuitar" class="btn rojo ancho" style="margin-top:8px">${ico("trash-2")} Quitar la marca (lo trabajé)</button>` : ""}`);
 
   const inputFoto = document.getElementById("diaEmpresaFotoInput");
   const estado = document.getElementById("diaEmpresaOcrEstado");
-  const btnEstilo = "flex:1;border:none;border-radius:8px;padding:9px;font-weight:800;font-size:12px;cursor:pointer";
-
   function pintarFoto(){
     const box = document.getElementById("diaEmpresaFotoBox");
     if(!fotoActual){
-      box.innerHTML = `<button type="button" id="diaEmpresaAddFoto" style="width:100%;background:#0f172a;color:#fdba74;border:1px dashed #9a3412;border-radius:10px;padding:12px;font-weight:800;cursor:pointer">📷 Añadir foto o captura</button>`;
+      box.innerHTML = `<button type="button" id="diaEmpresaAddFoto" class="btn-enlace" style="margin:0">${ico("camera")} Añadir foto o captura</button>`;
       document.getElementById("diaEmpresaAddFoto").onclick = () => inputFoto.click();
       return;
     }
-    box.innerHTML = `<img id="diaEmpresaFotoMini" src="${fotoActual}" style="width:100%;max-height:180px;object-fit:contain;background:#0f172a;border-radius:8px;cursor:pointer">
-      <div style="display:flex;gap:6px;margin-top:6px">
-        <button type="button" id="diaEmpresaLeer" style="${btnEstilo};background:#0e7490;color:#fff">📝 Escribir el motivo desde la foto</button>
+    box.innerHTML = `<img id="diaEmpresaFotoMini" src="${fotoActual}" class="foto-mini" alt="Foto del mensaje">
+      <button type="button" id="diaEmpresaLeer" class="btn sec ancho" style="margin-top:8px">${ico("scan-line")} Escribir el motivo desde la foto</button>
+      <div class="campos2" style="margin-top:8px">
+        <button type="button" id="diaEmpresaCompartir" class="btn sec">${ico("share-2")} Compartir</button>
+        <button type="button" id="diaEmpresaCambiarFoto" class="btn sec">${ico("refresh-cw")} Cambiar</button>
       </div>
-      <div style="display:flex;gap:6px;margin-top:6px">
-        <button type="button" id="diaEmpresaCompartir" style="${btnEstilo};background:#0891b2;color:#fff">📤 Compartir / guardar foto</button>
-      </div>
-      <div style="display:flex;gap:6px;margin-top:6px">
-        <button type="button" id="diaEmpresaCambiarFoto" style="${btnEstilo};background:#334155;color:#fff">🔄 Cambiar</button>
-        <button type="button" id="diaEmpresaQuitarFoto" style="${btnEstilo};background:#334155;color:#fca5a5">✕ Quitar foto</button>
-      </div>`;
+      <button type="button" id="diaEmpresaQuitarFoto" class="btn-enlace" style="margin:8px 0 0">${ico("x")} Quitar foto</button>`;
     document.getElementById("diaEmpresaFotoMini").onclick = () => verFotoEmpresaGrande(fotoActual);
     document.getElementById("diaEmpresaCambiarFoto").onclick = () => inputFoto.click();
     document.getElementById("diaEmpresaQuitarFoto").onclick = () => { fotoActual = null; estado.textContent = ""; pintarFoto(); };
@@ -164,24 +145,24 @@ function abrirDiaEmpresa(fechaStr){
   }
 
   async function leerTextoFoto(){
-    estado.style.color = "#94a3b8";
-    estado.textContent = "🔎 Leyendo la foto… (la primera vez tarda un poco)";
+    estado.style.color = "var(--tx2)";
+    estado.textContent = "Leyendo la foto… (la primera vez tarda un poco)";
     try {
       const Tesseract = await cargarTesseract();
       const r = await Tesseract.recognize(fotoActual, "spa+eng", {
-        logger: (mm) => { if(mm.status === "recognizing text") estado.textContent = "🔎 Leyendo… " + Math.round(mm.progress * 100) + "%"; }
+        logger: (mm) => { if(mm.status === "recognizing text") estado.textContent = "Leyendo… " + Math.round(mm.progress * 100) + "%"; }
       });
       const texto = ((r && r.data && r.data.text) || "").split("\n").map(l => l.trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-      if(!texto){ estado.style.color = "#f87171"; estado.textContent = "❌ No he encontrado texto en la foto"; return; }
+      if(!texto){ estado.style.color = "var(--bad)"; estado.textContent = "No he encontrado texto en la foto"; return; }
       const miTurno = document.getElementById("diaEmpresaMiTurno").value || "";
       const miFlota = (document.getElementById("diaEmpresaMiFlota").value || "").trim();
       safeStorage.set("uberCambioMiTurnoInicio", miTurno);
       safeStorage.set("uberCambioMiFlota", miFlota);
       const resumen = resumirComunicadoEmpresa(texto, fechaStr, miTurno, miFlota);
       document.getElementById("diaEmpresaMotivo").value = resumen;
-      estado.style.color = "#4ade80"; estado.textContent = "✅ Resumen escrito en el motivo. Revísalo por si algo se ha leído mal.";
+      estado.style.color = "var(--money)"; estado.textContent = "Resumen escrito en el motivo. Revísalo por si algo se ha leído mal.";
     } catch(e){
-      estado.style.color = "#f87171"; estado.textContent = "❌ No se pudo leer la foto (¿sin conexión?)";
+      estado.style.color = "var(--bad)"; estado.textContent = "No se pudo leer la foto (¿sin conexión?)";
     }
   }
 
@@ -190,7 +171,7 @@ function abrirDiaEmpresa(fechaStr){
     e.target.value = "";
     if(!file) return;
     try { fotoActual = await comprimirImagenEmpresa(file); estado.textContent = ""; pintarFoto(); }
-    catch(err){ estado.style.color = "#f87171"; estado.textContent = "❌ No se pudo abrir la imagen"; }
+    catch(err){ estado.style.color = "var(--bad)"; estado.textContent = "No se pudo abrir la imagen"; }
   };
   pintarFoto();
 

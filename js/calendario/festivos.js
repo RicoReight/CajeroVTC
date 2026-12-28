@@ -6,76 +6,56 @@ function abrirModalFestivo(fechaStr){
   if(!f) return;
   festivoModalFecha = fechaStr;
 
-  const prev = document.getElementById("modalFestivo");
-  if(prev) prev.remove();
+  // Botón de opción: activo con su color
+  const op = (on, col, txt, fn, icono) => `<button type="button" class="opc${on ? " on" : ""}" style="--c:${col}" onclick="${fn}">${ico(icono)} ${txt}</button>`;
+  let info = "";
+  if (f.trabajado) {
+    const enVac = diasPersonales.find(x => x.fecha === f.fecha && x.tipo === "vacacion");
+    if (enVac) info = `<div class="alert i">${ico("tree-palm")}<div>Este festivo cae en vacaciones.<br><b>No se puede solicitar.</b></div></div>`;
+    else {
+      const cad = fechaCaducidad(f);
+      const d = diasHastaCaducar(f);
+      let txtDias = "";
+      if (d === Infinity) txtDias = "";
+      else if (d < 0) txtDias = ` · <b class="mal">ya ha caducado</b>`;
+      else txtDias = ` · quedan <b class="${d <= 15 ? "wr" : "ok"}">${d} días</b>`;
+      const min = fechaMinimaSolicitud(f.fecha);
+      const etiqueta = esDiaNoTrabajado(f.fecha) ? "Día no trabajado · caduca el" : "Caduca el";
+      info = `<div class="card nota" style="margin-bottom:12px">${etiqueta} <b style="color:var(--tx)">${formatearFechaBonita(fechaLocalStr(cad))}</b>${txtDias}<br>Puedes solicitarlo desde el <b style="color:var(--tx)">${formatearFechaBonita(fechaLocalStr(min))}</b></div>`;
+    }
+  }
 
-  const m = document.createElement("div");
-  m.id = "modalFestivo";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155">
-      <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:4px">${formatearFechaBonita(f.fecha)}</div>
-      <div style="font-size:13px;color:#94a3b8;text-align:center;margin-bottom:18px">${f.nombre}</div>
-
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px">ESTADO</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">
-        <button type="button" onclick="setFestivoTrabajado(true)" style="padding:14px 8px;border-radius:10px;border:2px solid ${f.trabajado?'#22c55e':'#475569'};background:${f.trabajado?'linear-gradient(135deg,#14532d,#15803d)':'#0f172a'};color:${f.trabajado?'#4ade80':'#94a3b8'};font-weight:900;cursor:pointer;font-size:14px">✅ Trabajado</button>
-        <button type="button" onclick="setFestivoTrabajado(false)" style="padding:14px 8px;border-radius:10px;border:2px solid ${!f.trabajado?'#64748b':'#475569'};background:${!f.trabajado?'#334155':'#0f172a'};color:${!f.trabajado?'#cbd5e1':'#94a3b8'};font-weight:900;cursor:pointer;font-size:14px">⚪ No trabajado</button>
-      </div>
-
-      ${f.trabajado ? `
-        <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px">¿LO HAS SOLICITADO?</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">
-          <button type="button" onclick="setFestivoSolicitado(true)" style="padding:14px 8px;border-radius:10px;border:2px solid ${f.solicitado&&!f.sacrificado?'#ec4899':'#475569'};background:${f.solicitado&&!f.sacrificado?'linear-gradient(135deg,#831843,#be185d)':'#0f172a'};color:${f.solicitado&&!f.sacrificado?'#fbcfe8':'#94a3b8'};font-weight:900;cursor:pointer;font-size:14px">🌸 Sí</button>
-          <button type="button" onclick="setFestivoSolicitado(false)" style="padding:14px 8px;border-radius:10px;border:2px solid ${!f.solicitado&&!f.sacrificado?'#fbbf24':'#475569'};background:${!f.solicitado&&!f.sacrificado?'#78350f':'#0f172a'};color:${!f.solicitado&&!f.sacrificado?'#fbbf24':'#94a3b8'};font-weight:900;cursor:pointer;font-size:14px">🟡 No</button>
-        </div>
-
-        ${f.solicitado && !f.sacrificado ? `
-          <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px">APROBACIÓN DE LA EMPRESA</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">
-            <button type="button" onclick="setFestivoAprobado(true)" style="padding:14px 8px;border-radius:10px;border:2px solid ${f.aprobado?'#22c55e':'#475569'};background:${f.aprobado?'linear-gradient(135deg,#14532d,#15803d)':'#0f172a'};color:${f.aprobado?'#4ade80':'#94a3b8'};font-weight:900;cursor:pointer;font-size:14px">🟢 Aprobado</button>
-            <button type="button" onclick="setFestivoAprobado(false)" style="padding:14px 8px;border-radius:10px;border:2px solid ${!f.aprobado?'#ec4899':'#475569'};background:${!f.aprobado?'#831843':'#0f172a'};color:${!f.aprobado?'#fbcfe8':'#94a3b8'};font-weight:900;cursor:pointer;font-size:14px">🌸 Pendiente</button>
-          </div>
-        ` : ""}
-
-        <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px">O SACRIFICADO POR LA EMPRESA</div>
-        <button type="button" onclick="setFestivoSacrificado(${!f.sacrificado})" style="width:100%;padding:14px 8px;border-radius:10px;border:2px solid ${f.sacrificado?'#78350f':'#475569'};background:${f.sacrificado?'linear-gradient(135deg,#451a03,#78350f)':'#0f172a'};color:${f.sacrificado?'#fde68a':'#94a3b8'};font-weight:900;cursor:pointer;font-size:14px;margin-bottom:16px">🔥 ${f.sacrificado ? "Sacrificado · pulsa para quitar" : "Marcar como sacrificado"}</button>
-
-        ${f.sacrificado ? `<div style="background:#451a03;border:1px solid #78350f;border-radius:10px;padding:10px;margin-bottom:14px;font-size:12px;color:#fde68a;line-height:1.5;text-align:center">🔥 Este festivo fue <b>sacrificado</b> por la empresa<br>No cuenta como pendiente ni bloquea el año</div>` : ""}
-
-        ${!f.sacrificado && f.solicitado && f.fechaDisfrute ? `
-          <div style="background:${f.aprobado ? '#064e3b' : '#831843'};border:1px solid ${f.aprobado ? '#059669' : '#ec4899'};border-radius:10px;padding:10px;margin-bottom:14px;font-size:12px;color:${f.aprobado ? '#a7f3d0' : '#fbcfe8'};line-height:1.5;text-align:center">
-            ${f.aprobado ? '✅ Aprobado por la empresa' : '🌸 Pendiente de aprobación'}<br>
-            🎉 Disfrute: <b style="font-size:15px;color:#fff">${formatearFechaBonita(f.fechaDisfrute)}</b>
-            ${f.fechaDisfrute < fechaLocalStr() ? `<br><span style="color:#64748b">(ya disfrutado)</span>` : ""}
-          </div>
-          <button type="button" onclick="editarFechaDisfrute()" style="width:100%;margin-bottom:10px;background:#0f172a;color:#22d3ee;border:1px solid #0891b2;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer">✏️ Cambiar fecha de disfrute</button>
-        ` : ""}
-
-        ${(() => {
-          const enVac = diasPersonales.find(x => x.fecha === f.fecha && x.tipo === "vacacion");
-          if(enVac) return `<div style="background:#164e63;border:1px solid #0891b2;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;color:#a5f3fc;line-height:1.5;text-align:center">🏖️ Este festivo cae en vacaciones<br><span style="font-size:11px;color:#22d3ee">No se puede solicitar</span></div>`;
-          const cad = fechaCaducidad(f);
-          const d = diasHastaCaducar(f);
-          let txtDias = "";
-          if(d === Infinity) txtDias = "";
-          else if(d < 0) txtDias = `<br><b style="color:#ef4444">Ya ha caducado</b>`;
-          else txtDias = `<br>Quedan <b style="color:${d<=15?'#fbbf24':'#4ade80'}">${d} días</b>`;
-          const min = fechaMinimaSolicitud(f.fecha);
-          const etiqueta = esDiaNoTrabajado(f.fecha) ? "🎉 Día no trabajado · caduca el" : "📅 Caduca el";
-          return `<div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;color:#94a3b8;line-height:1.6">${etiqueta} <b style="color:#fff">${formatearFechaBonita(fechaLocalStr(cad))}</b>${txtDias}<br><span style="font-size:11px;color:#64748b">Puedes solicitarlo desde el <b style="color:#94a3b8">${formatearFechaBonita(fechaLocalStr(min))}</b></span></div>`;
-        })()}
-      ` : ""}
-
-      <div style="display:flex;gap:8px;margin-top:16px">
-        <button type="button" onclick="cerrarModalFestivo()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cerrar</button>
-        <button type="button" onclick="borrarFestivo('${f.fecha}')" style="flex:0 0 auto;background:#7f1d1d;color:#fca5a5;border:none;padding:12px 16px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">🗑️</button>
-      </div>
+  uiVentana("modalFestivo", `
+    <h3>${formatearFechaBonita(f.fecha)}</h3><div class="sub">${f.nombre}</div>
+    <div class="lbl" style="margin-bottom:8px">ESTADO</div>
+    <div class="campos2" style="margin-bottom:14px">
+      ${op(f.trabajado, "#4ade80", "Trabajado", "setFestivoTrabajado(true)", "briefcase")}
+      ${op(!f.trabajado, "#94a3b8", "No trabajado", "setFestivoTrabajado(false)", "circle-dot")}
     </div>
-  `;
-
-  document.body.appendChild(m);
+    ${f.trabajado ? `
+      <div class="lbl" style="margin-bottom:8px">¿LO HAS SOLICITADO?</div>
+      <div class="campos2" style="margin-bottom:14px">
+        ${op(f.solicitado && !f.sacrificado, "#ec4899", "Sí", "setFestivoSolicitado(true)", "check")}
+        ${op(!f.solicitado && !f.sacrificado, "#fbbf24", "No", "setFestivoSolicitado(false)", "x")}
+      </div>
+      ${f.solicitado && !f.sacrificado ? `
+        <div class="lbl" style="margin-bottom:8px">APROBACIÓN DE LA EMPRESA</div>
+        <div class="campos2" style="margin-bottom:14px">
+          ${op(f.aprobado, "#4ade80", "Aprobado", "setFestivoAprobado(true)", "circle-check")}
+          ${op(!f.aprobado, "#ec4899", "Pendiente", "setFestivoAprobado(false)", "hourglass")}
+        </div>` : ""}
+      <div class="lbl" style="margin-bottom:8px">O SACRIFICADO POR LA EMPRESA</div>
+      <button type="button" class="opc ancho${f.sacrificado ? " on" : ""}" style="--c:#fbbf24;margin-bottom:14px" onclick="setFestivoSacrificado(${!f.sacrificado})">${ico("flame")} ${f.sacrificado ? "Sacrificado · toca para quitar" : "Marcar como sacrificado"}</button>
+      ${f.sacrificado ? `<div class="alert w">${ico("flame")}<div>Este festivo fue <b>sacrificado</b> por la empresa. No cuenta como pendiente ni bloquea el año.</div></div>` : ""}
+      ${!f.sacrificado && f.solicitado && f.fechaDisfrute ? `
+        <div class="alert ${f.aprobado ? "g" : "r"}">${ico(f.aprobado ? "circle-check" : "hourglass")}<div>${f.aprobado ? "Aprobado por la empresa" : "Pendiente de aprobación"}<br>Disfrute: <b style="font-size:15px">${formatearFechaBonita(f.fechaDisfrute)}</b>${f.fechaDisfrute < fechaLocalStr() ? " (ya disfrutado)" : ""}</div></div>
+        <button type="button" class="btn sec ancho" style="margin-bottom:12px" onclick="editarFechaDisfrute()">${ico("pencil")} Cambiar fecha de disfrute</button>` : ""}
+      ${info}` : ""}
+    <div class="cta">
+      <button type="button" class="btn" onclick="cerrarModalFestivo()">Cerrar</button>
+      <button type="button" class="btn rojo" style="flex:0 0 60px" onclick="borrarFestivo('${f.fecha}')" aria-label="Borrar festivo">${ico("trash-2")}</button>
+    </div>`, { cerrarFuera: false });
+  const m = document.getElementById("modalFestivo");
   m.addEventListener("click", (e) => { if(e.target === m) cerrarModalFestivo(); });
 }
 
@@ -174,23 +154,15 @@ function pedirFechaDisfrute(f, callback){
   else sugeridoDate = new Date(hoy);
   const sugerido = fechaLocalStr(sugeridoDate);
 
-  const m = document.createElement("div");
-  m.id = "modalFechaDisfrute";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155">
-      <div style="font-size:16px;font-weight:900;color:#22d3ee;text-align:center;margin-bottom:6px">🎉 Día de disfrute</div>
-      <div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:18px;line-height:1.4">¿Qué día vas a disfrutar esta fiesta?<br><span style="color:#64748b;font-size:11px">${f.nombre} · ${formatearFechaBonita(f.fecha)}</span></div>
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px">FECHA DE DISFRUTE</div>
-      <input type="date" id="fdFecha" value="${sugerido}" min="${minStr}" max="${maxStr}" style="width:100%;font-size:18px;padding:14px;border-radius:10px;border:2px solid #0891b2;background:#0f172a;color:#fff;margin-bottom:16px;outline:none">
-      <div style="font-size:11px;color:#22d3ee;font-weight:700;padding:10px 12px;background:#164e63;border-radius:8px;margin-bottom:16px;line-height:1.5;text-align:center">📅 Del <b>${formatearFechaBonita(minStr)}</b><br>al <b>${formatearFechaBonita(maxStr)}</b></div>
-      <div style="display:flex;gap:8px">
-        <button type="button" id="fdCancelar" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cancelar</button>
-        <button type="button" id="fdGuardar" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">✅ Guardar</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(m);
+  const m = uiVentana("modalFechaDisfrute", `
+    <h3>${ico("party-popper")} Día de disfrute</h3>
+    <div class="sub">¿Qué día vas a disfrutar esta fiesta?<br>${f.nombre} · ${formatearFechaBonita(f.fecha)}</div>
+    <label class="campo">Fecha de disfrute<input type="date" id="fdFecha" value="${sugerido}" min="${minStr}" max="${maxStr}"></label>
+    <div class="alert i">${ico("calendar-days")}<div>Del <b>${formatearFechaBonita(minStr)}</b><br>al <b>${formatearFechaBonita(maxStr)}</b></div></div>
+    <div class="cta">
+      <button type="button" class="btn" id="fdCancelar">Cancelar</button>
+      <button type="button" class="btn p" id="fdGuardar">${ico("check")} Guardar</button>
+    </div>`, { cerrarFuera: false });
   const cerrar = () => m.remove();
   m.addEventListener("click", (e) => { if(e.target === m){ cerrar(); callback(null); } });
   document.getElementById("fdCancelar").onclick = () => { cerrar(); callback(null); };
@@ -291,21 +263,22 @@ function parseICS(texto){
 function abrirModalFestivoNuevo(){
   const prev = document.getElementById("modalFestivoNuevo"); if(prev) prev.remove();
   const hoy = new Date(); const fechaDefault = hoy.getFullYear() + "-" + String(hoy.getMonth()+1).padStart(2,"0") + "-" + String(hoy.getDate()).padStart(2,"0");
-  const m = document.createElement("div");
-  m.id = "modalFestivoNuevo"; m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155"><div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:16px">📅 Nuevo festivo</div><div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px">FECHA</div><input type="date" id="nfFecha" value="${fechaDefault}" onchange="onNuevaFechaFestivoChange()" style="width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:12px;outline:none"><div id="nfAviso" style="font-size:12px;color:#a7f3d0;background:#164e63;padding:10px 12px;border-radius:8px;margin-bottom:12px;line-height:1.4;text-align:center"></div><div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px">NOMBRE</div><input type="text" id="nfNombre" placeholder="Ej: Nochebuena" maxlength="40" style="width:100%;font-size:14px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:16px;outline:none"><div style="display:flex;gap:8px"><button type="button" onclick="cerrarModalFestivoNuevo()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cancelar</button><button type="button" onclick="guardarNuevoFestivo()" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">✅ Guardar</button></div></div>`;
-  document.body.appendChild(m); m.addEventListener("click", (e) => { if(e.target === m) cerrarModalFestivoNuevo(); });
+  uiVentana("modalFestivoNuevo", `<h3>${ico("calendar-plus")} Nuevo festivo</h3><div class="sub">Fecha y nombre</div>
+    <label class="campo">Fecha<input type="date" id="nfFecha" value="${fechaDefault}" onchange="onNuevaFechaFestivoChange()"></label>
+    <div id="nfAviso" class="alert i" style="margin-top:4px"></div>
+    <label class="campo">Nombre<input type="text" id="nfNombre" placeholder="Ej: Nochebuena" maxlength="40"></label>
+    <div class="cta"><button type="button" class="btn" onclick="cerrarModalFestivoNuevo()">Cancelar</button><button type="button" class="btn p" onclick="guardarNuevoFestivo()">${ico("check")} Guardar</button></div>`);
   onNuevaFechaFestivoChange(); setTimeout(() => { const inp = document.getElementById("nfNombre"); if(inp) inp.focus(); }, 150);
 }
 function cerrarModalFestivoNuevo(){ const m = document.getElementById("modalFestivoNuevo"); if(m) m.remove(); }
 function onNuevaFechaFestivoChange(){
   const el = document.getElementById("nfAviso"), inp = document.getElementById("nfFecha"); if(!el || !inp) return;
-  const v = inp.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ el.innerHTML = ""; return; }
+  const v = inp.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ el.innerHTML = ""; el.className = ""; return; }
   const p = v.split("-"), d = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2])), dia = d.getDay();
   const dup = festivos.find(f => f.fecha === v);
-  if(dup){ el.innerHTML = "⚠️ Ya existe un festivo ese día (" + dup.nombre + ")"; el.style.background = "#78350f"; el.style.color = "#fde68a"; }
-  else if(dia === 0 || dia === 1){ el.innerHTML = "ℹ️ Cae en " + (dia === 0 ? "Domingo" : "Lunes") + " (día de descanso habitual)"; el.style.background = "#1e3a8a"; el.style.color = "#bfdbfe"; }
-  else { el.innerHTML = "✅ Día laborable válido"; el.style.background = "#164e63"; el.style.color = "#a7f3d0"; }
+  if(dup){ el.className = "alert w"; el.innerHTML = ico("triangle-alert") + "<div>Ya existe un festivo ese día (" + dup.nombre + ")</div>"; }
+  else if(dia === 0 || dia === 1){ el.className = "alert i"; el.innerHTML = ico("info") + "<div>Cae en " + (dia === 0 ? "domingo" : "lunes") + " (día de descanso habitual)</div>"; }
+  else { el.className = "alert g"; el.innerHTML = ico("circle-check") + "<div>Día laborable válido</div>"; }
 }
 function guardarNuevoFestivo(){
   const fecha = document.getElementById("nfFecha").value, nombre = (document.getElementById("nfNombre").value || "").trim();

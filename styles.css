@@ -135,7 +135,14 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:0;accent-co
 
 /* Antiguo menú ☰: ahora pantallas Caja / Ajustes / Borrar */
 .drawer{display:none}
-.drawer.active{display:block}
+.drawer.active{display:block;animation:entraDer .26s cubic-bezier(.2,.8,.2,1)}
+.drawer.active.cerrando{animation:saleDer .2s ease-in forwards}
+@keyframes entraDer{from{transform:translateX(100%)}to{transform:none}}
+@keyframes saleDer{from{transform:none}to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.drawer.active,.drawer.active.cerrando{animation:none}}
+.sug-g{margin-top:10px}
+.sug-g .ln small{display:block;font-size:12px;color:var(--tx2);font-weight:600}
+.sug-acc{display:flex;gap:8px;margin-top:8px}.sug-acc .btn{flex:1}
 .overlay{display:none!important}
 .drawer-tabs{display:none}
 .fila-ajuste{display:flex;align-items:center;justify-content:space-between;gap:12px}

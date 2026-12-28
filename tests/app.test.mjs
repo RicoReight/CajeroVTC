@@ -443,7 +443,7 @@ test("ninguna función está definida dos veces (la segunda tapaba a la primera)
   assert.deepEqual(dobles, []);
 });
 
-test("cambio de billetes: la recomendación que usa la hucha se aplica (no da 'no cuadran')", async () => {
+test("cambio de billetes: la recomendación con hucha se aplica y el banco tiene que cuadrar", async () => {
   const alertas = [];
   const { page, ctx } = await abrirApp(URL_APP);
   page.removeAllListeners("dialog");
@@ -451,16 +451,112 @@ test("cambio de billetes: la recomendación que usa la hucha se aplica (no da 'n
   const r = await page.evaluate(() => {
     abrirCambioPantalla();
     window.renderCambioResultado = () => {};            // solo queremos ver el estado
-    __recomendacionCambio = { entregar: { 1000: 1 }, pedir: { 2000: 1 }, sacarHucha: { 500: 2 } };
+    __recomendacionCambio = { entregar: { 2000: 1 }, pedir: { 1000: 1, 500: 2 }, sacarHucha: { 100: 3 } };
     aplicarRecomendacionCambio(2000);
     const ok = JSON.parse(JSON.stringify(cambioState.sacarHucha));
     __recomendacionCambio = { entregar: { 1000: 1 }, pedir: { 2000: 1 }, sacarHucha: {} };
     aplicarRecomendacionCambio(2000);                     // este no cuadra → aviso
     return ok;
   });
-  assert.deepEqual(r, { 500: 2 });
+  assert.deepEqual(r, { 100: 3 });
   assert.equal(alertas.length, 1);
   assert.match(alertas[0], /no cuadran/);
+  await ctx.close();
+});
+
+test("cambio de billetes: el banco solo da billetes y la hucha no se contradice", async () => {
+  const { page, ctx } = await abrirApp(URL_APP);
+  const r = await page.evaluate(() => {
+    const st = {2000:5,1000:15,500:4,200:9,100:10,50:8,20:12,10:8,5:19,2:14,1:19};
+    const hu = {100:15,50:6,20:79,10:70,5:141,2:69,1:127};
+    denominations.forEach((d,i) => { stock[i] = st[d.c] || 0; hucha[i] = hu[d.c] || 0; });
+    statsOps.operations = 200;
+    const sp = {500:120,200:150,100:200,50:90,20:100,10:60,5:50,2:30,1:30};
+    denominations.forEach((d,i) => statsOps.spent[i] = sp[d.c] || 0);
+    const html = renderRecomendacionCambio();
+    const { entregar, pedir, sacarHucha } = __recomendacionCambio;
+    const val = (o) => Object.keys(o).reduce((t,c) => t + c*o[c], 0);
+    const moneda = (c) => denominations.find(d => d.c === +c).type === "coin";
+    const mover = (rec => (rec.monedasSobran||[]).map(x => x.d.c))(calcularIntercambiosRecomendados());
+    return { html, banco: val(entregar) === val(pedir), pidesMonedas: Object.keys(pedir).some(moneda), entregasMonedas: Object.keys(entregar).some(moneda),
+             contradiccion: Object.keys(sacarHucha).filter(c => sacarHucha[c] > 0 && mover.includes(+c)) };
+  });
+  assert.ok(r.banco, "lo que entregas en el banco = lo que te da");
+  assert.equal(r.pidesMonedas, false);
+  assert.equal(r.entregasMonedas, false);
+  assert.deepEqual(r.contradiccion, []);
+  assert.match(r.html, /SACA DE LA HUCHA/);
+  await ctx.close();
+});
+
+test("inventario: entra y sale deslizando con animación, y las sugerencias llevan a su pantalla", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  const r = await page.evaluate(async () => {
+    const st = {2000:5,1000:15,500:4,200:1,100:10,50:8,20:12,10:8,5:19,2:14,1:19};
+    denominations.forEach((d,i) => { stock[i] = st[d.c] || 0; hucha[i] = d.c === 200 ? 3 : (d.c === 500 ? 50 : 0); });
+    statsOps.operations = 200;
+    const sp = {500:120,200:150,100:200,50:90,20:100,10:60,5:50,2:30,1:30};
+    denominations.forEach((d,i) => statsOps.spent[i] = sp[d.c] || 0);
+    const d = document.getElementById("drawer");
+    toggleMenu(); drawerTab("caja");
+    const anim = getComputedStyle(d).animationName;
+    const box = document.getElementById("recomendacionesBox").innerHTML;
+    toggleMenu();
+    const cerrandoVisible = d.classList.contains("active") && d.classList.contains("cerrando");
+    return { anim, box, cerrandoVisible };
+  });
+  assert.equal(r.anim, "entraDer");
+  assert.ok(r.cerrandoVisible);
+  await page.clock.runFor(400);
+  assert.equal(await page.evaluate(() => document.getElementById("drawer").classList.contains("active")), false);
+  assert.match(r.box, /SE TE AGOTAN/); assert.match(r.box, /abrirReponerPantalla/);
+  assert.match(r.box, /5 €<small>de la hucha/, "billete que está en la hucha sale de la hucha, no del banco");
+  assert.match(r.box, /BILLETES DE MÁS/); assert.match(r.box, /abrirCambioPantalla/); assert.match(r.box, /abrirCierrePantalla/);
+  assert.match(r.box, /abrirDiagnostico/);
+  // Cada botón abre su pantalla y cierra el inventario
+  for (const [fn, id] of [["abrirReponerPantalla","reponerPantalla"],["abrirCambioPantalla","cambioPantalla"],["abrirCierrePantalla","cierrePantalla"],["abrirDiagnostico","diagnosticoPantalla"]]) {
+    const ok = await page.evaluate(([fn, id]) => {
+      cerrarTodasLasPantallas(); toggleMenu(); drawerTab("caja");
+      const b = [...document.querySelectorAll("#recomendacionesBox button")].find(x => x.getAttribute("onclick").includes(fn));
+      b.click();
+      return document.getElementById(id).style.display === "block" && !document.getElementById("drawer").classList.contains("active");
+    }, [fn, id]);
+    assert.ok(ok, fn);
+  }
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test("reponer: si faltan monedas que no están en la hucha, cambia un billete (hucha y luego caja) y la cuenta cuadra", async () => {
+  const alertas = [];
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  page.removeAllListeners("dialog");
+  page.on("dialog", (d) => { alertas.push(d.message()); d.accept().catch(() => {}); });
+  const r = await page.evaluate(() => {
+    const st = {2000:5,1000:15,500:10,200:1,100:10,50:8,20:12,10:8,5:19,2:14,1:19};
+    denominations.forEach((d,i) => { stock[i] = st[d.c] || 0; hucha[i] = d.c === 1000 ? 2 : 0; });
+    statsOps.operations = 200;
+    const sp = {500:120,200:150,100:200,50:90,20:100,10:60,5:50,2:30,1:30};
+    denominations.forEach((d,i) => statsOps.spent[i] = sp[d.c] || 0);
+    abrirReponerPantalla(); reponerState.modo = "auto";
+    denominations.forEach(d => { if(d.type === "bill") reponerState.marcados[d.c] = false; });   // solo las monedas
+    renderReponerInicio();
+    const html = document.getElementById("reponerDinamico").innerHTML;
+    const plan = planBilleteHuchaReponer(calcularFaltantes(configuracionRecomendada().viajes, configuracionRecomendada().colchon).faltantes);
+    const caja0 = denominations.reduce((t,d,i) => t + d.c*stock[i], 0), sumaHucha = denominations.reduce((t,d,i) => t + (d.c===1000 ? 0 : 0), 0), hucha0 = denominations.reduce((t,d,i) => t + d.c*hucha[i], 0);
+    confirmarReponer();
+    const caja1 = denominations.reduce((t,d,i) => t + d.c*stock[i], 0), hucha1 = denominations.reduce((t,d,i) => t + d.c*hucha[i], 0);
+    return { html, plan, cajaSube: caja1 - caja0, huchaBaja: hucha0 - hucha1 };
+  });
+  assert.match(r.html, /CAMBIA UN BILLETE/);
+  assert.ok(r.plan && r.plan.valor > 0);
+  assert.deepEqual(r.plan.billetes, { 1000: 2 }, "primero los billetes de la hucha");
+  const deCaja = Object.keys(r.plan.billetesCaja).reduce((t,c) => t + c*r.plan.billetesCaja[c], 0);
+  assert.ok(deCaja > 0, "y lo que falte, de los billetes que sobran en la caja");
+  assert.equal(r.huchaBaja, 2000, "sale de la hucha el billete");
+  assert.equal(r.cajaSube, r.plan.valor - deCaja, "en la caja: entran monedas por todo el valor y salen los billetes de la caja");
+  assert.match(alertas.at(-1), /Billete cambiado por monedas/);
+  assert.deepEqual(errores, []);
   await ctx.close();
 });
 

@@ -59,16 +59,32 @@ function actualizarReponerPropuesta(){
         ${conHucha.map(x => `<div class="stp">${uiPieza(x.d)}<div class="nm">${x.deHucha} × ${x.d.n}<small>${moneyText(x.deHucha * x.d.c)}</small></div></div>`).join("")}
         <button type="button" class="btn sec ancho" style="margin-top:8px" onclick="sacarTodaLaHuchaReponer()">${ico("piggy-bank")} Sacar de la hucha</button></div>`;
     }
-    html += `<div class="mete vacia" style="cursor:default"><div class="lbl">PEDIR AL BANCO</div><div class="mv" id="reponerTotal" style="color:var(--info)">${moneyText(totalDeBanco)}</div><div class="ms">Toca cada pieza para marcarla o desmarcarla</div></div>`;
+    // El banco solo da billetes: las monedas que falten (y no estén apuntadas en la hucha) salen de casa
+    const rowF = x => {
+      const d = x.d, c = d.c, marc = reponerState.marcados[c] !== false;
+      return `<label class="stp rep-f${marc ? "" : " off"}"><input type="checkbox" data-c="${c}" ${marc?'checked':''} onchange="toggleMarcadoReponer(this)">${uiPieza(d)}<div class="nm reponerFila">${x.deBanco} × ${d.n}<small>${moneyText(x.deBanco * c)}</small></div></label>`;
+    };
     const rowsBanco = faltantes.filter(x => x.deBanco > 0);
-    if(rowsBanco.length){
-      const rowF = x => {
-        const d = x.d, c = d.c, marc = reponerState.marcados[c] !== false;
-        return `<label class="stp rep-f${marc ? "" : " off"}"><input type="checkbox" data-c="${c}" ${marc?'checked':''} onchange="toggleMarcadoReponer(this)">${uiPieza(d)}<div class="nm reponerFila">${x.deBanco} × ${d.n}<small>${moneyText(x.deBanco * c)}</small></div></label>`;
-      };
-      const b = rowsBanco.filter(x => x.d.type === "bill").sort((a,b) => b.d.c - a.d.c);
-      const m = rowsBanco.filter(x => x.d.type === "coin").sort((a,b) => b.d.c - a.d.c);
-      html += `<div class="card" style="padding:4px 16px">${b.length ? `<div class="section" style="margin-top:8px">BILLETES</div>${b.map(rowF).join("")}` : ""}${m.length ? `<div class="section" style="margin-top:10px">MONEDAS</div>${m.map(rowF).join("")}` : ""}</div>`;
+    const b = rowsBanco.filter(x => x.d.type === "bill").sort((a,b) => b.d.c - a.d.c);
+    const m = rowsBanco.filter(x => x.d.type === "coin").sort((a,b) => b.d.c - a.d.c);
+    const tot = l => l.reduce((s, x) => s + (reponerState.marcados[x.d.c] !== false ? x.deBanco * x.d.c : 0), 0);
+    if(b.length){
+      html += `<div class="mete vacia" style="cursor:default"><div class="lbl">PEDIR AL BANCO</div><div class="mv" id="reponerTotal" style="color:var(--info)">${moneyText(tot(b))}</div><div class="ms">Toca cada pieza para marcarla o desmarcarla</div></div>
+        <div class="card" style="padding:4px 16px">${b.map(rowF).join("")}</div>`;
+    }
+    if(m.length){
+      // Si no tienes esas monedas, coges un billete de la hucha y lo cambias por monedas
+      const plan = planBilleteHuchaReponer(faltantes);
+      const usar = plan && reponerState.cambiarBillete !== false;
+      const lista = o => Object.keys(o).map(k => parseInt(k)).filter(c => o[c] > 0).sort((a,b) => b-a).map(c => o[c] + " × " + denominations.find(d => d.c === c).n).join(", ");
+      html += `<div class="card rec-c" style="--c:#b07cff"><div class="fila-titulo" style="margin:0"><span class="lbl" style="color:#c4b5fd">${ico(usar ? "arrow-left-right" : "piggy-bank")} ${usar ? "MONEDAS · CAMBIA UN BILLETE" : "MONEDAS · SÁCALAS DE CASA"}</span><b id="reponerTotalCasa" style="font-size:22px">${moneyText(usar ? plan.valor : tot(m))}</b></div>
+        <div class="nota" style="margin:4px 0 6px">${usar
+          ? `El banco no da monedas y no las tienes en la hucha. Coge ${[lista(plan.billetes) ? `<b style="color:var(--tx)">${lista(plan.billetes)}</b> de la hucha` : "", lista(plan.billetesCaja) ? `<b style="color:var(--tx)">${lista(plan.billetesCaja)}</b> de los que te sobran en la caja` : ""].filter(Boolean).join(" y ")} y ${Object.values(plan.billetes).concat(Object.values(plan.billetesCaja)).reduce((a,b)=>a+b,0) > 1 ? "cámbialos" : "cámbialo"} por estas monedas.`
+          : `El banco no da monedas. No las tienes apuntadas en la hucha: cógelas de casa si las tienes.`}</div>
+        ${m.map(rowF).join("")}
+        ${usar && plan.restoValor > 0 ? `<div class="nota" style="margin:8px 0 0">Del cambio te sobran <b style="color:var(--tx)">${moneyText(plan.restoValor)}</b>: pídelos en ${lista(plan.resto)}. También van a la caja.</div>` : ""}
+        ${plan ? `<label class="fila-ajuste" style="margin-top:10px"><div><b style="font-size:14px">Cambiar un billete</b><small>Si no, las coges de casa</small></div><input type="checkbox" class="sw" ${usar ? "checked" : ""} onchange="reponerState.cambiarBillete=this.checked;actualizarReponerPropuesta()"></label>` : ""}
+      </div>`;
     }
   }
 
@@ -77,6 +93,36 @@ function actualizarReponerPropuesta(){
   }
 
   zona.innerHTML = html;
+}
+
+/** Monedas que faltan y no están en la hucha: qué billete(s) de la hucha coger para cambiarlos por ellas.
+ *  Lo que sobre del billete se pide también en monedas (de mayor a menor), así la cuenta cuadra exacta. */
+function planBilleteHuchaReponer(faltantes){
+  const monedas = {}; let total = 0;
+  faltantes.forEach(x => { if(x.d.type === "coin" && x.deBanco > 0 && reponerState.marcados[x.d.c] !== false){ monedas[x.d.c] = x.deBanco; total += x.deBanco * x.d.c; } });
+  if(total <= 0) return null;
+  // Billetes que puedes cambiar: primero los de la hucha (los que no salen ya para la caja), luego los que te sobran en la caja
+  const deHucha = [], deCaja = [];
+  denominations.forEach((d, i) => {
+    if(d.type !== "bill") return;
+    const usados = (faltantes.find(x => x.index === i) || {}).deHucha || 0;
+    const n = Math.max(0, (hucha[i] || 0) - usados);
+    for(let k = 0; k < n; k++) deHucha.push(d.c);
+  });
+  try { calcularIntercambiosRecomendados().sobran.forEach(x => { const n = Math.min(x.cantidad, stock[x.index] || 0); for(let k = 0; k < n; k++) deCaja.push(x.d.c); }); } catch(e){}
+  deHucha.sort((a, b) => a - b); deCaja.sort((a, b) => a - b);
+  const billetes = {}, billetesCaja = {}; let valor = 0;
+  const coger = (lista, destino) => {
+    const uno = lista.find(c => c >= total - valor);         // el más pequeño que ya llega
+    if(uno){ destino[uno] = (destino[uno] || 0) + 1; valor += uno; lista.splice(lista.indexOf(uno), 1); return; }
+    while(lista.length && valor < total){ const c = lista.pop(); destino[c] = (destino[c] || 0) + 1; valor += c; }
+  };
+  coger(deHucha, billetes);
+  if(valor < total) coger(deCaja, billetesCaja);
+  if(valor < total) return null;
+  const resto = {}; let r = valor - total;
+  denominations.filter(d => d.type === "coin").sort((a, b) => b.c - a.c).forEach(d => { const n = Math.floor(r / d.c); if(n > 0){ resto[d.c] = n; r -= n * d.c; } });
+  return { monedas, billetes, billetesCaja, valor, resto, restoValor: valor - total };
 }
 
 function sacarTodaLaHuchaReponer(){
@@ -94,9 +140,13 @@ function sacarTodaLaHuchaReponer(){
 
 function toggleMarcadoReponer(cb){
   const c = parseInt(cb.dataset.c); reponerState.marcados[c] = cb.checked;
+  const d = denominations.find(x => x.c === c);
+  if(d && d.type === "coin"){ actualizarReponerPropuesta(); return; }
   const rec = configuracionRecomendada(), { faltantes } = calcularFaltantes(rec.viajes, rec.colchon);
-  let nt = 0; faltantes.forEach(x => { if(x.deBanco > 0 && reponerState.marcados[x.d.c] !== false) nt += x.deBanco * x.d.c; });
-  const el = document.getElementById("reponerTotal"); if(el) el.textContent = moneyText(nt);
+  let nb = 0, nm = 0;
+  faltantes.forEach(x => { if(x.deBanco > 0 && reponerState.marcados[x.d.c] !== false){ if(x.d.type === "bill") nb += x.deBanco * x.d.c; else nm += x.deBanco * x.d.c; } });
+  const el = document.getElementById("reponerTotal"); if(el) el.textContent = moneyText(nb);
+  const ec = document.getElementById("reponerTotalCasa"); if(ec) ec.textContent = moneyText(nm);
   const fila = cb.closest(".rep-f"); if(fila) fila.classList.toggle("off", !cb.checked);
 }
 
@@ -173,6 +223,10 @@ function confirmarReponer(){
 
   let totalBanco = 0;
   let totalHucha = 0;
+  let totalCasa = 0;
+  // El plan se calcula antes de tocar la hucha
+  const plan = reponerState.cambiarBillete !== false ? planBilleteHuchaReponer(faltantes) : null;
+  let totalCambiado = 0, txtBillete = "";
   
   faltantes.forEach(x => {
     const i = x.index;
@@ -186,11 +240,21 @@ function confirmarReponer(){
     if(x.deBanco > 0 && reponerState.marcados[x.d.c] !== false){
       stock[i] += x.deBanco;
       statsOps.repuesto[i] += x.deBanco;
-      totalBanco += x.deBanco * x.d.c;
+      if(x.d.type === "bill") totalBanco += x.deBanco * x.d.c; else totalCasa += x.deBanco * x.d.c;
     }
   });
 
+  if(plan){
+    // Las monedas ya están en la caja (arriba); sale el billete de la hucha y entra lo que sobra del cambio
+    Object.keys(plan.billetes).forEach(k => { const c = parseInt(k), i = denominations.findIndex(d => d.c === c); if(i >= 0) hucha[i] = Math.max(0, hucha[i] - plan.billetes[c]); });
+    Object.keys(plan.resto).forEach(k => { const c = parseInt(k), i = denominations.findIndex(d => d.c === c); if(i >= 0){ stock[i] += plan.resto[c]; statsOps.repuesto[i] += plan.resto[c]; } });
+    Object.keys(plan.billetesCaja).forEach(k => { const c = parseInt(k), i = denominations.findIndex(d => d.c === c); if(i >= 0){ stock[i] = Math.max(0, stock[i] - plan.billetesCaja[c]); statsOps.cambioNeto[i] -= plan.billetesCaja[c]; } });
+    totalCambiado = plan.valor; totalCasa = 0;
+    const txt = o => Object.keys(o).map(k => o[k] + " × " + denominations.find(d => d.c === parseInt(k)).n).join(", ");
+    txtBillete = [txt(plan.billetes) ? txt(plan.billetes) + " de la hucha" : "", txt(plan.billetesCaja) ? txt(plan.billetesCaja) + " de la caja" : ""].filter(Boolean).join(" y ");
+  }
+
   saveStats(); saveStock(); saveHucha(); renderStockList(); updateCashSummary();
   renderReponerInicio();
-  alert(`Caja repuesta.\nDe Hucha: ${moneyText(totalHucha)}\nDel Banco: ${moneyText(totalBanco)}`);
+  alert(`Caja repuesta.\nDe la hucha: ${moneyText(totalHucha)}${totalCambiado ? `\nBillete cambiado por monedas: ${txtBillete} (${moneyText(totalCambiado)})` : ""}${totalCasa ? `\nMonedas de casa: ${moneyText(totalCasa)}` : ""}\nDel banco: ${moneyText(totalBanco)}`);
 }

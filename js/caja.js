@@ -163,35 +163,65 @@ function moverTodasMonedasAHuchaDesdeCaja(){
 function renderRecomendaciones(){
   const box=document.getElementById("recomendacionesBox");
   if(!box) return;
-  if(statsOps.operations<10){ box.innerHTML=""; return; }
-  
   const ops=statsOps.operations;
-  const falt=[],sob=[];
-  
+  if(ops<10){ box.innerHTML=""; return; }
+
+  // Mismo objetivo por pieza que Estadísticas, Cambio de billetes y Reponer:
+  // lo que gastas de media en tus viajes de siempre + colchón, sin pasar del tope.
+  const rec=configuracionRecomendada(), v=rec.viajes;
+  const faltan=[], billetesMas=[], monedasMas=[];
+  // ¿Hay un billete que cambiar por monedas? (de la hucha o de los que sobran en la caja)
+  let hayBilleteHucha=denominations.some((d,i)=>d.type==="bill" && (hucha[i]||0)>0);
+  try { if(!hayBilleteHucha) hayBilleteHucha=calcularIntercambiosRecomendados().sobran.length>0; } catch(e){}
   denominations.forEach((d,i)=>{
-    const aR=statsOps.received[i]/ops;
-    const aS=statsOps.spent[i]/ops;
-    if(aS>0 && statsOps.spent[i]>statsOps.received[i]+2){
-      const r=stock[i]/aS;
-      if(r<30) falt.push({d,falta:Math.max(1,Math.ceil(aS*30)-stock[i])});
-    }
-    if(aR>aS*2 && statsOps.received[i]>8 && stock[i]>8){
-      sob.push({d,exceso:statsOps.received[i]-statsOps.spent[i]});
+    const t=topesRecibir[d.c]||0; if(t<=0) return;
+    const sa=stock[i]||0, gm=(statsOps.spent[i]||0)/ops;
+    let obj;
+    if(gm>0) obj=Math.min(Math.ceil(gm*v)+rec.colchon, Math.max(1,Math.floor(t*FACTOR_LLENADO)));
+    else obj=(d.type==="coin")?1:0;
+    const aguanta=gm>0?Math.floor(sa/gm):null;
+    if(gm>0 && sa<obj){
+      const n=obj-sa, enHucha=Math.min(n,hucha[i]||0);
+      // Primero la hucha (billetes y monedas); lo que falte, billetes del banco y monedas de casa
+      const fuera=d.type==="bill"?"del banco":(hayBilleteHucha?"cambiando un billete":"de casa");
+      const de=enHucha>=n?"de la hucha":(enHucha>0?"de la hucha y "+fuera:fuera);
+      faltan.push({d,n,aguanta,de});
+    } else if(sa>obj){
+      // Las monedas por encima del tope ya salen arriba en "Monedas sobrantes"
+      if(d.type==="coin" && sa>t) return;
+      (d.type==="bill"?billetesMas:monedasMas).push({d,i,n:sa-obj,aguanta});
     }
   });
-  
-  if(!falt.length && !sob.length){ box.innerHTML=""; return; }
-  
-  let html=`<div class="card" style="margin-top:12px"><div class="lbl">${ico("sparkles")} SUGERENCIAS · ÚLTIMAS ${ops} OPERACIONES</div>`;
-  if(falt.length){
-    html+=`<div class="sub-t wr">${ico("triangle-alert")} SE TE AGOTAN</div>`;
-    falt.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}</span><b class="wr">pedir +${x.falta}</b></div>`; });
+
+  if(!faltan.length && !billetesMas.length && !monedasMas.length){
+    box.innerHTML=`<div class="card" style="margin-top:12px"><div class="lbl">${ico("sparkles")} SUGERENCIAS</div><div class="alert g" style="margin:8px 0 0">${ico("circle-check")}<div>La caja está bien para unos ${v} viajes.</div></div>
+      <button type="button" class="btn sec ancho" style="margin-top:8px" onclick="abrirDiagnostico()">${ico("chart-column")} Ver estadísticas</button></div>`;
+    return;
   }
-  if(sob.length){
-    html+=`<div class="sub-t ok">${ico("trending-up")} ACUMULAS DE MÁS</div>`;
-    sob.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}</span><b class="ok">+${x.exceso} de más</b></div>`; });
+
+  const aguantaTxt=(x)=>x.aguanta===null?"":` · aguanta ~${x.aguanta} viaje${x.aguanta===1?"":"s"}`;
+  let html=`<div class="card" style="margin-top:12px"><div class="lbl">${ico("sparkles")} SUGERENCIAS · PARA ${v} VIAJES</div>
+    <div class="nota" style="margin:4px 0 0">Según lo que das de cambio en tus últimas ${ops} operaciones.</div>`;
+
+  if(faltan.length){
+    const total=faltan.reduce((t,x)=>t+x.n*x.d.c,0);
+    html+=`<div class="sug-g"><div class="sub-t wr">${ico("triangle-alert")} SE TE AGOTAN · ${moneyText(total)}</div>`;
+    faltan.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}<small>${x.de}${aguantaTxt(x)}</small></span><b class="wr">+${x.n}</b></div>`; });
+    html+=`<div class="sug-acc"><button type="button" class="btn p" onclick="abrirReponerPantalla()">${ico("refresh-cw")} Reponer caja</button></div></div>`;
   }
-  html+="</div>";
+  if(billetesMas.length){
+    const total=billetesMas.reduce((t,x)=>t+x.n*x.d.c,0);
+    html+=`<div class="sug-g"><div class="sub-t" style="color:var(--info)">${ico("banknote")} BILLETES DE MÁS · ${moneyText(total)}</div>`;
+    billetesMas.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}<small>no los necesitas${aguantaTxt(x)}</small></span><b style="color:var(--info)">${x.n} de más</b></div>`; });
+    html+=`<div class="sug-acc"><button type="button" class="btn sec" onclick="abrirCambioPantalla()">${ico("arrow-left-right")} Cambiar</button><button type="button" class="btn sec" onclick="abrirCierrePantalla()">${ico("landmark")} Depositar</button></div></div>`;
+  }
+  if(monedasMas.length){
+    const total=monedasMas.reduce((t,x)=>t+x.n*x.d.c,0);
+    html+=`<div class="sug-g"><div class="sub-t" style="color:#c4b5fd">${ico("piggy-bank")} MONEDAS DE MÁS · ${moneyText(total)}</div>`;
+    monedasMas.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}<small>no las usas tanto${aguantaTxt(x)}</small></span><button type="button" class="btn-mini gris" onclick="abrirModalMoverHucha(${x.i}, ${x.n})">A la hucha ${x.n}</button></div>`; });
+    html+=`<div class="sug-acc"><button type="button" class="btn sec" onclick="moverTodasMonedasAHuchaDesdeCaja()">${ico("piggy-bank")} Mover todas a la hucha</button></div></div>`;
+  }
+  html+=`<button type="button" class="btn sec ancho" style="margin-top:12px" onclick="abrirDiagnostico()">${ico("chart-column")} Ver estadísticas</button></div>`;
   box.innerHTML=html;
 }
 

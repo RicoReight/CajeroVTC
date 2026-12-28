@@ -32,82 +32,70 @@ function renderRecomendacionCambio(){
   const totalSobra = sobran.reduce((s, x) => s + x.cantidad * x.d.c, 0);
   const totalMonedasSobra = monedasSobran.reduce((s, x) => s + x.cantidad * x.d.c, 0);
 
-  if(!sobran.length && !monedasSobran.length) return "";
+  if(statsOps.operations < 10) return "";
 
   let html = "";
 
+  // Lo que te falta de cada pieza para llegar a tu objetivo (el mismo que usa "sobran")
+  const recCfg = configuracionRecomendada(), opsN = statsOps.operations || 1;
+  const faltaDe = {};
+  denominations.forEach((d, i) => {
+    const t = topesRecibir[d.c] || 0; if(t <= 0) return;
+    const gm = (statsOps.spent[i] || 0) / opsN; if(gm <= 0) return;
+    const obj = Math.min(Math.ceil(gm * recCfg.viajes) + recCfg.colchon, Math.max(1, Math.floor(t * FACTOR_LLENADO)));
+    const f = obj - (stock[i] || 0); if(f > 0) faltaDe[d.c] = f;
+  });
+
+  // 1) De la hucha: lo que te falta y tienes en casa
+  const sacarHucha = {};
+  denominations.forEach((d, i) => { const f = faltaDe[d.c] || 0, n = Math.min(f, hucha[i] || 0); if(n > 0){ sacarHucha[d.c] = n; faltaDe[d.c] = f - n; } });
+
+  // 2) En el banco: solo billetes. Entregas billetes que te sobran y pides billetes más pequeños que te faltan.
+  const pedir = {}, entregar = {};
+  let monedasSinHucha = [];
   if(sobran.length){
-    let restante = totalSobra;
-    const pedir = {};
-    const sacarHucha = {};
-    
-    // 🧠 LÓGICA DE CAMBIO: Entregamos los billetes grandes, pedimos los pequeños
-    const maxEntregado = Math.max(...sobran.map(x => x.d.c), 0);
-    const cands = denominations.slice().filter(d => d.c < maxEntregado).sort((a, b) => b.c - a.c);
-
-    cands.forEach(d => {
-      if (restante < d.c) return;
-      const i = denominations.findIndex(x => x.c === d.c);
-      const sa = i >= 0 ? (stock[i] || 0) : 0;
-      const ha = i >= 0 ? (hucha[i] || 0) : 0;
-      const tope = topesRecibir[d.c] || 0;
-      
-      const espacioBanco = Math.max(0, tope - sa);
-      const espacioTotal = espacioBanco + ha;
-      
-      if(espacioTotal <= 0) return;
-      
-      const n = Math.floor(restante / d.c);
-      let limite = Math.min(n, espacioTotal);
-      
-      if (limite > 0) {
-        // PRIMERO: Usamos la hucha (si hay)
-        const deHucha = Math.min(limite, ha);
-        const deBanco = limite - deHucha;
-        
-        if (deHucha > 0) sacarHucha[d.c] = (sacarHucha[d.c] || 0) + deHucha;
-        if (deBanco > 0) pedir[d.c] = (pedir[d.c] || 0) + deBanco;
-        
-        restante -= limite * d.c;
-      }
+    const maxEntregado = Math.max(...sobran.map(x => x.d.c));
+    let disponible = totalSobra;
+    denominations.filter(d => d.type === "bill" && d.c < maxEntregado && faltaDe[d.c] > 0).sort((a, b) => b.c - a.c).forEach(d => {
+      const n = Math.min(faltaDe[d.c], Math.floor(disponible / d.c));
+      if(n > 0){ pedir[d.c] = n; disponible -= n * d.c; }
     });
-
-    const entregar = {};
-    sobran.forEach(x => { entregar[x.d.c] = (entregar[x.d.c] || 0) + x.cantidad; });
-
-    // Netear
-    Object.keys(pedir).forEach(cStr => {
-      const c = parseInt(cStr);
-      if (entregar[c]) {
-        const restar = Math.min(entregar[c], pedir[c]);
-        entregar[c] -= restar; pedir[c] -= restar;
-        if (entregar[c] <= 0) delete entregar[c];
-        if (pedir[c] <= 0) delete pedir[c];
-      }
-    });
-
-    let tE = 0;
-    Object.keys(entregar).forEach(c => tE += parseInt(c) * entregar[c]);
-
-    __recomendacionCambio = { entregar, pedir, sacarHucha };
-
-    const entregarKeys = Object.keys(entregar).map(k => parseInt(k)).filter(c => entregar[c] > 0).sort((a, b) => b - a);
-    const pedirKeys = Object.keys(pedir).map(k => parseInt(k)).filter(c => pedir[c] > 0).sort((a, b) => b - a);
-    const huchaKeys = Object.keys(sacarHucha).map(k => parseInt(k)).filter(c => sacarHucha[c] > 0).sort((a, b) => b - a);
-
-    const filas = (keys, obj) => keys.map(c => { const d = denominations.find(x => x.c === c); return d ? `<div class="ln"><span>${obj[c]} × ${d.n}</span><b>${moneyText(obj[c] * c)}</b></div>` : ""; }).join("");
-    html += `<div class="card rec-c" style="--c:var(--info)">
-      <div class="lbl" style="color:var(--info)">${ico("sparkles")} DESGLOSE DE BILLETES</div>
-      <div class="nota" style="margin:6px 0 8px">Tienes <b style="color:var(--tx)">${moneyText(totalSobra)}</b> en billetes que acumulas. Cámbialos por piezas más útiles.</div>
-      ${entregarKeys.length ? `<div class="sub-t mal">${ico("upload")} ENTREGAS</div>${filas(entregarKeys, entregar)}` : ""}
-      ${huchaKeys.length ? `<div class="sub-t" style="color:#c4b5fd">${ico("piggy-bank")} SACAS DE LA HUCHA</div>${filas(huchaKeys, sacarHucha)}` : ""}
-      ${pedirKeys.length ? `<div class="sub-t ok">${ico("download")} PIDES AL BANCO</div>${filas(pedirKeys, pedir)}` : ""}`;
-    if (restante > 0) {
-      html += `<div class="alert w" style="margin:10px 0 8px">${ico("triangle-alert")}<div>Te sobran <b>${moneyText(restante)}</b> en billetes, pero <b>ya tienes suficiente cambio</b> de piezas pequeñas. No hace falta cambiarlos.</div></div>
-      <button type="button" class="btn sec ancho" onclick="cerrarCambioPantalla(); abrirCierrePantalla();">${ico("landmark")} Ir a depositar</button>`;
-    } else if (tE > 0) {
-      html += `<button type="button" class="btn p ancho" style="margin-top:10px" onclick="aplicarRecomendacionCambio(${tE})">${ico("check")} Usar esta recomendación</button>`;
+    let P = Object.keys(pedir).reduce((t, c) => t + c * pedir[c], 0);
+    if(P > 0){
+      // Billetes a entregar: los que te sobran, de mayor a menor, hasta cubrir lo que pides.
+      // Si te pasas, el banco te devuelve la diferencia en billetes de 5 € y 10 €.
+      let E = 0;
+      sobran.slice().sort((a, b) => b.d.c - a.d.c).forEach(x => {
+        for(let k = 0; k < x.cantidad && E < P; k++){ entregar[x.d.c] = (entregar[x.d.c] || 0) + 1; E += x.d.c; }
+      });
+      // Quitar billetes grandes que sobren al final (p. ej. si con uno más pequeño ya llega)
+      sobran.slice().sort((a, b) => b.d.c - a.d.c).forEach(x => { while((entregar[x.d.c] || 0) > 0 && E - x.d.c >= P){ entregar[x.d.c]--; E -= x.d.c; } });
+      let dif = E - P;
+      [10000, 5000, 2000, 1000, 500].forEach(c => { const n = Math.floor(dif / c); if(n > 0){ pedir[c] = (pedir[c] || 0) + n; dif -= n * c; } });
+      Object.keys(entregar).forEach(c => { if(!entregar[c]) delete entregar[c]; });
     }
+  }
+  denominations.forEach(d => { if(d.type === "coin" && faltaDe[d.c] > 0) monedasSinHucha.push({ d, n: faltaDe[d.c] }); });
+
+  const tE = Object.keys(entregar).reduce((t, c) => t + c * entregar[c], 0);
+  const tH = Object.keys(sacarHucha).reduce((t, c) => t + c * sacarHucha[c], 0);
+  const sobraTrasBanco = totalSobra - tE;
+  __recomendacionCambio = { entregar, pedir, sacarHucha };
+
+  const filas = (obj) => Object.keys(obj).map(k => parseInt(k)).filter(c => obj[c] > 0).sort((a, b) => b - a).map(c => { const d = denominations.find(x => x.c === c); return d ? `<div class="ln"><span>${obj[c]} × ${d.n}</span><b>${moneyText(obj[c] * c)}</b></div>` : ""; }).join("");
+
+  if(tE > 0 || tH > 0 || monedasSinHucha.length || sobran.length){
+    html += `<div class="card rec-c" style="--c:var(--info)">
+      <div class="lbl" style="color:var(--info)">${ico("sparkles")} RECOMENDACIÓN</div>
+      <div class="nota" style="margin:6px 0 4px">Para llegar a lo que sueles necesitar en ${recCfg.viajes} viajes.</div>`;
+    if(tH > 0) html += `<div class="sub-t" style="color:#c4b5fd">${ico("piggy-bank")} SACA DE LA HUCHA · ${moneyText(tH)}</div>${filas(sacarHucha)}`;
+    if(tE > 0) html += `<div class="sub-t mal">${ico("upload")} ENTREGAS EN EL BANCO · ${moneyText(tE)}</div>${filas(entregar)}
+      <div class="sub-t ok">${ico("download")} EL BANCO TE DA · ${moneyText(tE)}</div>${filas(pedir)}`;
+    if(monedasSinHucha.length) html += `<div class="alert w" style="margin:10px 0 0">${ico("info")}<div>Te faltan monedas que el banco no da y no tienes apuntadas en la hucha: <b>${monedasSinHucha.map(x => x.n + " × " + x.d.n).join(", ")}</b>. Cógelas de casa si las tienes.</div></div>`;
+    if(tE > 0 || tH > 0) html += `<button type="button" class="btn p ancho" style="margin-top:12px" onclick="aplicarRecomendacionCambio(${tE})">${ico("check")} Usar esta recomendación</button>`;
+    else if(!monedasSinHucha.length) html += `<div class="alert g" style="margin:10px 0 0">${ico("circle-check")}<div>Ya tienes el cambio que sueles necesitar.</div></div>`;
+    if(sobraTrasBanco > 0) html += `<div class="alert i" style="margin:10px 0 8px">${ico("landmark")}<div>Te sobran <b>${moneyText(sobraTrasBanco)}</b> en billetes que no necesitas cambiar. Lo mejor es depositarlos.</div></div>
+      <button type="button" class="btn sec ancho" onclick="cerrarCambioPantalla(); abrirCierrePantalla();">${ico("landmark")} Ir a depositar</button>`;
     html += `</div>`;
   }
 
@@ -132,16 +120,27 @@ function aplicarRecomendacionCambio(total){
   cambioState.orden = [];
   cambioState.ordenRecibir = [];
   cambioState.sacarHucha = sacarHucha || {};
-  
+
   Object.keys(entregar).forEach(k => { const c = parseInt(k); cambioState.aEntregar[c] = entregar[k]; for(let i = 0; i < entregar[k]; i++) cambioState.orden.push(c); });
   Object.keys(pedir).forEach(k => { const c = parseInt(k); cambioState.aRecibir[c] = pedir[k]; for(let i = 0; i < pedir[k]; i++) cambioState.ordenRecibir.push(c); });
 
-  // Comprobación: lo que entregas (de la caja + de la hucha) tiene que ser lo que pides
+  // Solo hucha (sin banco): se mueve directamente, con confirmación
+  if(!Object.keys(cambioState.aEntregar).length){
+    const lista = Object.keys(cambioState.sacarHucha).map(k => parseInt(k)).filter(c => cambioState.sacarHucha[c] > 0).sort((a,b) => b-a);
+    if(!lista.length) return;
+    const tot = lista.reduce((t, c) => t + c * cambioState.sacarHucha[c], 0);
+    if(!confirm("¿Sacar de la hucha y meter en la caja?\n\n" + lista.map(c => "· " + cambioState.sacarHucha[c] + " × " + denominations.find(d => d.c === c).n).join("\n") + "\n\nTotal: " + moneyText(tot))) return;
+    lista.forEach(c => { const i = denominations.findIndex(d => d.c === c); if(i >= 0) sacarDeHucha(i, cambioState.sacarHucha[c]); });
+    mostrarToast("Movido de la hucha a la caja: " + moneyText(tot));
+    cambioState.sacarHucha = {}; renderCambioInicio();
+    return;
+  }
+
+  // En el banco lo que entregas y lo que te dan tiene que valer lo mismo
   let tE = 0, tR = 0;
   Object.keys(cambioState.aEntregar).forEach(c => tE += parseInt(c) * cambioState.aEntregar[c]);
-  Object.keys(cambioState.sacarHucha).forEach(c => tE += parseInt(c) * cambioState.sacarHucha[c]);
   Object.keys(cambioState.aRecibir).forEach(c => tR += parseInt(c) * cambioState.aRecibir[c]);
-  if(tE !== tR){ alert("⚠️ Los totales no cuadran (" + moneyText(tE) + " vs " + moneyText(tR) + ").\nAjusta a mano."); return; }
+  if(tE !== tR){ alert("Los totales no cuadran (" + moneyText(tE) + " vs " + moneyText(tR) + ").\nAjusta a mano."); return; }
 
   renderCambioResultado(total);
 }

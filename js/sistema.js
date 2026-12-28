@@ -24,11 +24,21 @@ function drawerTab(nombre){
   safeStorage.set("uberCambioDrawerTab", nombre);
 }
 
+let __drawerCierre = null;
 function toggleMenu(){
   const d = document.getElementById("drawer"), o = document.getElementById("overlay"); if(!d || !o) return;
+  // Si se estaba cerrando y vuelves a deslizar, se queda abierto
+  if(d.classList.contains("cerrando")){ clearTimeout(__drawerCierre); d.classList.remove("cerrando"); return; }
   const abriendo = !d.classList.contains("active");
-  d.classList.toggle("active"); o.classList.toggle("active");
-  if(abriendo){ const guardada = safeStorage.get("uberCambioDrawerTab") || "caja"; drawerTab(guardada); }
+  if(abriendo){
+    d.classList.add("active"); o.classList.add("active");
+    const guardada = safeStorage.get("uberCambioDrawerTab") || "caja"; drawerTab(guardada);
+    d.scrollTop = 0;
+  } else {
+    // Sale hacia la derecha y luego se cierra (igual que entra)
+    d.classList.add("cerrando");
+    __drawerCierre = setTimeout(() => { d.classList.remove("cerrando", "active"); o.classList.remove("active"); }, 190);
+  }
 }
 
 /* ==================== PANTALLA SIEMPRE ACTIVA ==================== */

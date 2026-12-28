@@ -643,3 +643,14 @@ body.sin-nav .cobrar-hoja,body:not(.en-cobrar) .cobrar-hoja{display:none}
 .rep-f input{flex-shrink:0}
 .rep-f.off{opacity:.4}
 .seg .ico{width:15px;height:15px;vertical-align:-3px}
+.ctr-in{width:54px;text-align:center;font-size:16px;font-weight:900;padding:7px 2px;margin:0;color:var(--money)}
+.ctr .ctr-g{background:#24173a;color:#d4b8ff}
+.ctr .ctr-g .ico{width:17px;height:17px}
+.grande-c{justify-content:center;gap:16px;margin:8px 0}
+.grande-c button{width:52px;height:52px;font-size:24px;border-radius:14px}
+.grande-c span{font-size:38px;width:auto;min-width:70px}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pz-grid.mov{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pz-b.tope{background:#3d1416;border-color:var(--bad);opacity:1}
+.pz-menos{position:absolute;top:-8px;left:-6px;width:26px;height:26px;border-radius:50%;background:var(--bad);color:#fff;border:2px solid var(--bg);font-weight:900;font-size:15px;padding:0;display:flex;align-items:center;justify-content:center;z-index:2}
+.ms .ico{width:14px;height:14px}

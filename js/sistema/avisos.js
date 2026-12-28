@@ -37,21 +37,18 @@ function obtenerAvisos(){
 
 function ejecutarAccionAviso(accion){
   const m = document.getElementById("modalAvisos"); if(m) m.remove();
-  try { if(accion === "dias") abrirDiasPantalla(); else if(accion === "cierre") abrirCierrePantalla(); else if(accion === "sistema"){ toggleMenu(); drawerTab("sistema"); } } catch(e){ console.warn("Acción aviso:", e); }
+  try { if(accion === "dias") irPestana("calendario"); else if(accion === "cierre") abrirCierrePantalla(); else if(accion === "sistema"){ toggleMenu(); drawerTab("sistema"); } } catch(e){ console.warn("Acción aviso:", e); }
 }
 
 function abrirModalAvisos(){
-  const prev = document.getElementById("modalAvisos"); if(prev) prev.remove();
-  const avisos = obtenerAvisos(); if(!avisos.length){ mostrarToast("✅ Sin avisos pendientes"); return; }
-  const m = document.createElement("div");
-  m.id = "modalAvisos"; m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  let html = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:400px;width:100%;border:1px solid #334155"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><div style="font-size:16px;font-weight:900;color:#fbbf24">🔔 Avisos</div><button type="button" onclick="document.getElementById('modalAvisos').remove()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:800;cursor:pointer;font-size:13px">✕</button></div>`;
+  const avisos = obtenerAvisos(); if(!avisos.length){ uiCerrar("modalAvisos"); mostrarToast("Sin avisos pendientes"); return; }
+  const ICO = { "⚠️": "triangle-alert", "📅": "calendar-days", "⏳": "hourglass", "🎉": "party-popper", "🔄": "rotate-ccw", "💶": "banknote" };
+  let html = `<div class="v-cab"><h3>${ico("bell")} Avisos</h3><button type="button" class="icon" onclick="uiCerrar('modalAvisos')" aria-label="Cerrar">${ico("x")}</button></div><div class="sub">Toca uno para ir a resolverlo</div>`;
   avisos.forEach(a => {
-    const bg = a.tipo === "urgente" ? "#7f1d1d" : "#0f172a", border = a.tipo === "urgente" ? "#ef4444" : "#334155", color = a.tipo === "urgente" ? "#fca5a5" : "#e2e8f0";
-    html += `<div onclick="ejecutarAccionAviso('${a.accion}')" style="background:${bg};border:1px solid ${border};border-radius:10px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;cursor:pointer"><span style="font-size:22px;flex-shrink:0">${a.icono}</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;color:${color}">${a.titulo}</div><div style="font-size:11px;color:#94a3b8;margin-top:2px">${a.subtitulo}</div></div><span style="font-size:18px;color:#64748b">›</span></div>`;
+    const urg = a.tipo === "urgente";
+    html += `<button type="button" class="av${urg ? " urg" : ""}" onclick="ejecutarAccionAviso('${a.accion}')"><span class="ic">${ico(ICO[a.icono] || "bell")}</span><div><b>${sinEmoji(a.titulo)}</b><small>${sinEmoji(a.subtitulo)}</small></div>${ico("chevron-right", "ar")}</button>`;
   });
-  html += `<button type="button" onclick="document.getElementById('modalAvisos').remove()" style="width:100%;margin-top:12px;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cerrar</button></div>`;
-  m.innerHTML = html; document.body.appendChild(m); m.addEventListener("click", (e) => { if(e.target === m) m.remove(); });
+  uiVentana("modalAvisos", html);
 }
 
 /* ==================== NOTIFICACIONES PROGRAMADAS ==================== */

@@ -8,14 +8,17 @@ function toggleModoDebug(){ const activo = safeStorage.get("uberCambioDebug") ==
 
 /* ==================== BACKUP (COPIA DE SEGURIDAD) ==================== */
 function setupBackupUI(){
-  const p=document.getElementById("panelInventario"); if(!p)return;
+  // La copia de seguridad va en Ajustes y sistema (debajo de memoria y modo debug)
+  const p=document.getElementById("sistemaHerramientas") || document.getElementById("panelInventario"); if(!p)return;
   if(document.getElementById("backupBox"))return;
-  const box=document.createElement("div"); box.id="backupBox"; box.style.cssText="margin-top:16px;border-top:1px solid #334155;padding-top:14px";
-  const tt=document.createElement("div"); tt.textContent="COPIA DE SEGURIDAD"; tt.style.cssText="font-size:12px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-bottom:8px";
-  const be=document.createElement("button"); be.type="button"; be.textContent="💾 Guardar copia"; be.style.cssText="width:100%;background:#334155;color:#fff;padding:12px;border-radius:10px;margin-bottom:8px;font-weight:700;font-size:15px;border:none;cursor:pointer"; be.onclick=exportInventory;
-  const bi=document.createElement("button"); bi.type="button"; bi.textContent="📂 Cargar copia"; bi.style.cssText=be.style.cssText; bi.onclick=()=>fi.click();
+  const box=document.createElement("div"); box.id="backupBox"; box.className="card";
+  box.innerHTML=`<div class="ajuste-t">COPIA DE SEGURIDAD</div><div class="nota">Guarda todos tus datos en un archivo o recupéralos de una copia.</div>
+    <div class="campos2"><button type="button" class="btn sec" id="btnGuardarCopia">${ico("download")} Guardar copia</button><button type="button" class="btn sec" id="btnCargarCopia">${ico("upload")} Cargar copia</button></div>`;
   const fi=document.createElement("input"); fi.type="file"; fi.accept="application/json,.json"; fi.style.display="none"; fi.onchange=e=>{const f=e.target.files[0];if(f)importInventory(f);fi.value=""};
-  box.appendChild(tt); box.appendChild(be); box.appendChild(bi); box.appendChild(fi); p.appendChild(box);
+  box.appendChild(fi);
+  p.parentNode.insertBefore(box, p.nextSibling);
+  box.querySelector("#btnGuardarCopia").onclick=exportInventory;
+  box.querySelector("#btnCargarCopia").onclick=()=>fi.click();
 }
 
 async function exportInventory(){
@@ -42,10 +45,12 @@ async function exportInventory(){
 function preguntarModoExport(){
   return new Promise((resolve) => {
     const prev = document.getElementById("modalExportOpciones"); if(prev) prev.remove();
-    const m = document.createElement("div");
-    m.id = "modalExportOpciones"; m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-    m.innerHTML = `<div style="background:#1e293b;color:#f8fafc;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155"><div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:6px">💾 Guardar copia</div><div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:18px;line-height:1.4">¿Qué quieres hacer con el archivo?</div><button type="button" id="expLocal" style="width:100%;display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:10px;background:linear-gradient(135deg,#1e3a8a,#1e40af);border:2px solid #3b82f6;border-radius:12px;color:#fff;cursor:pointer;font-size:15px;font-weight:800;text-align:left"><span style="font-size:28px">📱</span><div style="flex:1"><div>Guardar en el móvil</div><div style="font-size:11px;color:#bfdbfe;font-weight:600;margin-top:3px">Documents/CambioVTC/copias/</div></div></button><button type="button" id="expCompartir" style="width:100%;display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:14px;background:linear-gradient(135deg,#4c1d95,#6d28d9);border:2px solid #8b5cf6;border-radius:12px;color:#fff;cursor:pointer;font-size:15px;font-weight:800;text-align:left"><span style="font-size:28px">📤</span><div style="flex:1"><div>Compartir / Exportar</div><div style="font-size:11px;color:#ddd6fe;font-weight:600;margin-top:3px">Drive, WhatsApp, Gmail, etc.</div></div></button><button type="button" id="expCancelar" style="width:100%;padding:12px;background:#0f172a;color:#94a3b8;border:1px solid #475569;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer">✖ Cancelar</button></div>`;
-    document.body.appendChild(m);
+    const m = uiVentana("modalExportOpciones", `<h3>${ico("download")} Guardar copia</h3><div class="sub">¿Qué quieres hacer con el archivo?</div>
+      <div class="card menu">
+        <button type="button" class="it" id="expLocal"><span class="ic">${ico("smartphone")}</span><div>Guardar en el móvil<small>Documents/CambioVTC/copias/</small></div></button>
+        <button type="button" class="it" id="expCompartir"><span class="ic">${ico("share-2")}</span><div>Compartir / exportar<small>Drive, WhatsApp, Gmail, etc.</small></div></button>
+      </div>
+      <button type="button" class="btn ancho" id="expCancelar">Cancelar</button>`, { cerrarFuera: false });
     document.getElementById("expLocal").onclick = () => { m.remove(); resolve("local"); };
     document.getElementById("expCompartir").onclick = () => { m.remove(); resolve("compartir"); };
     document.getElementById("expCancelar").onclick = () => { m.remove(); resolve(null); };
@@ -134,23 +139,14 @@ function calcularUsoMemoria(){
 function abrirMemoriaApp(){
   const u = calcularUsoMemoria();
   const mb = b => (b / 1048576).toFixed(2).replace(".", ",") + " MB";
-  const filas = Object.entries(u.grupos).sort((a, b) => b[1] - a[1]).map(([n, b]) =>
-    `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #334155;font-size:13px"><span style="color:#e2e8f0">${n}</span><span style="color:#fff;font-weight:800">${mb(b)}</span></div>`).join("");
-  const prev = document.getElementById("modalMemoriaApp"); if (prev) prev.remove();
-  const m = document.createElement("div");
-  m.id = "modalMemoriaApp";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155">
-    <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center">💾 Memoria de la app</div>
-    <div style="font-size:24px;font-weight:900;color:#fff;text-align:center;margin:10px 0 2px">${mb(u.total)}</div>
-    <div style="font-size:11px;color:#94a3b8;text-align:center;margin-bottom:12px">El límite suele estar entre 5 y 10 MB. Si se llena, la app borra sola los recorridos GPS más antiguos.</div>
-    ${filas}
-    <div style="font-size:12px;color:#94a3b8;margin:12px 0 6px">Recorridos guardados: <b style="color:#fff">${u.diasRutas.length} días</b>${u.diasRutas.length ? ` (desde el ${u.diasRutas[0].split("-").reverse().join("/")})` : ""}</div>
-    <button type="button" onclick="limpiarRecorridosDesdeMemoria(7)" style="width:100%;background:#0891b2;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;margin-top:4px">🧹 Borrar recorridos de más de 7 días</button>
-    <button type="button" onclick="document.getElementById('modalMemoriaApp').remove()" style="width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;margin-top:8px">Cerrar</button>
-  </div>`;
-  document.body.appendChild(m);
-  m.addEventListener("click", e => { if (e.target === m) m.remove(); });
+  const filas = Object.entries(u.grupos).sort((a, b) => b[1] - a[1]).map(([n, b]) => `<div class="ln"><span>${n}</span><b>${mb(b)}</b></div>`).join("");
+  uiVentana("modalMemoriaApp", `<h3>${ico("hard-drive")} Memoria de la app</h3>
+    <div class="big" style="font-size:30px;margin:6px 0 2px">${mb(u.total)}</div>
+    <div class="sub">El límite suele estar entre 5 y 10 MB. Si se llena, la app borra sola los recorridos GPS más antiguos.</div>
+    <div class="card" style="padding:2px 16px">${filas}</div>
+    <div class="nota">Recorridos guardados: <b style="color:var(--tx)">${u.diasRutas.length} días</b>${u.diasRutas.length ? ` (desde el ${u.diasRutas[0].split("-").reverse().join("/")})` : ""}</div>
+    <button type="button" class="btn sec ancho" onclick="limpiarRecorridosDesdeMemoria(7)">${ico("trash-2")} Borrar recorridos de más de 7 días</button>
+    <button type="button" class="btn ancho" style="margin-top:8px" onclick="document.getElementById('modalMemoriaApp').remove()">Cerrar</button>`);
 }
 
 function limpiarRecorridosDesdeMemoria(dias){

@@ -15,6 +15,10 @@ function drawerTab(nombre){
     if(k === nombre){ b.classList.remove("drawer-tab-idle"); b.classList.add("drawer-tab-active"); b.style.setProperty("--c1", t.c1); b.style.setProperty("--c2", t.c2); b.style.setProperty("--cb", t.cb); c.style.display = "block"; }
     else { b.classList.remove("drawer-tab-active"); b.classList.add("drawer-tab-idle"); c.style.display = "none"; }
   });
+  // Título de la pantalla según la parte del antiguo menú que se enseña
+  const TITULOS = { caja: ["Caja e inventario", "Billetes y monedas que llevas"], herramientas: ["Herramientas", ""], sistema: ["Ajustes y sistema", "Turno, reset, recordatorios y memoria"], borrar: ["Borrar datos", "Cada opción pide confirmación"] };
+  const tit = document.getElementById("drawerTitulo");
+  if(tit && TITULOS[nombre]) tit.innerHTML = TITULOS[nombre][0] + '<small id="drawerSub">' + TITULOS[nombre][1] + '</small>';
   if(nombre === "caja"){ try { renderStockList(); } catch(e){} try { actualizarBotonModoEdicion(); } catch(e){} }
   if(nombre === "sistema"){ try { renderResetPanel(); } catch(e){} }
   safeStorage.set("uberCambioDrawerTab", nombre);
@@ -40,7 +44,7 @@ async function init(){
   const splashBar = document.getElementById('splashBar');
   
   const updateSplash = (txt, pct) => { 
-    if(splashText) splashText.textContent = txt; 
+    if(splashText) splashText.textContent = sinEmoji(txt); 
     if(splashBar) splashBar.style.width = pct + "%";
   };
 

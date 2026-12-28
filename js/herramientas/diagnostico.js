@@ -8,32 +8,29 @@ function cerrarDiagnostico(){const p=document.getElementById("diagnosticoPantall
 function renderDiagnostico(){
   const cont=document.getElementById("diagnosticoContenido"); if(!cont)return;
   const ops=statsOps.operations;
-  let html="<div class='card' style='margin:0 0 12px 0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>ESTADO DEL APRENDIZAJE</div>";
-  if(ops<10){ const fal=10-ops; html+="<div style='background:#1e3a8a;border:1px solid #3b82f6;border-radius:10px;padding:14px;text-align:center'><div style='font-size:14px;color:#93c5fd;font-weight:700;line-height:1.5'>🧠 Aún aprendiendo<br><br><span style='font-size:13px;color:#bfdbfe'>Llevo registradas <b>"+ops+"</b> operaciones.<br>Necesito al menos 10 para sugerencias fiables.<br><br>Faltan <b>"+fal+"</b> operaciones más.</span></div></div>"; }
-  else { html+="<div style='background:#064e3b;border:1px solid #059669;border-radius:10px;padding:12px;text-align:center'><div style='font-size:13px;color:#4ade80;font-weight:700;line-height:1.5'>✅ Aprendizaje activo<br><span style='font-size:12px;color:#a7f3d0'>Basado en <b>"+ops+"</b> operaciones registradas</span></div></div>"; }
-  html+="</div>";
+  let html="";
+  if(ops<10){ const fal=10-ops; html+=`<div class="alert i">${ico("sparkles")}<div><b>Aún aprendiendo.</b> Llevo <b>${ops}</b> operaciones; necesito al menos 10 para sugerencias fiables. Faltan <b>${fal}</b>.</div></div>`; }
+  else { html+=`<div class="alert g">${ico("circle-check")}<div><b>Aprendizaje activo</b> · basado en <b>${ops}</b> operaciones registradas</div></div>`; }
 
   if(ops>0){
-    html+="<div class='card' style='margin:0 0 12px 0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:10px'>📊 DATOS POR DENOMINACIÓN</div>";
-    html+="<div style='display:grid;grid-template-columns:1.1fr 0.55fr 0.55fr 0.55fr 0.55fr 0.55fr 0.55fr 0.75fr;gap:3px;font-size:9px;color:#64748b;font-weight:700;padding-bottom:6px;border-bottom:1px solid #334155;text-align:right'><span style='text-align:left'>DENOM.</span><span>STOCK</span><span>RECV</span><span>GAST</span><span>DEP.</span><span>REP.</span><span>CAMB.</span><span>ESTIM.</span></div>";
+    html+=`<div class="card" style="padding:12px 10px"><div class="lbl" style="margin:0 4px 8px">DATOS POR PIEZA</div><div class="diag">
+      <div class="dg-h"><span>PIEZA</span><span>STOCK</span><span>RECIB.</span><span>DADAS</span><span>DEP.</span><span>REP.</span><span>CAMB.</span><span>AGUANTA</span></div>`;
     denominations.forEach((d,i)=>{
       const sn=stock[i], rn=statsOps.received[i]||0, gn=statsOps.spent[i]||0, dp=statsOps.deposited[i]||0, rp=statsOps.repuesto[i]||0, cb=statsOps.cambioNeto[i]||0;
-      const rit=gn/ops; let est="—",co="#64748b";
-      if(rit>0){ const res=Math.floor(sn/rit); est="~"+res; if(res<5)co="#ef4444"; else if(res<15)co="#fbbf24"; else co="#4ade80"; }
-      const cbColor = cb>0?"#4ade80":(cb<0?"#f87171":"#64748b"), cbTxt = cb>0?("+"+cb):String(cb);
-      html+="<div style='display:grid;grid-template-columns:1.1fr 0.55fr 0.55fr 0.55fr 0.55fr 0.55fr 0.55fr 0.75fr;gap:3px;font-size:11px;color:#fff;padding:6px 0;border-bottom:1px solid #1e293b;text-align:right'><span style='text-align:left;font-weight:700'>"+d.n+"</span><span>"+sn+"</span><span style='color:#4ade80'>"+rn+"</span><span style='color:#fbbf24'>"+gn+"</span><span style='color:#f87171'>"+dp+"</span><span style='color:#38bdf8'>"+rp+"</span><span style='color:"+cbColor+"'>"+cbTxt+"</span><span style='color:"+co+";font-weight:800'>"+est+"</span></div>";
+      const rit=gn/ops; let est="—",co="var(--tx3)";
+      if(rit>0){ const res=Math.floor(sn/rit); est="~"+res; co = res<5 ? "var(--bad)" : (res<15 ? "var(--warn)" : "var(--money)"); }
+      const cbColor = cb>0?"var(--money)":(cb<0?"var(--bad)":"var(--tx3)"), cbTxt = cb>0?("+"+cb):String(cb);
+      html+=`<div class="dg-f"><span>${d.n}</span><span>${sn}</span><span class="ok">${rn}</span><span class="wr">${gn}</span><span class="mal">${dp}</span><span style="color:var(--info)">${rp}</span><span style="color:${cbColor}">${cbTxt}</span><b style="color:${co}">${est}</b></div>`;
     });
-    html+="</div>";
+    html+=`</div></div>`;
   }
 
   let totalIn=0, totalOut=0;
   denominations.forEach((d,i)=>{ totalIn += (statsOps.manualIn[i]||0) * d.c; totalOut += (statsOps.manualOut[i]||0) * d.c; });
   if(totalIn>0 || totalOut>0){
-    html+="<div class='card' style='margin:0 0 12px 0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>📝 MOVIMIENTOS MANUALES</div>";
-    html+="<div style='display:flex;justify-content:space-between;padding:6px 0;font-size:13px'><span style='color:#94a3b8'>📥 Entradas (propinas/correcciones)</span><span style='color:#4ade80;font-weight:800'>+"+moneyText(totalIn)+"</span></div>";
-    html+="<div style='display:flex;justify-content:space-between;padding:6px 0;font-size:13px'><span style='color:#94a3b8'>📤 Salidas (gastos)</span><span style='color:#f87171;font-weight:800'>−"+moneyText(totalOut)+"</span></div></div>";
+    html+=`<div class="card" style="padding:4px 16px"><div class="ln"><span>${ico("download")} Entradas (propinas / correcciones)</span><b class="ok">+${moneyText(totalIn)}</b></div><div class="ln"><span>${ico("upload")} Salidas (gastos)</span><b class="mal">−${moneyText(totalOut)}</b></div></div>`;
   }
 
-  html+="<div class='card' style='margin:0 0 12px 0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>💡 CÓMO LEO ESTOS DATOS</div><div style='font-size:12px;color:#94a3b8;line-height:1.7'><b style='color:#4ade80'>RECV</b> → piezas recibidas del cliente.<br><b style='color:#fbbf24'>GAST</b> → piezas devueltas como cambio.<br><b style='color:#f87171'>DEP.</b> → piezas depositadas a la empresa.<br><b style='color:#38bdf8'>REP.</b> → piezas repuestas del banco.<br><b style='color:#4ade80'>CAMB.</b> → neto por cambio de billete (+recibes / −entregas).<br><b style='color:#38bdf8'>ESTIM.</b> → operaciones que aguantas.<br><br><span style='color:#64748b'>Las sugerencias se calculan con todos estos datos.</span></div></div>";
+  html+=`<div class="card nota" style="line-height:1.7"><b class="ok">RECIB.</b> piezas recibidas del cliente · <b class="wr">DADAS</b> devueltas como cambio · <b class="mal">DEP.</b> depositadas a la empresa · <b style="color:var(--info)">REP.</b> repuestas del banco · <b>CAMB.</b> neto por cambio de billete (+ recibes / − entregas) · <b>AGUANTA</b> operaciones que aguantas con lo que tienes.<br>Las sugerencias se calculan con todos estos datos.</div>`;
   cont.innerHTML=html;
 }

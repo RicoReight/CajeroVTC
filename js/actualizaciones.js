@@ -54,8 +54,8 @@ function pintarVersion() {
   let html = 'Gestor VTC · v' + APP_VERSION;
   if (versionNuevaDisponible) {
     const enJornada = enJornadaParaActualizar();
-    html += `<div style="margin-top:8px;font-size:12px;color:#fbbf24;font-weight:700">🆕 Versión v${versionNuevaDisponible} disponible${enJornada ? ' · entrará al acabar la jornada' : ' · reabre la app'}</div>
-      <button type="button" onclick="actualizarAhora()" style="margin-top:6px;background:#0891b2;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12px;cursor:pointer">⬇️ Actualizar ahora</button>`;
+    html += `<div class="aviso-version">Versión v${versionNuevaDisponible} disponible${enJornada ? ' · entrará al acabar la jornada' : ' · reabre la app'}</div>
+      <button type="button" class="btn-mini" onclick="actualizarAhora()">${ico("download")} Actualizar ahora</button>`;
   }
   el.innerHTML = html;
 }

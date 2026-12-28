@@ -60,11 +60,7 @@ function toggleMapaCalorDesdeMapa() {
   }
   
   const btn = document.getElementById("btnToggleHeatmap");
-  if(btn) {
-    btn.textContent = capaCalorActiva ? "🔥 Heatmap: ON" : "🔥 Heatmap: OFF";
-    btn.style.background = capaCalorActiva ? "#e11d48" : "#1e293b";
-    btn.style.color = capaCalorActiva ? "#fff" : "#94a3b8";
-  }
+  if(btn) btn.classList.toggle("on", !!capaCalorActiva);
   renderZonasCalientesModal();
 }
 
@@ -282,21 +278,10 @@ function toggleMapaCalor() {
 }
 
 function abrirZonasCalientes() {
-  const m = document.createElement("div");
-  m.id = "modalZonasCalientes";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
-  
-  let html = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155;max-height:85vh;overflow-y:auto;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-      <div style="font-size:16px;font-weight:900;color:#f59e0b;">🔥 ZONAS CALIENTES</div>
-      <button onclick="document.getElementById('modalZonasCalientes').remove()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
-    </div>
-    <div id="zonasResultadosBox"></div>
-  </div>`;
-  
-  m.innerHTML = html;
-  document.body.appendChild(m);
-  m.addEventListener("click", e => { if(e.target === m) m.remove(); });
+  uiVentana("modalZonasCalientes", `
+    <div class="v-cab"><h3>${ico("flame")} Zonas calientes</h3><button type="button" class="icon" onclick="document.getElementById('modalZonasCalientes').remove()" aria-label="Cerrar">${ico("x")}</button></div>
+    <div class="sub">Recogidas de los últimos ${ZONAS_DIAS_ANTIGUEDAD} días</div>
+    <div id="zonasResultadosBox"></div>`);
   renderZonasCalientesModal();
 }
 
@@ -306,29 +291,23 @@ function renderZonasCalientesModal() {
 
   const resultado = obtenerZonasCalientes();
   const zonas = resultado.zonas;
-  
-  let colorFiabilidad = resultado.fiabilidad >= 70 ? "#10b981" : (resultado.fiabilidad >= 40 ? "#f59e0b" : "#ef4444");
-  
+  const colorFiabilidad = resultado.fiabilidad >= 70 ? "var(--money)" : (resultado.fiabilidad >= 40 ? "var(--warn)" : "var(--bad)");
   const avisoOn = safeStorage.get("uberCambioAvisoZonaCaliente") !== "0";
+
   let html = `
-    <button type="button" onclick="toggleAvisoZonaCaliente()" style="width:100%;margin-bottom:10px;background:${avisoOn ? '#064e3b' : '#1e293b'};color:${avisoOn ? '#4ade80' : '#94a3b8'};border:1px solid ${avisoOn ? '#10b981' : '#475569'};border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">
-      🔔 Avisar al pasar cerca (en Libre): ${avisoOn ? 'SÍ' : 'NO'}
-    </button>
-    <div style="font-size:11px;color:#64748b;margin-bottom:10px;text-align:center">Solo cuentan las recogidas de los últimos ${ZONAS_DIAS_ANTIGUEDAD} días</div>
-    <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:16px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div style="font-size:12px; color:#94a3b8; font-weight:700;">Fiabilidad Dinámica:</div>
-        <div style="font-size:12px; color:${colorFiabilidad}; font-weight:900;">${resultado.mensajeFiabilidad}</div>
-      </div>
-      <div style="width:100%; background:#1e293b; height:6px; border-radius:3px; overflow:hidden;">
-        <div style="width:${resultado.fiabilidad}%; background:${colorFiabilidad}; height:100%;"></div>
-      </div>
-      ${resultado.detalleFiabilidad ? `<div style="font-size:10px; color:#64748b; margin-top:6px; line-height:1.4;">${resultado.detalleFiabilidad}</div>` : ''}
+    <div class="card fila-ajuste" style="padding:12px 14px">
+      <div style="display:flex;align-items:center;gap:10px">${ico("bell")}<b style="font-size:14.5px">Avisarme al pasar cerca (en Libre)</b></div>
+      <button type="button" class="toggle${avisoOn ? " on" : ""}" onclick="toggleAvisoZonaCaliente()" aria-label="Avisar al pasar cerca"></button>
     </div>
-  `;
+    <div class="card">
+      <div class="fila-titulo" style="margin:0 0 8px"><span class="lbl">FIABILIDAD</span><b style="color:${colorFiabilidad};font-size:13px">${resultado.mensajeFiabilidad}</b></div>
+      <div class="barra"><i style="width:${resultado.fiabilidad}%;background:${colorFiabilidad}"></i></div>
+      ${resultado.detalleFiabilidad ? `<div class="nota" style="margin:8px 0 0">${resultado.detalleFiabilidad}</div>` : ''}
+    </div>`;
 
   if (zonas.length === 0) {
-    box.innerHTML = html + `<div style="text-align:center;color:#64748b;padding:20px;font-size:14px;">No hay zonas con 2 o más recogidas (o las has excluido).</div>`;
+    box.innerHTML = html + `<div class="vacio">No hay zonas con 2 o más recogidas (o las has excluido).</div>
+      <button type="button" class="btn sec ancho" onclick="abrirListaZonasExcluidas()">${ico("eye-off")} Zonas excluidas</button>`;
     return;
   }
 
@@ -344,102 +323,72 @@ function renderZonasCalientesModal() {
       return distA - distB;
     });
     let waypoints = []; for (let i = 0; i < zonasOrdenadas.length - 1; i++) waypoints.push(`${zonasOrdenadas[i].lat},${zonasOrdenadas[i].lon}`);
-    const dest = `${zonasOrdenadas[zonasOrdenadas.length - 1].lat},${zonasOrdenadas[zonasOrdenadas.length - 1].lon}`; 
+    const dest = `${zonasOrdenadas[zonasOrdenadas.length - 1].lat},${zonasOrdenadas[zonasOrdenadas.length - 1].lon}`;
     const wpStr = waypoints.length > 0 ? `&waypoints=${waypoints.join('|')}` : '';
     const urlCompleta = `https://www.google.com/maps/dir/?api=1&destination=${dest}${wpStr}&travelmode=driving`;
-
-    html += `
-      <div style="margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid #334155;">
-        <button onclick="window.open('${urlCompleta}', '_blank')" style="width:100%;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border:none;padding:14px;border-radius:10px;font-weight:900;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
-          🗺️ Ruta Completa (Base ➔ Zonas)
-        </button>
-      </div>
-    `;
+    html += `<button type="button" class="btn ancho ruta-total" onclick="window.open('${urlCompleta}', '_blank')">${ico("navigation")} Ruta completa (base → zonas)</button>`;
   }
 
-  html += `<div style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4;">O ve manualmente a una zona concreta:</div>`;
+  html += `<div class="grp">O VE A UNA ZONA CONCRETA</div>`;
 
   zonas.forEach((z, idx) => {
-    let badgeBg = "#78350f"; 
-    let badgeColor = "#f59e0b";
     const okRec = Math.min(z.count, ZONA_CALIBRADA_RECOGIDAS);
     const okDat = Math.min(z.esperas.length, ZONA_CALIBRADA_CON_DATOS);
     const totalNec = ZONA_CALIBRADA_RECOGIDAS + ZONA_CALIBRADA_CON_DATOS;
     const pct = Math.round((okRec + okDat) / totalNec * 100);
-    let textoBadge = `Recopilando ${pct}%`;
+    let textoBadge = `Recopilando ${pct}%`, claseBadge = "w";
     let barraProgreso = "";
     if (z.estado === "Recopilando") {
       const faltanRec = ZONA_CALIBRADA_RECOGIDAS - okRec, faltanDat = ZONA_CALIBRADA_CON_DATOS - okDat;
       const partes = [];
       if (faltanRec > 0) partes.push(`${faltanRec} recogida${faltanRec !== 1 ? 's' : ''}`);
       if (faltanDat > 0) partes.push(`${faltanDat} con datos nuevos (GPS encendido)`);
-      barraProgreso = `<div style="margin-top:6px;width:100%;background:#1e293b;height:4px;border-radius:2px;overflow:hidden"><div style="width:${pct}%;background:#f59e0b;height:100%"></div></div>
-        <div style="font-size:10px;color:#94a3b8;margin-top:3px">📍 ${okRec}/${ZONA_CALIBRADA_RECOGIDAS} recogidas · 🛰️ ${okDat}/${ZONA_CALIBRADA_CON_DATOS} con datos nuevos${partes.length ? '<br>Faltan ' + partes.join(' y ') : ''}</div>`;
+      barraProgreso = `<div class="barra fina"><i style="width:${pct}%;background:var(--warn)"></i></div>
+        <div class="z-det">${okRec}/${ZONA_CALIBRADA_RECOGIDAS} recogidas · ${okDat}/${ZONA_CALIBRADA_CON_DATOS} con datos nuevos${partes.length ? ' · faltan ' + partes.join(' y ') : ''}</div>`;
     }
-
-    if (z.estado === "Calibrada") {
-      badgeBg = "#064e3b"; badgeColor = "#10b981"; textoBadge = "Calibrada";
-    } else if (z.estado === "Evento Reciente") {
-      badgeBg = "#4c1d95"; badgeColor = "#c4b5fd"; textoBadge = "Evento Reciente";
-    } else if (z.estado === "Evento Manual") {
-      badgeBg = "#7e22ce"; badgeColor = "#d8b4fe"; textoBadge = "Evento Especial";
-    }
+    if (z.estado === "Calibrada") { claseBadge = "g"; textoBadge = "Calibrada"; }
+    else if (z.estado === "Evento Reciente") { claseBadge = "m"; textoBadge = "Evento reciente"; }
+    else if (z.estado === "Evento Manual") { claseBadge = "m"; textoBadge = "Evento especial"; }
 
     let zonaTag = "";
     if (z.zonaInfo && z.zonaInfo.codigo !== 'bcn') {
-       zonaTag = `<span style="background:${z.zonaInfo.color}20; color:${z.zonaInfo.color}; border:1px solid ${z.zonaInfo.color}; font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px; margin-left:4px;">${z.zonaInfo.nombre.replace('🟢 ','').replace('🟡 ','').replace('🟠 ','').replace('🔴 ','')}</span>`;
+      zonaTag = `<span class="tag" style="color:${z.zonaInfo.color};border-color:${z.zonaInfo.color}">${sinEmoji(z.zonaInfo.nombre)}</span>`;
     }
 
     let eventoHtml = "";
     if (z.eventoManual) {
-      eventoHtml = `<div style="font-size:11px; color:#d8b4fe; margin-top:6px; font-weight:800; display:flex; align-items:center; justify-content:space-between; background:#3b0764; padding:6px 10px; border-radius:6px;">
-        <span>🎉 ${z.eventoManual.nombre} (Hasta ${z.eventoManual.fechaFin.split('-').reverse().join('/')})</span>
-        <button onclick="borrarEventoManual(${z.lat}, ${z.lon})" style="background:none; border:none; color:#f87171; font-weight:900; cursor:pointer;">✕</button>
-      </div>`;
+      eventoHtml = `<div class="z-evento">${ico("party-popper")}<span>${z.eventoManual.nombre} · hasta ${z.eventoManual.fechaFin.split('-').reverse().join('/')}</span>
+        <button type="button" onclick="borrarEventoManual(${z.lat}, ${z.lon})" aria-label="Quitar evento">${ico("x")}</button></div>`;
     }
 
     let botonNoEvento = "";
     if (z.estado === "Evento Reciente") {
-      botonNoEvento = `<button onclick="marcarComoFalsoEvento(${z.lat}, ${z.lon})" style="margin-top:6px; width:100%; background:#334155; color:#94a3b8; border:1px dashed #475569; padding:6px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer;">❌ No es un evento (Ignorar 7 días)</button>`;
+      botonNoEvento = `<button type="button" class="btn-enlace" style="margin:8px 0 0" onclick="marcarComoFalsoEvento(${z.lat}, ${z.lon})">${ico("circle-x")} No es un evento (ignorar 7 días)</button>`;
     }
 
     html += `
-      <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px;position:relative;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-          <div style="flex:1;">
-            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-              <div style="font-size:14px;font-weight:900;color:#fff;">Zona ${idx + 1}</div>
-              <div style="background:${badgeBg};color:${badgeColor};font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;">${textoBadge}</div>
-              ${zonaTag}
-            </div>
-            ${barraProgreso}
-            <div style="font-size:11px;color:#38bdf8;font-weight:800;margin-top:4px;">📍 ${z.count} recogidas${z.kmLibreMedia !== null ? ` · <span style="color:#94a3b8">🚗 ~${z.kmLibreMedia.toString().replace('.', ',')} km en Libre</span>` : ''}</div>
-          </div>
-          <div style="display:flex; gap:4px;">
-            ${!z.eventoManual ? `<button onclick="abrirModalEvento(${z.lat}, ${z.lon}, 'Zona ${idx+1}')" title="Añadir evento especial" style="background:#4c1d95;color:#c4b5fd;border:1px solid #7e22ce;border-radius:6px;padding:4px 8px;font-size:14px;font-weight:800;cursor:pointer;">🎉</button>` : ''}
-            <button onclick="excluirZona(${z.lat}, ${z.lon})" title="Excluir esta zona" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer;">🚫</button>
-          </div>
+      <div class="card zona-c">
+        <div class="z-cab">
+          <b>Zona ${idx + 1}</b><span class="estado-z ${claseBadge}">${textoBadge}</span>${zonaTag}
+          <span class="z-acc">
+            ${!z.eventoManual ? `<button type="button" class="icon" onclick="abrirModalEvento(${z.lat}, ${z.lon}, 'Zona ${idx+1}')" title="Añadir evento especial" aria-label="Añadir evento">${ico("party-popper")}</button>` : ''}
+            <button type="button" class="icon rojo-i" onclick="if(confirm('¿Excluir la Zona ${idx + 1}?\\n\\nDejará de salir en la lista y en los avisos. La puedes recuperar en Zonas excluidas.')) excluirZona(${z.lat}, ${z.lon})" title="Excluir esta zona" aria-label="Excluir zona">${ico("eye-off")}</button>
+          </span>
         </div>
-        
+        ${barraProgreso}
+        <div class="z-det">${ico("map-pin")} ${z.count} recogidas${z.kmLibreMedia !== null ? ` · ${ico("car")} ~${z.kmLibreMedia.toString().replace('.', ',')} km en Libre` : ''}</div>
         ${eventoHtml}
         ${botonNoEvento}
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
-          <button onclick="window.open('https://waze.com/ul?ll=${z.lat},${z.lon}&navigate=yes', '_blank')" style="background:linear-gradient(135deg,#38bdf8,#0ea5e9);color:#fff;border:none;padding:8px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">Waze</button>
-          <button onclick="abrirEnGoogleMaps(${z.lat}, ${z.lon})" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:8px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">Maps</button>
+        <div class="campos2" style="margin-top:10px">
+          <button type="button" class="btn sec" onclick="window.open('https://waze.com/ul?ll=${z.lat},${z.lon}&navigate=yes', '_blank')">${ico("navigation")} Waze</button>
+          <button type="button" class="btn sec" onclick="abrirEnGoogleMaps(${z.lat}, ${z.lon})">${ico("map")} Maps</button>
         </div>
       </div>`;
   });
 
-  // 👇 BOTÓN PARA ABRIR LA LISTA DE EXCLUIDAS 👇
-  html += `
-    <div style="text-align:center; margin-top: 16px;">
-      <button onclick="abrirListaZonasExcluidas()" style="background:none; border:none; color:#64748b; font-size:11px; font-weight:700; text-decoration:underline; cursor:pointer;">
-        🔄 Gestionar zonas excluidas
-      </button>
-    </div>
-  `;
-
+  let nExcl = 0;
+  try { nExcl = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]").length; } catch(e){}
+  html += `<button type="button" class="btn sec ancho" onclick="abrirListaZonasExcluidas()">${ico("eye-off")} Zonas excluidas${nExcl ? " (" + nExcl + ")" : ""}</button>`;
   box.innerHTML = html;
 }
 
@@ -448,27 +397,14 @@ function abrirEnGoogleMaps(lat, lon) {
 }
 
 function abrirModalEvento(lat, lon, nombreZona) {
-  const m = document.createElement("div");
-  m.id = "modalEventoManual";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
-  
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;">
-      <div style="font-size:16px;font-weight:900;color:#c4b5fd;text-align:center;margin-bottom:16px;">🎉 Añadir Evento</div>
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:12px;text-align:center;">${nombreZona}</div>
-      
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px;">NOMBRE DEL EVENTO</div>
-      <input type="text" id="evNombre" placeholder="Ej: Mobile World Congress" style="width:100%;font-size:14px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:12px;outline:none;">
-      
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px;">FECHA DE FIN (Caduca)</div>
-      <input type="date" id="evFechaFin" style="width:100%;font-size:14px;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:16px;outline:none;">
-      
-      <div style="display:flex;gap:8px;">
-        <button onclick="document.getElementById('modalEventoManual').remove()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">Cancelar</button>
-        <button onclick="guardarEventoManual(${lat}, ${lon})" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✅ Guardar</button>
-      </div>
-    </div>`;
-  document.body.appendChild(m);
+  uiVentana("modalEventoManual", `
+    <h3>${ico("party-popper")} Añadir evento</h3><div class="sub">${nombreZona}</div>
+    <label class="campo">Nombre del evento<input type="text" id="evNombre" placeholder="Ej: Mobile World Congress"></label>
+    <label class="campo">Fecha de fin (caduca)<input type="date" id="evFechaFin"></label>
+    <div class="cta">
+      <button type="button" class="btn" onclick="document.getElementById('modalEventoManual').remove()">Cancelar</button>
+      <button type="button" class="btn p" onclick="guardarEventoManual(${lat}, ${lon})">${ico("check")} Guardar</button>
+    </div>`);
 }
 
 function guardarEventoManual(lat, lon) {
@@ -529,42 +465,18 @@ function restaurarZonasExcluidas() {
 function abrirListaZonasExcluidas() {
   let zonasExcluidas = [];
   try { zonasExcluidas = JSON.parse(safeStorage.get("uberCambioZonasExcluidas") || "[]"); } catch(e){}
-
-  const m = document.createElement("div");
-  m.id = "modalZonasExcluidas";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
-  
-  let html = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;max-height:85vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-        <div style="font-size:16px;font-weight:900;color:#fca5a5;">🚫 Zonas Excluidas</div>
-        <button onclick="document.getElementById('modalZonasExcluidas').remove()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
-      </div>
-  `;
-
+  let html = `<div class="v-cab"><h3>${ico("eye-off")} Zonas excluidas</h3><button type="button" class="icon" onclick="document.getElementById('modalZonasExcluidas').remove()" aria-label="Cerrar">${ico("x")}</button></div>`;
   if (zonasExcluidas.length === 0) {
-    html += `<div style="text-align:center;color:#64748b;padding:20px;font-size:14px;">No has excluido ninguna zona todavía.</div>`;
+    html += `<div class="vacio">No has excluido ninguna zona todavía.</div>`;
   } else {
-    html += `<div style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4;">Pulsa "Recuperar" para que vuelvan a aparecer en el mapa.</div>`;
-    
-    zonasExcluidas.forEach((z, idx) => {
-      html += `
-        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-size:12px; color:#94a3b8; font-weight:700;">
-            📍 Lat: ${z.lat.toFixed(4)}<br>Lon: ${z.lon.toFixed(4)}
-          </div>
-          <button onclick="recuperarZonaExcluida(${z.lat}, ${z.lon})" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;">
-            🔄 Recuperar
-          </button>
-        </div>
-      `;
+    html += `<div class="sub">Recupera una para que vuelva a salir.</div><div class="card" style="padding:2px 14px">`;
+    zonasExcluidas.forEach((z) => {
+      html += `<div class="ln"><span>${ico("map-pin")} ${z.lat.toFixed(4)}, ${z.lon.toFixed(4)}</span>
+        <button type="button" class="btn-mini" onclick="recuperarZonaExcluida(${z.lat}, ${z.lon})">${ico("rotate-ccw")} Recuperar</button></div>`;
     });
+    html += `</div>`;
   }
-
-  html += `</div>`;
-  m.innerHTML = html;
-  document.body.appendChild(m);
-  m.addEventListener("click", e => { if(e.target === m) m.remove(); });
+  uiVentana("modalZonasExcluidas", html);
 }
 
 function recuperarZonaExcluida(lat, lon) {

@@ -22,8 +22,8 @@ function procesarNuevaPosicion(lat, lon, acc){
     mapaInstance.panTo([lat, lon]);
     const elZona = document.getElementById("mapaZonaActual");
     if(elZona){
-      elZona.innerHTML = "Zona: " + zona.nombre + "<div style='font-size:11px;color:#94a3b8;margin-top:4px;font-weight:600'>" + lat.toFixed(5) + ", " + lon.toFixed(5) + " · ±" + (acc||0) + "m</div>";
-      elZona.style.color = zona.color;
+      elZona.innerHTML = "Zona: <b>" + sinEmoji(zona.nombre) + "</b><small>" + lat.toFixed(5) + ", " + lon.toFixed(5) + " · ±" + (acc||0) + " m</small>";
+      elZona.style.setProperty("--zc", zona.color); elZona.classList.add("con-zona");
     }
   }
 }

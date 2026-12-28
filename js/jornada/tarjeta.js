@@ -19,24 +19,7 @@ function renderResumenJornada() {
 
   const totalApp = sLibre + sOcupado;
 
-  box.innerHTML = `
-    <div style="background:#1e3a8a; border:1px solid #3b82f6; border-radius:20px; padding:6px 14px; display:inline-flex; align-items:center; gap:12px; box-shadow:0 2px 8px rgba(59,130,246,0.3);">
-      <div style="display:flex; align-items:center; gap:6px;">
-        <span style="font-size:14px;">🛣️</span>
-        <span style="font-size:14px; font-weight:900; color:#fff; letter-spacing:0.5px;">${kms} km</span>
-      </div>
-      <div style="width:1px; height:16px; background:#3b82f6;"></div>
-      <div style="display:flex; align-items:center; gap:6px;">
-        <span style="font-size:14px;">💼</span>
-        <span style="font-size:14px; font-weight:900; color:#fff; letter-spacing:0.5px;">${formatTime(totalApp)}</span>
-      </div>
-      <div style="width:1px; height:16px; background:#3b82f6;"></div>
-      <div style="display:flex; align-items:center; gap:6px;">
-        <span style="font-size:14px;">📍</span>
-        <span style="font-size:14px; font-weight:900; color:#fff; letter-spacing:0.5px;">${viajes}</span>
-      </div>
-    </div>
-  `;
+  box.innerHTML = `<span>${ico("route")} ${kms} km</span><span>${ico("briefcase")} ${formatTime(totalApp)}</span><span>${ico("map-pin")} ${viajes}</span><button type="button" class="vertodo" onclick="abrirZonasCalientes()">Zonas ${ico("chevron-right")}</button>`;
 }
 
 // Qué tipo de día libre es una fecha según el calendario (null si es día de trabajo)

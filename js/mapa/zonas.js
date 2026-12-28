@@ -139,8 +139,8 @@ async function actualizarNotificacionZona(nuevaZona){
     // Actualizar la pantalla si el mapa está abierto
     const elZona = document.getElementById("mapaZonaActual");
     if(elZona && ultimaPosicion){
-      elZona.innerHTML = "Zona: " + nuevaZona.nombre + "<div style='font-size:11px;color:#94a3b8;margin-top:4px;font-weight:600'>" + ultimaPosicion.lat.toFixed(5) + ", " + ultimaPosicion.lon.toFixed(5) + " · ±" + (ultimaPosicion.acc || 0) + "m</div>";
-      elZona.style.color = nuevaZona.color;
+      elZona.innerHTML = "Zona: <b>" + sinEmoji(nuevaZona.nombre) + "</b><small>" + ultimaPosicion.lat.toFixed(5) + ", " + ultimaPosicion.lon.toFixed(5) + " · ±" + (ultimaPosicion.acc || 0) + " m</small>";
+      elZona.style.setProperty("--zc", nuevaZona.color); elZona.classList.add("con-zona");
     }
 
     // 👇 LANZAMOS LA NOTIFICACIÓN NATIVA (Sin tocar el GPS) 👇

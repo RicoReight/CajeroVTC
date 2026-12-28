@@ -157,22 +157,18 @@ function dibujarRecorridoEnMapa(fechaStr) {
 
       if (pct < 100 && punto.time && punto.time > timeActual) return;
 
-      let color = "#ef4444"; 
-      let emoji = '🏁'; 
+      // Recogida (persona), dejada (bandera), descanso (taza) e incidencia (surtidor), con el nº de viaje
+      let color = "#ff5c5c";
+      let icon = "flag";
       let numBadge = contadorViaje;
 
-      if (esA) { color = '#10b981'; emoji = '🙋‍♂️'; }
-      if (esD) { color = '#a855f7'; emoji = '☕'; numBadge = ''; } 
-      if (esI) { color = '#f59e0b'; emoji = '⛽'; numBadge = ''; }
-      
+      if (esA) { color = '#2ee59d'; icon = "user"; }
+      if (esD) { color = '#b07cff'; icon = "coffee"; numBadge = ''; }
+      if (esI) { color = '#ffb340'; icon = "fuel"; numBadge = ''; }
+
       const icono = L.divIcon({
         className: 'custom-marker',
-        html: `
-          <div style="position:relative; width:34px; height:34px;">
-            <div style="background:${color}; width:100%; height:100%; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6);">${emoji}</div>
-            ${numBadge ? `<div style="position:absolute; top:-6px; right:-6px; background:#0f172a; color:#fff; font-size:11px; font-weight:900; width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,0.5);">${numBadge}</div>` : ''}
-          </div>
-        `,
+        html: `<div class="mk" style="--mk:${color}">${ico(icon)}${numBadge ? `<b>${numBadge}</b>` : ''}</div>`,
         iconSize: [34, 34],
         iconAnchor: [17, 17]
       });
@@ -220,7 +216,7 @@ function renderListaRutasHistorial() {
     }
   }
   fechas.sort().reverse();
-  if (fechas.length === 0) { cont.innerHTML = "<div style='color:#64748b;font-size:13px;text-align:center;padding:10px'>No hay rutas guardadas</div>"; return; }
+  if (fechas.length === 0) { cont.innerHTML = "<div class='vacio'>No hay rutas guardadas</div>"; return; }
   
   const fechaActual = document.getElementById("fechaRutaInput")?.value || "";
   let html = "";
@@ -234,36 +230,21 @@ function renderListaRutasHistorial() {
     
     const p = f.split("-"), dateObj = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));
     const dias = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
-    const fechaBonita = `${p[2]}/${p[1]}/${p[0]} <span style="font-size:11px;color:#64748b">(${dias[dateObj.getDay()]})</span>`;
-    
     const kms = typeof calcularKmsTotales === 'function' ? calcularKmsTotales(f) : "0.0";
-    
     let numParadas = 0;
-    if (marcadoresViajes[f]) {
-      numParadas = marcadoresViajes[f].filter(m => m.tipo === 'A').length;
-    }
-
-    // 👇 OBTENEMOS LOS COCHES DEL DÍA 👇
+    if (marcadoresViajes[f]) numParadas = marcadoresViajes[f].filter(m => m.tipo === 'A').length;
+    // Los coches de ese día, en orden
     const coches = (typeof obtenerCochesDelDia === 'function') ? obtenerCochesDelDia(f) : [];
-    const txtCoches = coches.length > 0 ? coches.join(" > ") : "";
+    const txtCoches = coches.length > 0 ? coches.join(" › ") : "";
 
-    const bgCaja = esActual ? "#1e3a8a" : "#0f172a";
-    const bordeCaja = esActual ? "2px solid #3b82f6" : "1px solid #334155";
-    const textoBoton = esActual ? "✅ Activo" : "Ver";
-    const colorBoton = esActual ? "#10b981" : "#1e293b"; 
-
-    html += `<div style="display:flex; justify-content:space-between; align-items:center; background:${bgCaja}; border:${bordeCaja}; border-radius:8px; padding:10px; transition:all 0.2s; box-shadow:${esActual ? '0 0 10px rgba(59,130,246,0.3)' : 'none'};">
-      <div>
-        <div style="font-size:14px; font-weight:800; color:#fff;">${fechaBonita} ${tieneMatched ? '<span title="Mapa dibujado" style="font-size:10px; color:#4ade80; border:1px solid #4ade80; padding:2px 4px; border-radius:4px; margin-left:4px;">MAPA</span>' : ''}</div>
-        ${txtCoches ? `<div style="font-size:10px; color:#94a3b8; font-weight:700; margin-top:4px;">🚗 ${txtCoches}</div>` : ''}
-        <div style="font-size:11px; color:#38bdf8; font-weight:800; margin-top:4px;">
-          🛣️ ${kms} km <span style="color:#64748b; margin:0 4px;">·</span> 📍 ${numParadas} parada${numParadas !== 1 ? 's' : ''}
-        </div>
+    html += `<div class="ruta-it${esActual ? " activa" : ""}">
+      <div class="ri-t">
+        <b>${p[2]}/${p[1]}/${p[0]} <small>${dias[dateObj.getDay()]}</small>${tieneMatched ? ' <span class="tag a">MAPA</span>' : ''}</b>
+        ${txtCoches ? `<div class="ri-c">${ico("car")} ${txtCoches}</div>` : ''}
+        <div class="ri-d">${ico("route")} ${kms} km · ${ico("map-pin")} ${numParadas} parada${numParadas !== 1 ? 's' : ''}</div>
       </div>
-      <div style="display:flex; gap:6px;">
-        <button type="button" onclick="verRutaHistorial('${f}')" style="background:${colorBoton}; color:#fff; border:none; border-radius:6px; padding:8px 12px; font-weight:800; font-size:12px; cursor:pointer; min-width:70px;">${textoBoton}</button>
-        <button type="button" onclick="borrarRutaHistorial('${f}')" style="background:#7f1d1d; color:#fca5a5; border:none; border-radius:6px; padding:8px 10px; font-size:14px; cursor:pointer;">🗑️</button>
-      </div>
+      <button type="button" class="btn-mini${esActual ? "" : " gris"}" onclick="verRutaHistorial('${f}')">${esActual ? ico("check") + " Activo" : "Ver"}</button>
+      <button type="button" class="icon rojo-i" onclick="borrarRutaHistorial('${f}')" aria-label="Borrar ruta">${ico("trash-2")}</button>
     </div>`;
   });
   cont.innerHTML = html;
@@ -443,32 +424,12 @@ function limpiarTodasLasRutas(dias) {
 function toggleFullscreenMapa() {
   const wrapper = document.getElementById("mapaWrapper");
   const controles = document.getElementById("controlesFlotantes");
-  const mapa = document.getElementById("mapa-leaflet");
-  
-  if (!wrapper.classList.contains("fullscreen-active")) {
-    wrapper.classList.add("fullscreen-active");
-    wrapper.style.position = "fixed";
-    wrapper.style.inset = "0";
-    wrapper.style.zIndex = "99999";
-    wrapper.style.margin = "0";
-    wrapper.style.borderRadius = "0";
-    mapa.style.height = "100vh";
-    mapa.style.borderRadius = "0";
-    controles.style.display = "block"; 
-    
-    if(mapaInstance) setTimeout(() => mapaInstance.invalidateSize(), 200);
-  } else {
-    wrapper.classList.remove("fullscreen-active");
-    wrapper.style.position = "relative";
-    wrapper.style.inset = "auto";
-    wrapper.style.zIndex = "1";
-    wrapper.style.margin = "0 0 12px 0";
-    mapa.style.height = "50vh";
-    mapa.style.borderRadius = "12px";
-    controles.style.display = "none"; 
-    
-    if(mapaInstance) setTimeout(() => mapaInstance.invalidateSize(), 200);
-  }
+  if (!wrapper || !controles) return;
+  const activo = !wrapper.classList.contains("fullscreen-active");
+  wrapper.classList.toggle("fullscreen-active", activo);
+  controles.style.display = activo ? "flex" : "none";
+  const b = wrapper.querySelector(".mapa-btn.arriba"); if (b) b.innerHTML = ico(activo ? "minimize" : "maximize");
+  if(mapaInstance) setTimeout(() => mapaInstance.invalidateSize(), 200);
 }
 
 // 2. Sincronizar la barra flotante con el dibujado
@@ -496,13 +457,13 @@ function togglePlayRuta() {
   if (playRutaInterval) {
     clearInterval(playRutaInterval);
     playRutaInterval = null;
-    btn.textContent = "▶️";
+    btn.innerHTML = ico("play");
   } else {
     if (parseInt(slider.value) >= 100) {
       slider.value = 0;
       if(slNormal) slNormal.value = 0;
     }
-    btn.textContent = "⏸️";
+    btn.innerHTML = ico("pause");
     
     playRutaInterval = setInterval(() => {
       let val = parseInt(slider.value) + 1;
@@ -511,7 +472,7 @@ function togglePlayRuta() {
         val = 100;
         clearInterval(playRutaInterval);
         playRutaInterval = null;
-        btn.textContent = "▶️";
+        btn.innerHTML = ico("play");
       }
       
       slider.value = val;

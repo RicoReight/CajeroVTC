@@ -95,25 +95,11 @@ function actualizarEstadoGeo(){
   const btnIni = document.getElementById("btnGeoIniciar");
   const btnDet = document.getElementById("btnGeoDetener");
   if(!badge || !btnIni || !btnDet) return;
-
-  if(geoActivo){
-    badge.innerHTML = "🟢 RASTREO ACTIVO<div style='font-size:11px;font-weight:600;color:#a7f3d0;margin-top:4px'>La ubicación se actualiza en segundo plano</div>";
-    badge.style.background = "linear-gradient(135deg,#064e3b,#065f46)";
-    badge.style.color = "#4ade80"; badge.style.borderColor = "#059669";
-    badge.style.boxShadow = "0 0 0 3px rgba(34,197,94,0.25)";
-    btnIni.style.background = "#1e293b"; btnIni.style.color = "#475569"; btnIni.style.borderColor = "#334155";
-    btnIni.style.cursor = "not-allowed"; btnIni.disabled = true;
-    btnDet.style.background = "linear-gradient(135deg,#7f1d1d,#991b1b)"; btnDet.style.color = "#fca5a5";
-    btnDet.style.borderColor = "#ef4444"; btnDet.style.cursor = "pointer"; btnDet.disabled = false;
-  } else {
-    badge.innerHTML = "⚫ RASTREO DETENIDO<div style='font-size:11px;font-weight:600;color:#94a3b8;margin-top:4px'>Pulsa INICIAR para empezar a rastrear</div>";
-    badge.style.background = "linear-gradient(135deg,#1e293b,#0f172a)";
-    badge.style.color = "#94a3b8"; badge.style.borderColor = "#475569"; badge.style.boxShadow = "none";
-    btnIni.style.background = "linear-gradient(135deg,#0ea5e9,#0284c7)"; btnIni.style.color = "#fff";
-    btnIni.style.borderColor = "#0ea5e9"; btnIni.style.cursor = "pointer"; btnIni.disabled = false;
-    btnDet.style.background = "#1e293b"; btnDet.style.color = "#475569"; btnDet.style.borderColor = "#334155";
-    btnDet.style.cursor = "not-allowed"; btnDet.disabled = true;
-  }
+  badge.className = "geo-badge" + (geoActivo ? " on" : "");
+  badge.innerHTML = `<i></i>${geoActivo ? "RASTREO ACTIVO" : "RASTREO DETENIDO"}`;
+  badge.title = geoActivo ? "La ubicación se actualiza en segundo plano" : "Pulsa Iniciar para empezar a rastrear";
+  btnIni.disabled = !!geoActivo; btnDet.disabled = !geoActivo;
+  btnIni.classList.toggle("p", !geoActivo); btnDet.classList.toggle("rojo", !!geoActivo);
 }
 
 function toggleDebugCoords(){
@@ -195,15 +181,11 @@ async function abrirMapaPantalla(){
   
   if (!leafletLoaded || !geoAMB || !geoZBE || !geoPROV) {
     cont.innerHTML = `
-      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;text-align:center;">
-        <div style="font-size:48px;margin-bottom:16px;animation:spin 2s linear infinite;display:inline-block;">🌍</div>
-        <div id="loadingText" style="font-size:16px;color:#38bdf8;font-weight:800;margin-bottom:16px;">Iniciando motor...</div>
-        <div style="width:80%;max-width:300px;background:#1e293b;border-radius:10px;height:12px;overflow:hidden;border:1px solid #334155;">
-          <div id="loadingBar" style="width:0%;height:100%;background:linear-gradient(90deg, #0ea5e9, #38bdf8);transition:width 0.8s ease-in-out;"></div>
-        </div>
-      </div>
-      <style>@keyframes spin { 100% { transform: rotate(360deg); } }</style>
-    `;
+      <div class="carga-mapa">
+        ${ico("map")}
+        <div id="loadingText">Iniciando motor...</div>
+        <div class="splash-barra"><div id="loadingBar"></div></div>
+      </div>`;
 
     const setLoad = (txt, pct) => {
       const t = document.getElementById("loadingText"), b = document.getElementById("loadingBar");
@@ -213,7 +195,7 @@ async function abrirMapaPantalla(){
 
     setLoad("Cargando motor del mapa...", 10);
     try { await cargarLeaflet(); } 
-    catch(e){ cont.innerHTML = "<div style='text-align:center;color:#ef4444;padding:30px;background:#1e293b;border-radius:12px;'>❌ Error: "+e.message+"<br><br><button onclick='abrirMapaPantalla()' style='margin-top:12px;padding:10px 20px;border-radius:8px;border:none;background:#334155;color:#fff;font-weight:800;'>Reintentar</button></div>"; return; }
+    catch(e){ cont.innerHTML = `<div class="card vacio"><div class="mal" style="font-weight:800;margin-bottom:12px">No se pudo cargar el mapa: ${e.message}</div><button type="button" class="btn" onclick="abrirMapaPantalla()">${ico("refresh-cw")} Reintentar</button></div>`; return; }
 
     setLoad("Descargando zona AMB...", 30);
     await new Promise(r => setTimeout(r, 400)); 
@@ -230,86 +212,65 @@ async function abrirMapaPantalla(){
   }
 
   cont.innerHTML = `
-    <div id="geoEstadoBadge" style="text-align:center;margin-bottom:12px;padding:14px;border-radius:12px;border:2px solid #475569;background:linear-gradient(135deg,#1e293b,#0f172a);color:#94a3b8;font-size:15px;font-weight:900;letter-spacing:0.5px;transition:all 0.3s">⚫ RASTREO DETENIDO<div style='font-size:11px;font-weight:600;color:#94a3b8;margin-top:4px'>Pulsa INICIAR para empezar</div></div>
-    <div id="resumenJornadaBox" style="display:flex; justify-content:center; gap:8px; margin-bottom:12px;"></div>
-    
-    <div style="margin-bottom:12px;">
-      <button type="button" onclick="abrirZonasCalientes()" style="width:100%;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 10px rgba(234,88,12,0.3);display:flex;align-items:center;justify-content:center;gap:8px;">
-        🔥 VER ZONAS CALIENTES (Demanda)
+    <div id="geoEstadoBadge" class="geo-badge"><i></i>RASTREO DETENIDO</div>
+    <div id="resumenJornadaBox" class="resumen-mapa"></div>
+
+    <div id="mapaWrapper" class="mapa-wrap">
+      <div id="mapa-leaflet"></div>
+      <button type="button" class="mapa-btn arriba" onclick="toggleFullscreenMapa()" aria-label="Pantalla completa">${ico("maximize")}</button>
+      <button type="button" class="mapa-btn abajo" onclick="centrarEnMiUbicacion()" title="Mi ubicación" aria-label="Mi ubicación">${ico("locate-fixed")}</button>
+      <div id="controlesFlotantes" style="display:none">
+        <button type="button" id="btnPlayRuta" class="mapa-play" onclick="togglePlayRuta()" aria-label="Reproducir">${ico("play")}</button>
+        <input type="range" id="rutaSliderFull" min="0" max="100" value="100" oninput="sincronizarSlider()">
+      </div>
+    </div>
+
+    <div id="mapaZonaActual" class="zona-actual">Zona: —</div>
+    <div class="jacc">
+      <button type="button" id="btnGeoIniciar" class="btn p" onclick="iniciarGeolocalizacion()">${ico("play")} Iniciar</button>
+      <button type="button" id="btnGeoDetener" class="btn" onclick="detenerGeolocalizacion()" disabled>${ico("square")} Detener</button>
+    </div>
+
+    <button type="button" class="btn ancho calientes" onclick="abrirZonasCalientes()">${ico("flame")} Zonas calientes</button>
+
+    <div class="card plegable">
+      <button type="button" class="pl-cab" onclick="const c=this.nextElementSibling; const ab=c.style.display==='none'; c.style.display=ab?'block':'none'; this.classList.toggle('abierto', ab);">
+        ${ico("sliders-horizontal")}<span>Filtros y reproductor</span>${ico("chevron-down", "pl-fl")}
       </button>
-    </div>
-
-    <div id="mapaWrapper" style="position:relative; margin-bottom:12px; transition:all 0.3s;">
-      <div id="mapa-leaflet" style="width:100%;height:50vh;min-height:300px;border-radius:12px;background:#1e293b;border:1px solid #334155;"></div>
-      <button type="button" onclick="toggleFullscreenMapa()" style="position:absolute;right:10px;top:10px;z-index:500;width:40px;height:40px;border-radius:8px;background:rgba(30,41,59,0.8);backdrop-filter:blur(4px);border:1px solid #475569;color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;">⛶</button>
-      <button type="button" onclick="centrarEnMiUbicacion()" title="Mi ubicación" style="position:absolute;right:10px;bottom:20px;z-index:500;width:46px;height:46px;border-radius:50%;border:2px solid #0ea5e9;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;font-size:22px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:0;line-height:1">◎</button>
-      
-      <div id="controlesFlotantes" style="display:none; position:absolute; bottom:0; left:0; right:0; z-index:500; background:linear-gradient(0deg, rgba(15,23,42,0.95) 0%, rgba(15,23,42,0) 100%); padding:20px 15px 15px; border-radius:0 0 12px 12px;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <button type="button" id="btnPlayRuta" onclick="togglePlayRuta()" style="width:40px;height:40px;border-radius:50%;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">▶️</button>
-          <input type="range" id="rutaSliderFull" min="0" max="100" value="100" oninput="sincronizarSlider()" style="flex:1;accent-color:#38bdf8;cursor:pointer;">
-        </div>
+      <div style="display:none">
+        <div class="lbl" style="margin:4px 0 8px">MOSTRAR COLORES</div>
+        <div class="chips-f"><label class="chip-f"><input type="checkbox" id="filtro_libre" checked onchange="actualizarMapaVisual()"><i style="background:var(--libre)"></i>Libre</label><label class="chip-f"><input type="checkbox" id="filtro_ocupado" checked onchange="actualizarMapaVisual()"><i style="background:var(--ocup)"></i>Ocupado</label><label class="chip-f"><input type="checkbox" id="filtro_incidencia" checked onchange="actualizarMapaVisual()"><i style="background:var(--inci)"></i>Incid.</label><label class="chip-f"><input type="checkbox" id="filtro_descanso" checked onchange="actualizarMapaVisual()"><i style="background:var(--desc)"></i>Desc.</label><label class="chip-f"><input type="checkbox" id="filtro_fuera" checked onchange="actualizarMapaVisual()"><i style="background:var(--fuera)"></i>Fuera</label></div>
+        <div class="ln"><span>${ico("flame")} Mapa de calor</span><button type="button" id="btnToggleHeatmap" class="toggle${capaCalorActiva ? " on" : ""}" onclick="toggleMapaCalorDesdeMapa()" aria-label="Mapa de calor"></button></div>
+        <div class="ln"><span>${ico("maximize")} Auto-zoom</span><button type="button" id="btnAutoZoom" class="toggle on" onclick="toggleAutoZoom()" aria-label="Auto-zoom"></button></div>
+        <div class="lbl" style="margin:10px 0 6px">REPRODUCIR RECORRIDO</div>
+        <input type="range" id="rutaSlider" min="0" max="100" value="100" oninput="actualizarMapaVisual()" class="rango">
       </div>
     </div>
 
-    <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;margin-bottom:12px;overflow:hidden;">
-      <div onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display==='none'?'block':'none'; this.querySelector('span').textContent = this.nextElementSibling.style.display==='none'?'▼':'▲';" style="padding:12px;background:#0f172a;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-        <div style="font-size:12px;color:#38bdf8;font-weight:900;letter-spacing:0.5px;">🎛️ FILTROS Y REPRODUCTOR</div>
-        <span style="color:#64748b;font-size:14px;">▼</span>
-      </div>
-      <div style="display:none;padding:12px;">
-        <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-bottom:8px;">MOSTRAR COLORES:</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_libre" checked onchange="actualizarMapaVisual()"> 🟢 Libre</label>
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_ocupado" checked onchange="actualizarMapaVisual()"> 🔴 Ocupado</label>
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_incidencia" checked onchange="actualizarMapaVisual()"> 🟠 Incid.</label>
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_descanso" checked onchange="actualizarMapaVisual()"> 🟣 Desc.</label>
-          <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#fff;background:#0f172a;padding:6px 10px;border-radius:8px;cursor:pointer;"><input type="checkbox" id="filtro_fuera" checked onchange="actualizarMapaVisual()"> ⚫ Fuera</label>
-        </div>
-        
-        <!-- 👇 BOTÓN DE HEATMAP AQUÍ 👇 -->
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-          <button type="button" id="btnToggleHeatmap" onclick="toggleMapaCalorDesdeMapa()" style="flex:1;background:${capaCalorActiva ? '#e11d48' : '#1e293b'};color:${capaCalorActiva ? '#fff' : '#94a3b8'};border:1px solid ${capaCalorActiva ? '#e11d48' : '#334155'};padding:8px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;">
-            🔥 Heatmap: ${capaCalorActiva ? 'ON' : 'OFF'}
-          </button>
-          <button type="button" id="btnAutoZoom" onclick="toggleAutoZoom()" style="background:#1e3a8a;color:#38bdf8;border:1px solid #3b82f6;padding:8px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;">AUTO-ZOOM: ON</button>
-        </div>
-        
-        <div style="font-size:11px;color:#94a3b8;font-weight:800;margin-top:12px;margin-bottom:8px;">REPRODUCIR RECORRIDO:</div>
-        <input type="range" id="rutaSlider" min="0" max="100" value="100" oninput="actualizarMapaVisual()" style="width:100%;accent-color:#38bdf8;cursor:pointer;">
-      </div>
-    </div>
-
-    <div id="mapaZonaActual" style="text-align:center;margin-bottom:12px;padding:12px;background:#1e293b;border-radius:12px;font-size:15px;font-weight:800;color:#94a3b8;border:1px solid #334155">Zona: —</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
-      <button type="button" id="btnGeoIniciar" onclick="iniciarGeolocalizacion()" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;font-size:15px;cursor:pointer;letter-spacing:0.5px;box-shadow:0 4px 10px rgba(16,185,129,0.3)">▶ INICIAR</button>
-      <button type="button" id="btnGeoDetener" onclick="detenerGeolocalizacion()" style="background:#1e293b;color:#64748b;border:1px solid #334155;border-radius:10px;padding:14px;font-weight:900;font-size:15px;cursor:not-allowed;letter-spacing:0.5px">⏹ DETENER</button>
-    </div>
-    <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px; margin-bottom:12px;">
-      <div onclick="toggleHistorialRutas()" style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none;">
-        <div style="font-size:11px; color:#94a3b8; font-weight:800; letter-spacing:0.5px;">🗺️ HISTORIAL DE RUTAS</div>
-        <span id="historialRutasFlecha" style="font-size:14px; color:#64748b; transition:transform 0.2s; display:inline-block;">▶</span>
-      </div>
-      <div id="historialRutasContenedor" style="display:none; margin-top:12px;">
+    <div class="card plegable">
+      <button type="button" class="pl-cab" onclick="toggleHistorialRutas()">
+        ${ico("history")}<span>Historial de rutas</span><span id="historialRutasFlecha" class="pl-fl2">${ico("chevron-right")}</span>
+      </button>
+      <div id="historialRutasContenedor" style="display:none">
         <input type="hidden" id="fechaRutaInput" value="">
-        <div id="listaRutasHistorial" style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;"></div>
+        <div id="listaRutasHistorial"></div>
       </div>
     </div>
-    
-    <div style="text-align:center;margin-top:10px;margin-bottom:20px"><button type="button" onclick="toggleDebugCoords()" style="background:transparent;color:#64748b;border:1px dashed #475569;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer">🐞 Probar coordenadas</button></div>
-    <div id="debugCoordsBox" style="display:none;margin-top:10px;padding:12px;background:#1e293b;border:1px dashed #475569;border-radius:10px">
-      <div style="font-size:11px;color:#64748b;font-weight:700;margin-bottom:8px;letter-spacing:0.5px">DEBUG · PRUEBA RÁPIDA</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px">
-        <button type="button" onclick="setTestCoords(41.410627, 2.150158)" style="background:#14532d;color:#4ade80;border:1px solid #22c55e;border-radius:8px;padding:8px;font-size:12px;font-weight:800;cursor:pointer">🟢 BCN</button>
-        <button type="button" onclick="setTestCoords(41.474148, 2.088923)" style="background:#78350f;color:#fbbf24;border:1px solid #f59e0b;border-radius:8px;padding:8px;font-size:12px;font-weight:800;cursor:pointer">🟡 AMB</button>
-        <button type="button" onclick="setTestCoords(41.561185, 2.012338)" style="background:#9a3412;color:#fdba74;border:1px solid #fb923c;border-radius:8px;padding:8px;font-size:12px;font-weight:800;cursor:pointer">🟠 Interurbana</button>
-        <button type="button" onclick="setTestCoords(41.137103, 1.199737)" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:8px;padding:8px;font-size:12px;font-weight:800;cursor:pointer">🔴 Fuera</button>
+
+    <button type="button" class="btn-enlace" onclick="toggleDebugCoords()">${ico("bug")} Probar coordenadas</button>
+    <div id="debugCoordsBox" class="card" style="display:none">
+      <div class="lbl" style="margin-bottom:8px">PRUEBA RÁPIDA</div>
+      <div class="campos2" style="margin-bottom:10px">
+        <button type="button" class="btn sec" onclick="setTestCoords(41.410627, 2.150158)"><i class="punto" style="background:#2ee59d"></i>BCN</button>
+        <button type="button" class="btn sec" onclick="setTestCoords(41.474148, 2.088923)"><i class="punto" style="background:#facc15"></i>AMB</button>
+        <button type="button" class="btn sec" onclick="setTestCoords(41.561185, 2.012338)"><i class="punto" style="background:#fb923c"></i>Interurbana</button>
+        <button type="button" class="btn sec" onclick="setTestCoords(41.137103, 1.199737)"><i class="punto" style="background:#ff5c5c"></i>Fuera</button>
       </div>
-      <div style="display:flex;gap:6px;margin-bottom:8px">
-        <input type="text" id="testLat" placeholder="Lat" style="flex:1;font-size:14px;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;outline:none;min-width:0">
-        <input type="text" id="testLon" placeholder="Lon" style="flex:1;font-size:14px;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;outline:none;min-width:0">
+      <div class="campos2">
+        <input type="text" id="testLat" placeholder="Lat">
+        <input type="text" id="testLon" placeholder="Lon">
       </div>
-      <button type="button" onclick="probarCoordenadasManuales()" style="width:100%;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:700;font-size:13px;cursor:pointer">Probar esta posición</button>
+      <button type="button" class="btn ancho" onclick="probarCoordenadasManuales()">Probar esta posición</button>
     </div>`;
 
   setTimeout(() => {
@@ -336,7 +297,7 @@ async function abrirMapaPantalla(){
   
   autoZoomMapa = true;
   const btnAZ = document.getElementById("btnAutoZoom");
-  if(btnAZ) { btnAZ.textContent = "AUTO-ZOOM: ON"; btnAZ.style.background = "#1e3a8a"; btnAZ.style.color = "#38bdf8"; }
+  if(btnAZ) btnAZ.classList.add("on");
 
   renderListaRutasHistorial();
   aplicarEstadoHistorialRutas();
@@ -353,17 +314,5 @@ function cerrarMapaPantalla(){
 function toggleAutoZoom() {
   autoZoomMapa = !autoZoomMapa;
   const btn = document.getElementById("btnAutoZoom");
-  if (btn) {
-    if (autoZoomMapa) {
-      btn.textContent = "AUTO-ZOOM: ON";
-      btn.style.background = "#1e3a8a";
-      btn.style.color = "#38bdf8";
-      btn.style.borderColor = "#3b82f6";
-    } else {
-      btn.textContent = "AUTO-ZOOM: OFF";
-      btn.style.background = "#334155";
-      btn.style.color = "#94a3b8";
-      btn.style.borderColor = "#475569";
-    }
-  }
+  if (btn) btn.classList.toggle("on", autoZoomMapa);
 }

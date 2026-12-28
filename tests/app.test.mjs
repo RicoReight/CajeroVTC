@@ -91,6 +91,17 @@ test("rediseño: las 6 pestañas y todo lo de Más se abren sin errores", async 
   await ctx.close();
 });
 
+
+test("zonas calientes: las recogidas recientes pesan más que las antiguas", async () => {
+  const pts = (lat, fechas) => fechas.map((f) => [f, { lat, lon: 2.15, tipo: "A", time: 0 }]);
+  const marc = {};
+  for (const [f, p] of [...pts(41.40, ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"]), ...pts(41.30, ["2026-12-14", "2026-12-15", "2026-12-16"])]) (marc[f] = marc[f] || []).push(p);
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-17T10:00:00", datos: { uberCambioMarcadoresViajes: marc } });
+  const z = await page.evaluate(() => obtenerZonasCalientes().zonas.map((x) => [Math.round(x.lat * 100) / 100, x.count, x.ultimaFecha]));
+  assert.deepEqual(z, [[41.3, 3, "2026-12-16"], [41.4, 4, "2026-11-04"]]);
+  await ctx.close();
+});
+
 // ---------------------------------------------------------------- Jornada
 test("el reloj grande avanza y la tarjeta cuadra con el menú", async () => {
   const { page, errores, ctx } = await abrirApp(URL_APP);

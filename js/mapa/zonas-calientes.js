@@ -66,6 +66,7 @@ function toggleMapaCalorDesdeMapa() {
 
 // Las recogidas de hace más de estos días ya no cuentan para las zonas calientes
 const ZONAS_DIAS_ANTIGUEDAD = 60;
+const ZONA_VIDA_MEDIA_DIAS = 21;      // cada 21 días una recogida cuenta la mitad
 const ZONA_RADIO_M = 400;              // recogidas a menos de esta distancia forman la misma zona
 const ZONA_CALIBRADA_RECOGIDAS = 4;   // recogidas mínimas para calibrar una zona
 const ZONA_CALIBRADA_CON_DATOS = 2;   // de ellas, cuántas con espera y km guardados
@@ -103,11 +104,13 @@ function obtenerZonasCalientes() {
   const hace7DiasStr = hace7Dias.toISOString().split('T')[0];
 
   let clusters = [];
+  // Las recogidas recientes pesan más: el peso se reduce a la mitad cada 3 semanas
+  // (hoy = 1, hace 3 semanas = 0,5, hace 6 semanas = 0,25…). Así una zona que deja de
+  // funcionar va bajando poco a poco y una nueva sube rápido.
+  const hoy12 = new Date(fechaLocalStr() + "T12:00:00");
   puntosA.forEach(p => {
-    let peso = 1;
-    const fechaP = new Date(p.fecha);
-    if (fechaP >= hace3Dias) peso = 3;
-    else if (fechaP >= hace7Dias) peso = 2;
+    const edadDias = Math.max(0, Math.round((hoy12 - new Date(p.fecha + "T12:00:00")) / 86400000));
+    const peso = Math.pow(0.5, edadDias / ZONA_VIDA_MEDIA_DIAS);
 
     let encontrado = false;
     for (let c of clusters) {
@@ -163,6 +166,7 @@ function obtenerZonasCalientes() {
     c.esperaMediaMin = (c.esperas.length >= 2) ? Math.max(1, Math.round(mediana(c.esperas) / 60)) : null;
     // Km que sueles hacer en Libre antes de coger viaje (0 = te entra parado o casi)
     c.kmLibreMedia = (c.metros.length >= 2) ? Math.round(mediana(c.metros) / 100) / 10 : null;
+    c.ultimaFecha = c.fechas.slice().sort().pop();
     c.estado = "Recopilando";
     c.eventoManual = null;
     c.zonaInfo = null;
@@ -376,7 +380,7 @@ function renderZonasCalientesModal() {
           </span>
         </div>
         ${barraProgreso}
-        <div class="z-det">${ico("map-pin")} ${z.count} recogidas${z.kmLibreMedia !== null ? ` · ${ico("car")} ~${z.kmLibreMedia.toString().replace('.', ',')} km en Libre` : ''}</div>
+        <div class="z-det">${ico("map-pin")} ${z.count} recogidas${z.ultimaFecha ? (() => { const d = Math.round((new Date(fechaLocalStr() + "T12:00:00") - new Date(z.ultimaFecha + "T12:00:00")) / 86400000); return " · última " + (d <= 0 ? "hoy" : d === 1 ? "ayer" : "hace " + d + " días"); })() : ""}${z.kmLibreMedia !== null ? ` · ${ico("car")} ~${z.kmLibreMedia.toString().replace('.', ',')} km en Libre` : ''}</div>
         ${eventoHtml}
         ${botonNoEvento}
         <div class="campos2" style="margin-top:10px">

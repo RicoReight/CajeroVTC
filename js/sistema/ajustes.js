@@ -20,7 +20,7 @@ function renderReservaList(){
   box.innerHTML=""; reservaInputs=[];
   denominations.forEach((d,i)=>{
     const row=document.createElement("div"); row.className="stock-item";
-    const t=document.createElement("span"); t.textContent=d.n; t.style.fontWeight="700";
+    const t=document.createElement("span"); t.className="sr-p"; t.innerHTML=uiPieza(d)+"<b>"+d.n+"</b>";
     const ctrl=document.createElement("div"); ctrl.className="stock-ctrl";
     const bm=document.createElement("button"); bm.textContent="-"; bm.onclick=()=>updateReservaVal(i,(reservaMinima[d.c]||0)-1);
     const inp=document.createElement("input"); inp.type="number"; inp.min="0"; inp.value=reservaMinima[d.c]||0;
@@ -45,7 +45,7 @@ function renderTopesList(){
   box.innerHTML="";
   denominations.forEach(d=>{
     const row=document.createElement("div"); row.className="stock-item";
-    const t=document.createElement("span"); t.textContent=d.n; t.style.fontWeight="700";
+    const t=document.createElement("span"); t.className="sr-p"; t.innerHTML=uiPieza(d)+"<b>"+d.n+"</b>";
     const ctrl=document.createElement("div"); ctrl.className="stock-ctrl";
     const bm=document.createElement("button"); bm.textContent="-"; bm.onclick=()=>updateTopeVal(d.c,(topesRecibir[d.c]||0)-1);
     const inp=document.createElement("input"); inp.type="number"; inp.min="0"; inp.value=topesRecibir[d.c]||0;

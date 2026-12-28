@@ -698,3 +698,6 @@ input.sw:checked:after{left:23px;background:#04140d}
 .dg-f{font-size:12px;border-bottom:1px solid var(--line)}
 .dg-f:last-child{border-bottom:none}
 .dg-h span:first-child,.dg-f span:first-child{text-align:left;font-weight:800}
+.sr-p{display:flex;align-items:center;gap:10px}
+.sr-p .bill-graphic{width:50px;height:28px;font-size:11px}
+.sr-p .coin-graphic{width:34px!important;height:34px!important;font-size:10px!important}

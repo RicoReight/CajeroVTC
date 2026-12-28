@@ -199,7 +199,7 @@ function renderDiasTrabajo(){
     if(empresaAnio.length > 0){
       html += `<div class="card dcard" style="--c:#fb923c">
         <div class="dc-cab"><span class="lbl">${ico("briefcase")} NO TRABAJADOS POR LA EMPRESA ${diasAnioVista}</span><b style="color:#fb923c;font-size:18px">${empresaAnio.length}</b></div>
-        ${empresaAnio.map(d => `<div class="ln" style="cursor:pointer" onclick="abrirDiaEmpresa('${d.fecha}')"><b style="font-size:13px;white-space:nowrap">${formatearFechaBonita(d.fecha)}</b><span style="text-align:right;color:#fdba74">${d.foto ? ico("camera") + " " : ""}${escapeHtmlEmpresa(d.nota || "Motivos de la empresa")}</span></div>`).join("")}
+        ${empresaAnio.map(d => `<div class="ln" style="cursor:pointer" onclick="abrirDiaEmpresa('${d.fecha}')"><b style="font-size:13px;white-space:nowrap">${formatearFechaBonita(d.fecha)}</b><span style="text-align:right;color:#fdba74">${d.foto ? ico("camera") + " " : ""}${escapeHtmlEmpresa(sinEmoji(d.nota || "Motivos de la empresa"))}</span></div>`).join("")}
       </div>`;
     }
   }

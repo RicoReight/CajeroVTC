@@ -139,7 +139,7 @@ function calcularUsoMemoria(){
 function abrirMemoriaApp(){
   const u = calcularUsoMemoria();
   const mb = b => (b / 1048576).toFixed(2).replace(".", ",") + " MB";
-  const filas = Object.entries(u.grupos).sort((a, b) => b[1] - a[1]).map(([n, b]) => `<div class="ln"><span>${n}</span><b>${mb(b)}</b></div>`).join("");
+  const filas = Object.entries(u.grupos).sort((a, b) => b[1] - a[1]).map(([n, b]) => `<div class="ln"><span>${sinEmoji(n)}</span><b>${mb(b)}</b></div>`).join("");
   uiVentana("modalMemoriaApp", `<h3>${ico("hard-drive")} Memoria de la app</h3>
     <div class="big" style="font-size:30px;margin:6px 0 2px">${mb(u.total)}</div>
     <div class="sub">El límite suele estar entre 5 y 10 MB. Si se llena, la app borra sola los recorridos GPS más antiguos.</div>

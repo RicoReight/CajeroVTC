@@ -9,7 +9,7 @@ if (esPC) {
   const style = document.createElement('style');
   style.innerHTML = `
     body.modo-desktop:has(#diasPantalla[style*="display: block"]) .app { display: none !important; }
-    body.modo-desktop #diasPantalla { background: #0f172a !important; }
+    body.modo-desktop #diasPantalla { background: var(--bg) !important; }
   `;
   document.head.appendChild(style);
 
@@ -25,8 +25,8 @@ if (esPC) {
 
   // 1. Descargar datos al entrar
   const loader = document.createElement('div');
-  loader.style.cssText = "position:fixed;inset:0;background:#0f172a;z-index:999999;display:flex;justify-content:center;align-items:center;color:#4ade80;font-family:sans-serif;font-size:20px;";
-  loader.innerHTML = "Sincronizando con el móvil... ⏳";
+  loader.style.cssText = "position:fixed;inset:0;background:#0b0f14;z-index:999999;display:flex;justify-content:center;align-items:center;color:#4ade80;font-family:sans-serif;font-size:20px;";
+  loader.innerHTML = "Sincronizando con el móvil…";
   document.body.appendChild(loader);
 
   fetch(apiGetDataUrl)
@@ -48,7 +48,7 @@ if (esPC) {
     })
     .catch(e => {
       console.error("Error al conectar:", e);
-      loader.innerHTML = "<span style='color:#ef4444;'>❌ Sin conexión con el móvil. ¿Modo Web activo?</span>";
+      loader.innerHTML = "<span style='color:#ff5c5c;'>Sin conexión con el móvil. ¿Modo Web activo?</span>";
     });
 
   // 2. Enviar cambios al móvil

@@ -638,3 +638,8 @@ body.sin-nav .cobrar-hoja,body:not(.en-cobrar) .cobrar-hoja{display:none}
 .hist-f small{display:block;color:var(--tx3);font-size:12px}
 .hist-f>div{display:flex;align-items:center;gap:5px;font-size:12.5px;margin-top:2px}
 .hist-f .ico{width:13px;height:13px}
+.ico.grande-i{width:44px;height:44px}
+.rep-f{cursor:pointer;text-transform:none;letter-spacing:0;color:var(--tx)}
+.rep-f input{flex-shrink:0}
+.rep-f.off{opacity:.4}
+.seg .ico{width:15px;height:15px;vertical-align:-3px}

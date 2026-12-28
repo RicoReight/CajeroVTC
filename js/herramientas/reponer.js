@@ -8,18 +8,27 @@ function abrirReponerDesdeDeposito(){cerrarCierrePantalla();abrirReponerPantalla
 
 function renderReponerInicio(){
   const cont=document.getElementById("reponerContenido"); if(!cont)return;
-  let html=""; const modoAuto=reponerState.modo!=="manual";
-  html+="<div style='display:flex;gap:6px;margin-bottom:12px'><button type='button' onclick='cambiarModoReponer(\"auto\")' style='flex:1;padding:10px;border-radius:10px;border:1px solid "+(modoAuto?"#3b82f6":"#475569")+";background:"+(modoAuto?"#1e40af":"#1e293b")+";color:"+(modoAuto?"#fff":"#94a3b8")+";font-weight:700;cursor:pointer;font-size:13px'>🤖 Automático</button><button type='button' onclick='cambiarModoReponer(\"manual\")' style='flex:1;padding:10px;border-radius:10px;border:1px solid "+(!modoAuto?"#3b82f6":"#475569")+";background:"+(!modoAuto?"#1e40af":"#1e293b")+";color:"+(!modoAuto?"#fff":"#94a3b8")+";font-weight:700;cursor:pointer;font-size:13px'>✍️ Manual</button></div>";
-  
+  const modoAuto=reponerState.modo!=="manual";
+  let html=`<div class="seg"><button type="button" class="${modoAuto?"on":""}" onclick="cambiarModoReponer('auto')">${ico("sparkles")} Automático</button><button type="button" class="${!modoAuto?"on":""}" onclick="cambiarModoReponer('manual')">${ico("pencil")} Manual</button></div>`;
   if(modoAuto){
     const rec=configuracionRecomendada();
-    html+="<div class='card' style='margin:0 0 12px 0;background:#1e3a8a;border:1px solid #3b82f6'><div style='font-size:12px;color:#bfdbfe;font-weight:800;letter-spacing:0.5px;margin-bottom:6px'>🧠 RECOMENDACIÓN DEL SISTEMA</div>";
-    if(statsOps.operations>=5) html+="<div style='font-size:13px;color:#93c5fd;line-height:1.5'>Basado en tus <b>"+statsOps.operations+" operaciones</b>, cubre <b>"+rec.viajes+" viajes</b> con colchón de <b>"+rec.colchon+"</b> piezas.<br><br>El objetivo nunca supera el <b>"+Math.round(FACTOR_LLENADO*100)+"% del tope</b>, para dejar hueco al cambio que entra.</div>";
-    else html+="<div style='font-size:13px;color:#93c5fd;line-height:1.5'>🧠 Aún sin datos suficientes. Caja de arranque: cubrir <b>"+rec.viajes+" viajes</b> con colchón de <b>"+rec.colchon+"</b>.<br><br>El objetivo nunca supera el <b>"+Math.round(FACTOR_LLENADO*100)+"% del tope</b>, para dejar hueco al cambio que entra.<br><br>A partir de 5 operaciones se ajusta solo.</div>";
-    html+="</div><div id='reponerDinamico'></div><button type='button' onclick='confirmarReponer()' id='reponerBtnConfirmar' style='width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:700;font-size:16px;cursor:pointer;margin-bottom:8px;margin-top:8px'>✅ AÑADIR A LA CAJA</button><button type='button' onclick='cerrarReponerPantalla()' style='width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>✖ Cancelar</button>";
+    html+=`<div class="alert i">${ico("sparkles")}<div>${statsOps.operations>=5
+      ? `Según tus <b>${statsOps.operations} operaciones</b>: cubrir <b>${rec.viajes} viajes</b> con colchón de <b>${rec.colchon}</b> piezas.`
+      : `Aún sin datos suficientes. Caja de arranque: <b>${rec.viajes} viajes</b> con colchón de <b>${rec.colchon}</b>. Con 5 operaciones se ajusta solo.`}
+      Nunca pasa del <b>${Math.round(FACTOR_LLENADO*100)}% del tope</b>, para dejar hueco al cambio que entra.</div></div>
+      <div id="reponerDinamico"></div>
+      <button type="button" class="btn p ancho" id="reponerBtnConfirmar" style="min-height:58px" onclick="confirmarReponer()">${ico("check")} Añadir a la caja</button>`;
     cont.innerHTML=html; actualizarReponerPropuesta();
   } else {
-    html+="<div class='card' style='margin:0 0 12px 0'><label style='font-size:13px;color:#94a3b8;font-weight:800;display:block;text-align:center'>💰 ¿CUÁNTO QUIERES SACAR DEL BANCO?</label><input type='number' id='reponerImporteManual' min='0' step='0.01' inputmode='decimal' value='"+(reponerState.importeManual>0?(reponerState.importeManual/100).toFixed(2):"")+"' oninput='onCambioImporteManual()' placeholder='Ej. 130.00' style='width:100%;font-size:32px;font-weight:900;padding:14px;border-radius:12px;border:1px solid #3b82f6;background:#0f172a;color:#38bdf8;text-align:center;margin-top:8px;outline:none'><div style='font-size:11px;color:#64748b;margin-top:8px;line-height:1.4;text-align:center'>Escribe el importe y la app reparte las piezas variadas. Ajusta con + / −.</div></div><div class='card' style='margin:0 0 12px 0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:10px'>✍️ AJUSTA LAS PIEZAS</div><div id='reponerManualLista'></div></div><div class='card' style='margin:0 0 12px 0;text-align:center;background:"+(reponerState.importeManual>0?"#1e3a8a":"#0f172a")+";border:1px solid "+(reponerState.importeManual>0?"#3b82f6":"#334155")+"'><div style='font-size:12px;color:#bfdbfe;font-weight:800;letter-spacing:0.5px;margin-bottom:6px'>🏦 SACA DEL BANCO</div><div id='reponerManualTotal' style='font-size:38px;font-weight:900;color:#fff'>0,00 €</div><div id='reponerManualEstado' style='font-size:12px;color:#bfdbfe;margin-top:6px'></div></div><button type='button' onclick='confirmarReponer()' id='reponerBtnConfirmar' style='width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:700;font-size:16px;cursor:pointer;margin-bottom:8px'>✅ AÑADIR A LA CAJA</button><button type='button' onclick='resetManualReponer()' style='width:100%;background:#78350f;color:#fbbf24;border:1px solid #b45309;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer;margin-bottom:8px'>🗑️ Limpiar todo</button><button type='button' onclick='cerrarReponerPantalla()' style='width:100%;background:#334155;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer'>✖ Cancelar</button>";
+    html+=`<div class="lbl sep">¿CUÁNTO QUIERES SACAR DEL BANCO?</div>
+      <div class="inp grande"><input type="number" id="reponerImporteManual" min="0" step="0.01" inputmode="decimal" value="${reponerState.importeManual>0?(reponerState.importeManual/100).toFixed(2):""}" oninput="onCambioImporteManual()" placeholder="0,00"><span>€</span></div>
+      <div class="nota">Escribe el importe y la app reparte piezas variadas. Ajusta con + / −.</div>
+      <div class="card" style="padding:2px 16px" id="reponerManualLista"></div>
+      <div class="mete vacia" style="cursor:default"><div class="lbl">SACA DEL BANCO</div><div class="mv" id="reponerManualTotal" style="color:var(--info)">0,00 €</div><div class="ms" id="reponerManualEstado"></div></div>
+      <div class="cta" style="margin-top:0">
+        <button type="button" class="btn" style="flex:0 0 56px" onclick="resetManualReponer()" aria-label="Limpiar todo">${ico("trash-2")}</button>
+        <button type="button" class="btn p" id="reponerBtnConfirmar" onclick="confirmarReponer()">${ico("check")} Añadir a la caja</button>
+      </div>`;
     cont.innerHTML=html; if(Object.keys(reponerState.manualAdd).length===0)denominations.forEach(d=>{reponerState.manualAdd[d.c]=0}); actualizarReponerManual();
   }
 }
@@ -39,50 +48,34 @@ function actualizarReponerPropuesta(){
   let html = "";
 
   if(!faltantes.length){
-    html += `<div class='card' style='margin:0 0 12px 0;text-align:center'><div style='font-size:48px;margin-bottom:12px'>✅</div><div style='font-size:16px;color:#4ade80;font-weight:800;margin-bottom:8px'>Caja suficiente</div><div style='font-size:13px;color:#94a3b8;line-height:1.6'>Con tu gasto actual tienes cambio suficiente. No necesitas ir al banco.</div></div>`;
+    html += `<div class="card centro-c"><div class="ok" style="display:flex;justify-content:center">${ico("circle-check","grande-i")}</div><div class="ok" style="font-size:17px;font-weight:800;margin:6px 0">Caja suficiente</div><div class="nota" style="margin:0">Con tu gasto actual tienes cambio suficiente. No necesitas ir al banco.</div></div>`;
     if(btn) btn.style.display = "none";
   } else {
-    if(btn) btn.style.display = "block";
-    
+    if(btn) btn.style.display = "flex";
     const conHucha = faltantes.filter(x => x.deHucha > 0).sort((a,b) => b.d.c - a.d.c);
     if(conHucha.length){
-      html += `<div class='card' style='margin:0 0 12px 0;text-align:center;background:#2e1065;border:1px solid #7c3aed'><div style='font-size:12px;color:#c4b5fd;font-weight:800;letter-spacing:0.5px;margin-bottom:6px'>🐷 TIENES EN CASA</div><div style='font-size:26px;font-weight:900;color:#fff'>${moneyText(totalDeHucha)}</div><div style='font-size:12px;color:#c4b5fd;margin-top:4px'>Te cubre parte de lo que falta</div><button type="button" onclick="sacarTodaLaHuchaReponer()" style="width:100%;margin-top:10px;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:14px;cursor:pointer">🐷 SACAR DE LA HUCHA A LA CAJA</button></div>`;
+      html += `<div class="card rec-c" style="--c:#b07cff"><div class="fila-titulo" style="margin:0"><span class="lbl" style="color:#c4b5fd">${ico("piggy-bank")} TIENES EN CASA</span><b style="font-size:22px">${moneyText(totalDeHucha)}</b></div>
+        <div class="nota" style="margin:4px 0 10px">Te cubre parte de lo que falta</div>
+        ${conHucha.map(x => `<div class="stp">${uiPieza(x.d)}<div class="nm">${x.deHucha} × ${x.d.n}<small>${moneyText(x.deHucha * x.d.c)}</small></div></div>`).join("")}
+        <button type="button" class="btn sec ancho" style="margin-top:8px" onclick="sacarTodaLaHuchaReponer()">${ico("piggy-bank")} Sacar de la hucha</button></div>`;
     }
-    
-    html += `<div class='card' style='margin:0 0 12px 0;text-align:center;background:#1e3a8a;border:1px solid #3b82f6'><div style='font-size:12px;color:#bfdbfe;font-weight:800;letter-spacing:0.5px;margin-bottom:6px'>🏦 PEDIR AL BANCO</div><div id='reponerTotal' style='font-size:38px;font-weight:900;color:#fff'>${moneyText(totalDeBanco)}</div><div style='font-size:12px;color:#bfdbfe;margin-top:6px'>Pulsa cada pieza para marcarla/desmarcarla</div></div>`;
-    
-    html += `<div class='card' style='margin:0 0 12px 0'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:10px'>📋 DESGLOSE</div>`;
-    
-    if(conHucha.length){
-      html += `<div style='font-size:11px;color:#c4b5fd;font-weight:900;letter-spacing:0.5px;margin:0 0 6px;padding:6px 10px;background:#2e1065;border-radius:8px;display:flex;justify-content:space-between'><span>🐷 DE LA HUCHA</span><span>${moneyText(totalDeHucha)}</span></div>`;
-      conHucha.forEach(x => {
-        const d = x.d, gc = (d.type === "bill" ? "bill-graphic " : "coin-graphic ") + d.class;
-        html += `<div style='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #334155'><div class='${gc}' style='flex-shrink:0'>${d.short}</div><div style='flex:1;min-width:0'><div style='font-size:15px;font-weight:800;color:#fff'>${x.deHucha} × ${d.n}</div><div style='font-size:12px;color:#94a3b8'>${moneyText(x.deHucha * d.c)}</div></div><div style='font-size:11px;font-weight:800;color:#c4b5fd;background:#4c1d95;padding:4px 8px;border-radius:6px;white-space:nowrap'>🐷 Hucha</div></div>`;
-      });
-    }
-    
+    html += `<div class="mete vacia" style="cursor:default"><div class="lbl">PEDIR AL BANCO</div><div class="mv" id="reponerTotal" style="color:var(--info)">${moneyText(totalDeBanco)}</div><div class="ms">Toca cada pieza para marcarla o desmarcarla</div></div>`;
     const rowsBanco = faltantes.filter(x => x.deBanco > 0);
     if(rowsBanco.length){
-      html += `<div style='font-size:11px;color:#93c5fd;font-weight:900;letter-spacing:0.5px;margin:14px 0 6px;padding:6px 10px;background:#1e3a8a;border-radius:8px;display:flex;justify-content:space-between'><span>🏦 DEL BANCO</span><span>${moneyText(totalDeBanco)}</span></div>`;
+      const rowF = x => {
+        const d = x.d, c = d.c, marc = reponerState.marcados[c] !== false;
+        return `<label class="stp rep-f${marc ? "" : " off"}"><input type="checkbox" data-c="${c}" ${marc?'checked':''} onchange="toggleMarcadoReponer(this)">${uiPieza(d)}<div class="nm reponerFila">${x.deBanco} × ${d.n}<small>${moneyText(x.deBanco * c)}</small></div></label>`;
+      };
       const b = rowsBanco.filter(x => x.d.type === "bill").sort((a,b) => b.d.c - a.d.c);
       const m = rowsBanco.filter(x => x.d.type === "coin").sort((a,b) => b.d.c - a.d.c);
-      const rowF = x => { 
-        const d = x.d, c = d.c; 
-        const marc = reponerState.marcados[c] !== false; 
-        const imp = x.deBanco * c; 
-        const gc = (d.type === "bill" ? "bill-graphic " : "coin-graphic ") + d.class; 
-        return `<label style='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #334155;cursor:pointer'><input type='checkbox' data-c='${c}' ${marc?'checked':''} onchange='toggleMarcadoReponer(this)' style='width:22px;height:22px;cursor:pointer;flex-shrink:0'><div class='${gc}' style='flex-shrink:0'>${d.short}</div><div style='flex:1;min-width:0'><div class='reponerFila' style='font-size:15px;font-weight:800;color:${marc?'#fff':'#475569'}'>${x.deBanco} × ${d.n}</div><div style='font-size:12px;color:#94a3b8'>${moneyText(imp)}</div></div></label>`; 
-      };
-      if(b.length){ html += `<div style='font-size:11px;color:#4ade80;font-weight:800;letter-spacing:0.5px;margin:6px 0 4px'>💵 BILLETES</div>`; b.forEach(x => html += rowF(x)); }
-      if(m.length){ html += `<div style='font-size:11px;color:#facc15;font-weight:800;letter-spacing:0.5px;margin:12px 0 4px'>🪙 MONEDAS</div>`; m.forEach(x => html += rowF(x)); }
+      html += `<div class="card" style="padding:4px 16px">${b.length ? `<div class="section" style="margin-top:8px">BILLETES</div>${b.map(rowF).join("")}` : ""}${m.length ? `<div class="section" style="margin-top:10px">MONEDAS</div>${m.map(rowF).join("")}` : ""}</div>`;
     }
-    html += `</div>`;
   }
 
   if(sobran.length > 0){
-    html += `<div class='card' style='margin:0 0 12px 0;background:#1e293b;border:1px solid #7c3aed'><div style='font-size:12px;color:#c4b5fd;font-weight:800;letter-spacing:0.5px;margin-bottom:8px'>🔄 APROVECHA EL VIAJE AL BANCO</div><div style='font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.4'>Tienes <b style='color:#c4b5fd'>${moneyText(totalSobra)}</b> en billetes que acumulas.</div><button type='button' onclick='cerrarReponerPantalla();abrirCambioPantalla()' style='width:100%;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:14px;cursor:pointer'>🔀 IR A CAMBIAR BILLETE</button></div>`;
+    html += `<div class="card rec-c" style="--c:#b07cff"><div class="lbl" style="color:#c4b5fd">${ico("arrow-left-right")} APROVECHA EL VIAJE AL BANCO</div><div class="nota" style="margin:6px 0 10px">Tienes <b style="color:var(--tx)">${moneyText(totalSobra)}</b> en billetes que acumulas.</div><button type="button" class="btn sec ancho" onclick="cerrarReponerPantalla();abrirCambioPantalla()">${ico("arrow-left-right")} Ir a cambiar billete</button></div>`;
   }
-  
+
   zona.innerHTML = html;
 }
 
@@ -97,24 +90,23 @@ function toggleMarcadoReponer(cb){
   const rec = configuracionRecomendada(), { faltantes } = calcularFaltantes(rec.viajes, rec.colchon);
   let nt = 0; faltantes.forEach(x => { if(x.deBanco > 0 && reponerState.marcados[x.d.c] !== false) nt += x.deBanco * x.d.c; });
   const el = document.getElementById("reponerTotal"); if(el) el.textContent = moneyText(nt);
-  const div = cb.parentElement.querySelector(".reponerFila"); if(div) div.style.color = cb.checked ? "#fff" : "#475569";
+  const fila = cb.closest(".rep-f"); if(fila) fila.classList.toggle("off", !cb.checked);
 }
 
 function actualizarReponerManual(){
   const cont=document.getElementById("reponerManualLista"); if(!cont)return;
-  const grupos = [{ titulo: "💵 BILLETES", tipo: "bill", color: "#4ade80" }, { titulo: "🪙 MONEDAS", tipo: "coin", color: "#facc15" }];
+  const grupos = [{ titulo: "BILLETES", tipo: "bill" }, { titulo: "MONEDAS", tipo: "coin" }];
   let html = "";
   grupos.forEach(g => {
     const items = denominations.filter(d => d.type === g.tipo); if(!items.length) return;
-    html += "<div style='font-size:12px;color:"+g.color+";font-weight:900;letter-spacing:0.5px;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid #334155'>"+g.titulo+"</div>";
+    html += `<div class="section" style="margin-top:10px">${g.titulo}</div>`;
     items.forEach(d => {
       const i = denominations.findIndex(x => x.c === d.c), act = stock[i] || 0, add = reponerState.manualAdd[d.c] || 0;
       const qu = act + add, tope = topesRecibir[d.c] || 0, objetivo = Math.floor(tope * FACTOR_LLENADO);
-      const gc = (d.type === "bill" ? "bill-graphic " : "coin-graphic ") + d.class, subtotal = add * d.c;
-      let numColor = "#a78bfa", alerta = "";
-      if(add > 0){ if(tope > 0 && qu > tope){ numColor = "#ef4444"; alerta = " ⚠"; } else if(objetivo > 0 && qu > objetivo){ numColor = "#fbbf24"; } else { numColor = "#4ade80"; } } else { numColor = "#475569"; }
-      const subtotalColor = subtotal > 0 ? "#4ade80" : "#475569";
-      html += "<div style='display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #1e293b'><div class='"+gc+"' style='flex-shrink:0;font-size:14px'>"+d.short+"</div><div style='flex:1;min-width:0;font-size:15px;color:#fff;font-weight:800'>"+d.n+alerta+"</div><div style='display:flex;align-items:center;gap:6px;flex-shrink:0'><button type='button' onclick='ajustarManualReponer("+d.c+",-1)' style='width:34px;height:34px;padding:0;background:#334155;color:#fff;border:none;border-radius:8px;font-size:20px;font-weight:800;cursor:pointer'>−</button><div style='width:44px;text-align:center;font-size:22px;font-weight:900;color:"+numColor+"'>"+add+"</div><button type='button' onclick='ajustarManualReponer("+d.c+",1)' style='width:34px;height:34px;padding:0;background:#334155;color:#fff;border:none;border-radius:8px;font-size:20px;font-weight:800;cursor:pointer'>+</button></div><div style='width:76px;text-align:right;font-size:14px;font-weight:900;color:"+subtotalColor+";flex-shrink:0'>"+moneyText(subtotal)+"</div></div>";
+      let cls = "", alerta = "";
+      if(add > 0){ if(tope > 0 && qu > tope){ cls = "mal"; alerta = " · pasa del tope"; } else if(objetivo > 0 && qu > objetivo){ cls = "wr"; } else { cls = "ok"; } }
+      html += `<div class="stp">${uiPieza(d)}<div class="nm">${d.n}<small>Tienes ${act}${add > 0 ? " · " + moneyText(add * d.c) : ""}${alerta}</small></div>
+        <div class="ctr"><button type="button" onclick="ajustarManualReponer(${d.c},-1)">−</button><span class="${cls}">${add}</span><button type="button" onclick="ajustarManualReponer(${d.c},1)">+</button></div></div>`;
     });
   });
   cont.innerHTML = html;
@@ -123,9 +115,9 @@ function actualizarReponerManual(){
   const elE = document.getElementById("reponerManualEstado");
   if(elE && reponerState.importeManual > 0){
     const dif = tot - reponerState.importeManual;
-    if(dif === 0) elE.innerHTML = "<span style='color:#4ade80;font-weight:800;font-size:14px'>✅ Coincide</span>";
-    else if(dif < 0) elE.innerHTML = "<span style='color:#fbbf24;font-weight:800;font-size:14px'>⚠️ Faltan "+moneyText(-dif)+"</span>";
-    else elE.innerHTML = "<span style='color:#f87171;font-weight:800;font-size:14px'>⚠️ Te pasas "+moneyText(dif)+"</span>";
+    if(dif === 0) elE.innerHTML = "<span class='ok'>Coincide con el importe</span>";
+    else if(dif < 0) elE.innerHTML = "<span class='wr'>Faltan "+moneyText(-dif)+"</span>";
+    else elE.innerHTML = "<span class='mal'>Te pasas "+moneyText(dif)+"</span>";
   } else if(elE) elE.innerHTML = "";
 }
 
@@ -155,8 +147,16 @@ function ajustarManualReponer(cents,delta){
 function resetManualReponer(){denominations.forEach(d=>{reponerState.manualAdd[d.c]=0});reponerState.importeManual=0;const inp=document.getElementById("reponerImporteManual");if(inp)inp.value="";actualizarReponerManual()}
 
 function confirmarReponer(){
+  // Manual: lo que has puesto con + / − (recuperado de la versión anterior: al separar el código se quedó vacío)
   if(reponerState.modo==="manual"){
-    // ... (deja tu código manual original aquí) ...
+    const añadir = []; let total = 0;
+    denominations.forEach((d,i) => { const n = reponerState.manualAdd[d.c] || 0; if(n > 0){ añadir.push({ index: i, cantidad: n }); total += n * d.c; } });
+    if(!añadir.length){ alert("No has añadido ninguna pieza."); return; }
+    if(!confirm("¿Confirmar que has sacado " + moneyText(total) + " del banco y los has metido en la caja?")) return;
+    añadir.forEach(x => { stock[x.index] += x.cantidad; statsOps.repuesto[x.index] += x.cantidad; });
+    saveStats(); saveStock(); renderStockList(); updateCashSummary();
+    alert("Añadido a la caja desde el banco: " + moneyText(total));
+    resetManualReponer(); cerrarReponerPantalla();
     return;
   }
 
@@ -175,13 +175,15 @@ function confirmarReponer(){
       stock[i] += movidas;
       totalHucha += movidas * x.d.c;
     }
-    if(x.deBanco > 0){
+    // Del banco solo las piezas que dejaste marcadas
+    if(x.deBanco > 0 && reponerState.marcados[x.d.c] !== false){
       stock[i] += x.deBanco;
+      statsOps.repuesto[i] += x.deBanco;
       totalBanco += x.deBanco * x.d.c;
     }
   });
 
-  saveStock(); saveHucha(); renderStockList(); updateCashSummary();
+  saveStats(); saveStock(); saveHucha(); renderStockList(); updateCashSummary();
   renderReponerInicio();
-  alert(`✅ Caja repuesta.\nDe Hucha: ${moneyText(totalHucha)}\nDel Banco: ${moneyText(totalBanco)}`);
+  alert(`Caja repuesta.\nDe Hucha: ${moneyText(totalHucha)}\nDel Banco: ${moneyText(totalBanco)}`);
 }

@@ -81,8 +81,15 @@ function actualizarReponerPropuesta(){
 
 function sacarTodaLaHuchaReponer(){
   const rec = configuracionRecomendada(), { faltantes } = calcularFaltantes(rec.viajes, rec.colchon);
-  let movidas = 0; faltantes.forEach(x => { if(x.deHucha > 0) movidas += sacarDeHucha(x.index, x.deHucha); });
-  if(movidas > 0){ mostrarToast("🐷 Movidas " + movidas + " piezas de la Hucha a la Caja"); actualizarReponerPropuesta(); }
+  const lista = faltantes.filter(x => x.deHucha > 0);
+  if(!lista.length) return;
+  // Antes de mover, enseña qué piezas salen de la hucha y cuánto suman
+  const total = lista.reduce((s, x) => s + x.deHucha * x.d.c, 0);
+  const detalle = lista.map(x => "· " + x.deHucha + " × " + x.d.n).join("\n");
+  if(!confirm("¿Sacar de la hucha y meter en la caja?\n\n" + detalle + "\n\nTotal: " + moneyText(total))) return;
+  let movidas = 0, euros = 0;
+  lista.forEach(x => { const n = sacarDeHucha(x.index, x.deHucha); movidas += n; euros += n * x.d.c; });
+  if(movidas > 0){ mostrarToast("Movidas " + movidas + " piezas (" + moneyText(euros) + ") de la hucha a la caja"); actualizarReponerPropuesta(); }
 }
 
 function toggleMarcadoReponer(cb){

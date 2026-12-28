@@ -38,68 +38,72 @@ function renderPinesResultados(){
 
   const cocheData = cocheActual ? pinesLista.find(x => x.mat === cocheActual) : null;
 
-  const svgCombustible = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle"><path d="M3 22V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v18"/><path d="M3 13h10"/><path d="M13 8h2a2 2 0 0 1 2 2v6a2 2 0 0 0 4 0V9l-3-3"/></svg>`;
-  const svgBarca = `<svg viewBox="0 0 20 13" width="18" height="12" style="display:inline-block;vertical-align:middle;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,0.35)"><rect width="20" height="13" fill="#004d98"/><rect x="4" width="4" height="13" fill="#a50044"/><rect x="12" width="4" height="13" fill="#a50044"/></svg>`;
-  const svgSinPeaje = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle"><path d="M2 20 V10 L6 6 L10 10 V20"/><rect x="4.5" y="12" width="3" height="3"/><path d="M14 20 V9"/><path d="M14 9 L22 5"/><path d="M1 20 H23"/></svg>`;
-
-  const styleDefault = "background:#1e293b;border:2px solid #475569;color:#fff";
-  const styleRojo    = "background:#7f1d1d;border:2px solid #ef4444;color:#fff";
-  const styleVerde   = "background:#14532d;border:2px solid #22c55e;color:#fff";
-  const styleComb  = cb => cb ? styleDefault : styleRojo;
-  const styleBarca = pb => pb ? styleVerde   : styleDefault;
-  const styleSinPeaje = sp => sp ? styleRojo : styleDefault;
-
-  let html = `
-    <div style="background:${cocheData ? 'linear-gradient(135deg,#064e3b,#065f46)' : '#1e293b'};border:2px solid ${cocheData ? '#10b981' : '#475569'};border-radius:16px;padding:16px;margin-bottom:14px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:${cocheData ? '12px' : '4px'}"><div style="font-size:13px;color:${cocheData ? '#a7f3d0' : '#94a3b8'};font-weight:900;letter-spacing:1px">🚗 ${cocheData ? 'MI COCHE AHORA' : 'SIN COCHE ASIGNADO'}</div>${htmlIdEmpleado(true)}</div>
-      ${cocheData ? `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
-          <div style="flex:1;min-width:0"><div style="font-size:26px;font-weight:900;color:#fff;letter-spacing:2px;line-height:1">${cocheData.mat}</div><div style="font-size:44px;font-weight:900;color:#4ade80;letter-spacing:6px;margin-top:6px;line-height:1">${cocheData.pin}</div></div>
-          <button type="button" onclick="copiarPin('${cocheData.pin}')" style="background:#10b981;color:#0f172a;border:none;border-radius:10px;padding:12px 14px;font-weight:900;font-size:14px;cursor:pointer;white-space:nowrap">📋 PIN</button>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-          <button type="button" onclick="togglePinCombustible('${cocheData.mat}')" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;${styleComb(cocheData.combustible)};font-weight:900;font-size:12px;cursor:pointer">${svgCombustible} <span>${cocheData.combustible?'Sí':'NO'}</span></button>
-          <button type="button" onclick="togglePinBarca('${cocheData.mat}')" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;${styleBarca(cocheData.pinturaBarca)};font-weight:900;font-size:12px;cursor:pointer">${svgBarca} <span>${cocheData.pinturaBarca?'Sí':'No'} Barça</span></button>
-          <button type="button" onclick="togglePinSinPeaje('${cocheData.mat}')" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;${styleSinPeaje(cocheData.sinPeaje)};font-weight:900;font-size:12px;cursor:pointer">${svgSinPeaje} <span>${cocheData.sinPeaje?'Sí':'No'} sin peaje</span></button>
-        </div>
-        
-        <!-- 👇 BOTÓN DE REVISAR COCHE / VÍDEO AQUÍ 👇 -->
-        <button type="button" onclick="abrirChecklistCoche('${cocheData.mat}', '${fechaLocalStr()}')" style="width:100%;background:#1e3a8a;color:#fff;border:1px solid #3b82f6;border-radius:10px;padding:12px;font-weight:900;font-size:13px;cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
-          📋 REVISAR COCHE (Vídeo / Incidencias)
-        </button>
-
-        <button type="button" onclick="liberarCoche()" style="width:100%;background:#7f1d1d;color:#fca5a5;border:1px solid #b91c1c;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">🔓 LIBERAR COCHE</button>
-      ` : `<div style="font-size:12px;color:#64748b;line-height:1.4;text-align:center;padding:8px 0">Pulsa <b style="color:#4ade80">USAR</b> en una matrícula de la lista de abajo</div>`}
+  // Botones de extras: gasolina/batería (rojo si NO tiene), Barça (verde si tiene), sin peaje (rojo si no tiene tarjeta)
+  const btnExtras = (x, grande) => {
+    const cb = x.combustible, pb = x.pinturaBarca, sp = x.sinPeaje;
+    if (grande) return `<div class="tg3">
+      <button type="button" class="${cb ? "" : "r"}" onclick="togglePinCombustible('${x.mat}')">${ico(cb ? "fuel" : "fuel-off")} ${cb ? "Combustible" : "Sin comb."}</button>
+      <button type="button" class="${pb ? "g" : ""}" onclick="togglePinBarca('${x.mat}')">${pb ? SVG_BARCA : ico("square")} ${pb ? "Barça" : "No Barça"}</button>
+      <button type="button" class="${sp ? "r" : ""}" onclick="togglePinSinPeaje('${x.mat}')">${ico("ticket-x")} ${sp ? "Sin peaje" : "Con peaje"}</button>
     </div>`;
+    return `<button type="button" class="ti${cb ? "" : " r"}" onclick="togglePinCombustible('${x.mat}')" title="Combustible: ${cb?'SÍ':'NO'}" aria-label="Combustible">${ico(cb ? "fuel" : "fuel-off")}</button>
+      <button type="button" class="ti${pb ? " g" : ""}" onclick="togglePinBarca('${x.mat}')" title="Pintura Barça: ${pb?'SÍ':'NO'}" aria-label="Pintura Barça">${pb ? SVG_BARCA : ico("square")}</button>
+      <button type="button" class="ti${sp ? " r" : ""}" onclick="togglePinSinPeaje('${x.mat}')" title="Sin tarjeta de peajes: ${sp?'SÍ':'NO'}" aria-label="Sin peaje">${ico("ticket-x")}</button>`;
+  };
 
-  // Historial reciente arriba (los últimos 5 registros)
-  if(!q){
+  let html = "";
+  if (!q) {
+    html += cocheData ? `
+      <div class="mc">
+        <div class="mc-cab"><span class="lbl" style="color:#a8f5d3">MI COCHE AHORA</span>${htmlIdEmpleado(true)}</div>
+        <div class="m">${cocheData.mat}</div>
+        <div class="pinr"><div class="pin">${cocheData.pin}</div><button type="button" class="cp" onclick="copiarPin('${cocheData.pin}')">${ico("copy")} Copiar</button></div>
+        ${btnExtras(cocheData, true)}
+        <div class="jacc" style="margin:10px 0 0">
+          <button type="button" class="btn" onclick="abrirChecklistCoche('${cocheData.mat}', '${fechaLocalStr()}')">${ico("clipboard-check")} Revisar</button>
+          <button type="button" class="btn fin" onclick="liberarCoche()">${ico("lock-open")} Liberar</button>
+        </div>
+      </div>` : `
+      <div class="mc vacio"><div class="mc-cab"><span class="lbl">SIN COCHE ASIGNADO</span>${htmlIdEmpleado(true)}</div>
+        <div style="padding:6px 0 2px">Pulsa <b class="ok">Usar</b> en una matrícula de la lista</div></div>`;
+
+    // Esta semana: los días de trabajo de la semana (de lunes a domingo) con su coche y sus reportes
     const hist = loadHistorialCoches();
-    html += `<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div style="font-size:12px;color:#38bdf8;font-weight:900;letter-spacing:1px">📅 HISTORIAL DE COCHES</div>
-        ${hist.length > 5 ? `<button type="button" onclick="abrirHistorialCoches()" style="background:none;border:none;color:#38bdf8;font-size:12px;font-weight:800;cursor:pointer">Ver todo ›</button>` : ''}
-      </div>
-      ${hist.length ? htmlFilasHistorialCoches([...hist].reverse().slice(0, 5)) : `<div style="font-size:12px;color:#64748b;padding:8px 0">Aún no tienes registros.</div>`}
-    </div>`;
+    const hoyD = new Date(fechaLocalStr() + "T12:00:00");
+    const lunes = new Date(hoyD); lunes.setDate(hoyD.getDate() - ((hoyD.getDay() + 6) % 7));
+    const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    let filas = "";
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(lunes); d.setDate(lunes.getDate() + i);
+      const f = fechaLocalStr(d);
+      if (d > hoyD) break;
+      const mats = obtenerCochesDelDia(f);
+      const noTrabaja = (typeof esDiaNoTrabajado === "function") && esDiaNoTrabajado(f);
+      if (!mats.length && noTrabaja) continue;
+      const lineas = mats.length ? mats.map(mat => `<div class="sem-l" onclick="abrirChecklistCoche('${mat}', '${f}')"><b>${mat}</b>${htmlBadgesReporte(obtenerReporteCoche(f, mat))}${ico("chevron-right", "ar")}</div>`).join("")
+        : `<div class="sem-l vacio-l"><span>Sin coche</span></div>`;
+      filas += `<div class="sem-f"><div class="sem-d">${DIAS[d.getDay()]}<small>${d.getDate()}</small></div><div class="sem-c">${lineas}</div></div>`;
+    }
+    html += `<div class="fila-titulo"><span class="grp">ESTA SEMANA</span>${hist.length ? `<button type="button" class="vertodo" onclick="abrirHistorialCoches()">Ver todo ${ico("chevron-right")}</button>` : ""}</div>
+      <div class="card sem">${filas || `<div class="vacio">Aún no has llevado coche esta semana.</div>`}</div>`;
   }
 
   if(lista.length === 0){
-    html += `<div style="text-align:center;color:#64748b;padding:30px;font-size:14px">Sin resultados para "${q}"</div>`;
+    html += `<div class="vacio">Sin resultados para "${q}"</div>`;
     cont.innerHTML = html; return;
   }
 
-  html += `<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:6px 12px">`;
+  html += `<div class="grp">${lista.length} ${lista.length === 1 ? "COCHE" : "COCHES"}</div><div class="card" style="padding:2px 12px">`;
+  const hAll = loadHistorialCoches();
   lista.forEach(x => {
-    const cb = x.combustible, pb = x.pinturaBarca, sp = x.sinPeaje, esActual = x.mat === cocheActual;
+    const esActual = x.mat === cocheActual;
+    const nRep = [...new Set(hAll.filter(hh => hh.mat === x.mat).map(hh => hh.fecha))].filter(f => obtenerReporteCoche(f, x.mat)).length;
     html += `
-      <div style="display:flex;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid #1e293b;${esActual ? 'background:rgba(16,185,129,0.08);margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:6px' : ''}">
-        <div onclick="abrirReportesMatricula('${x.mat}')" style="flex:1;min-width:0;cursor:pointer"><div style="font-size:15px;color:#fff;font-weight:800;letter-spacing:1px">${x.mat}${(() => { const n = [...new Set(loadHistorialCoches().filter(hh => hh.mat === x.mat).map(hh => hh.fecha))].filter(f => obtenerReporteCoche(f, x.mat)).length; return n ? ` <span style="font-size:10px;background:#422006;border:1px solid #b45309;color:#fde68a;border-radius:6px;padding:1px 5px;letter-spacing:0">⚠️ ${n}</span>` : ''; })()}</div><div style="font-size:16px;font-weight:900;color:#38bdf8;letter-spacing:3px">${x.pin}</div></div>
-        <button type="button" onclick="togglePinCombustible('${x.mat}')" title="Combustible: ${cb?'SÍ':'NO'}" style="width:34px;height:34px;padding:0;border-radius:8px;${styleComb(cb)};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">${svgCombustible}</button>
-        <button type="button" onclick="togglePinBarca('${x.mat}')" title="Pintura Barça: ${pb?'SÍ':'NO'}" style="width:34px;height:34px;padding:0;border-radius:8px;${styleBarca(pb)};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">${svgBarca}</button>
-        <button type="button" onclick="togglePinSinPeaje('${x.mat}')" title="Sin tarjeta de peajes: ${sp?'SÍ':'NO'}" style="width:34px;height:34px;padding:0;border-radius:8px;${styleSinPeaje(sp)};cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0">${svgSinPeaje}</button>
-        ${esActual ? `<div style="background:#10b981;color:#0f172a;font-size:10px;font-weight:900;padding:4px 8px;border-radius:6px;letter-spacing:0.5px;flex-shrink:0">ACTUAL</div>` : `<button type="button" onclick="seleccionarCoche('${x.mat}')" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:900;cursor:pointer;flex-shrink:0">USAR</button>`}
-        <button type="button" onclick="editarPin('${x.mat}')" style="background:#334155;color:#94a3b8;border:none;border-radius:8px;padding:6px 8px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0">✏️</button>
+      <div class="pr${esActual ? " actual" : ""}">
+        <div class="mt" onclick="abrirReportesMatricula('${x.mat}')"><b>${x.mat}</b>${nRep ? ` <span class="tag w">${ico("triangle-alert")} ${nRep}</span>` : ''}<div>${x.pin}</div></div>
+        ${btnExtras(x, false)}
+        ${esActual ? `<span class="actual-t">ACTUAL</span>` : `<button type="button" class="usar" onclick="seleccionarCoche('${x.mat}')">Usar</button>`}
+        <button type="button" class="ti ed" onclick="editarPin('${x.mat}')" aria-label="Editar">${ico("pencil")}</button>
       </div>`;
   });
   html += `</div>`;
@@ -115,52 +119,38 @@ function editarPin(mat){ const item = pinesLista.find(x => x.mat === mat); if(!i
 function abrirModalPinNuevo(){ abrirModalPin(null); }
 
 function abrirModalPin(existente){
-  const prev = document.getElementById("modalPinEditar"); if(prev) prev.remove();
   const esNuevo = !existente, cb = existente ? (existente.combustible !== false) : true, pb = existente ? !!existente.pinturaBarca : false, sp = existente ? !!existente.sinPeaje : false;
-  
-  const m = document.createElement("div");
-  m.id = "modalPinEditar";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  
-  const svgCombustible = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle"><path d="M3 22V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v18"/><path d="M3 13h10"/><path d="M13 8h2a2 2 0 0 1 2 2v6a2 2 0 0 0 4 0V9l-3-3"/></svg>`;
-  const svgBarca = `<svg viewBox="0 0 20 13" width="26" height="17" style="display:inline-block;vertical-align:middle;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,0.35)"><rect width="20" height="13" fill="#004d98"/><rect x="4" width="4" height="13" fill="#a50044"/><rect x="12" width="4" height="13" fill="#a50044"/></svg>`;
-  const svgSinPeaje = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle"><path d="M2 20 V10 L6 6 L10 10 V20"/><rect x="4.5" y="12" width="3" height="3"/><path d="M14 20 V9"/><path d="M14 9 L22 5"/><path d="M1 20 H23"/></svg>`;
-
-  const styleDefault = "background:#1e293b;border:2px solid #475569;color:#fff", styleRojo = "background:#7f1d1d;border:2px solid #ef4444;color:#fff", styleVerde = "background:#14532d;border:2px solid #22c55e;color:#fff";
-  const styleComb = cb ? styleDefault : styleRojo, styleBarca = pb ? styleVerde : styleDefault, styleSinPeaje = sp ? styleRojo : styleDefault;
-
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:380px;width:100%;border:1px solid #334155">
-      <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:16px">${esNuevo ? "🔑 Nueva tarjeta" : "🔑 Editar tarjeta"}</div>
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px">MATRÍCULA</div>
-      <input type="text" id="pinEditMat" value="${existente ? existente.mat : ""}" placeholder="Ej: 9433NDF" maxlength="12" style="width:100%;font-size:18px;font-weight:800;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:14px;outline:none;box-sizing:border-box;text-transform:uppercase;letter-spacing:2px">
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:6px">PIN (4 dígitos)</div>
-      <input type="text" id="pinEditPin" value="${existente ? existente.pin : ""}" placeholder="Ej: 8387" maxlength="4" inputmode="numeric" style="width:100%;font-size:28px;font-weight:900;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#4ade80;margin-bottom:16px;outline:none;box-sizing:border-box;text-align:center;letter-spacing:8px">
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px">EXTRAS · pulsa para cambiar</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:16px">
-        <button type="button" id="pinCombBtn" onclick="toggleModalCheck('comb')" style="padding:14px 4px;border-radius:10px;${styleComb};font-weight:900;cursor:pointer;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:6px">${svgCombustible}<span>Comb.</span></button>
-        <button type="button" id="pinBarcaBtn" onclick="toggleModalCheck('barca')" style="padding:14px 4px;border-radius:10px;${styleBarca};font-weight:900;cursor:pointer;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:6px">${svgBarca}<span>Barça</span></button>
-        <button type="button" id="pinSinPeajeBtn" onclick="toggleModalCheck('sinPeaje')" style="padding:14px 4px;border-radius:10px;${styleSinPeaje};font-weight:900;cursor:pointer;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:6px">${svgSinPeaje}<span>Sin peaje</span></button>
-      </div>
-      <div style="display:flex;gap:8px">
-        <button type="button" onclick="cerrarModalPin()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cancelar</button>
-        <button type="button" onclick="guardarPin(${existente ? `'${existente.mat}'` : "null"})" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">✅ Guardar</button>
-      </div>
-    </div>`;
-  document.body.appendChild(m); m.addEventListener("click", (e) => { if(e.target === m) cerrarModalPin(); });
   window.__pinModalState = { comb: cb, barca: pb, sinPeaje: sp };
-  setTimeout(() => { const inp = document.getElementById("pinEditMat"); if(inp) inp.focus(); }, 150);
+  const m = uiVentana("modalPinEditar", `
+    <h3>${esNuevo ? "Nueva tarjeta" : "Editar tarjeta"}</h3><div class="sub">Matrícula, PIN y extras del coche</div>
+    <label class="campo">Matrícula<input type="text" id="pinEditMat" value="${existente ? existente.mat : ""}" placeholder="Ej: 9433NDF" maxlength="12" style="text-transform:uppercase;letter-spacing:2px;font-size:20px;font-weight:900"></label>
+    <label class="campo">PIN (4 dígitos)<input type="text" id="pinEditPin" value="${existente ? existente.pin : ""}" placeholder="0000" maxlength="4" inputmode="numeric" style="font-size:30px;font-weight:900;text-align:center;letter-spacing:10px;color:var(--money)"></label>
+    <div class="lbl" style="margin:8px 0">EXTRAS · toca para cambiar</div>
+    <div class="tg3 grande">
+      <button type="button" id="pinCombBtn" onclick="toggleModalCheck('comb')"></button>
+      <button type="button" id="pinBarcaBtn" onclick="toggleModalCheck('barca')"></button>
+      <button type="button" id="pinSinPeajeBtn" onclick="toggleModalCheck('sinPeaje')"></button>
+    </div>
+    <div class="cta">
+      <button type="button" class="btn" onclick="cerrarModalPin()">Cancelar</button>
+      <button type="button" class="btn p" onclick="guardarPin(${existente ? `'${existente.mat}'` : "null"})">${ico("check")} Guardar</button>
+    </div>`);
+  pintarExtrasModalPin();
+  setTimeout(() => { const inp = document.getElementById("pinEditMat"); if(inp && esNuevo) inp.focus(); }, 150);
+}
+
+function pintarExtrasModalPin(){
+  const st = window.__pinModalState || { comb:false, barca:false, sinPeaje:false };
+  const comb = document.getElementById("pinCombBtn"), barca = document.getElementById("pinBarcaBtn"), sinPeaje = document.getElementById("pinSinPeajeBtn");
+  if(comb){ comb.className = st.comb ? "" : "r"; comb.innerHTML = ico(st.comb ? "fuel" : "fuel-off") + (st.comb ? "Combustible" : "Sin comb."); }
+  if(barca){ barca.className = st.barca ? "g" : ""; barca.innerHTML = (st.barca ? SVG_BARCA : ico("square")) + (st.barca ? "Barça" : "No Barça"); }
+  if(sinPeaje){ sinPeaje.className = st.sinPeaje ? "r" : ""; sinPeaje.innerHTML = ico("ticket-x") + (st.sinPeaje ? "Sin peaje" : "Con peaje"); }
 }
 
 function toggleModalCheck(kind){
   if(!window.__pinModalState) window.__pinModalState = { comb:false, barca:false, sinPeaje:false };
   window.__pinModalState[kind] = !window.__pinModalState[kind];
-  const st = window.__pinModalState;
-  const styleDefault = { bg:'#1e293b', border:'#475569' }, styleRojo = { bg:'#7f1d1d', border:'#ef4444' }, styleVerde = { bg:'#14532d', border:'#22c55e' };
-  const comb = document.getElementById("pinCombBtn"), barca = document.getElementById("pinBarcaBtn"), sinPeaje = document.getElementById("pinSinPeajeBtn");
-  if(comb){ const s = st.comb ? styleDefault : styleRojo; comb.style.background = s.bg; comb.style.border = `2px solid ${s.border}`; comb.style.color = '#fff'; }
-  if(barca){ const s = st.barca ? styleVerde : styleDefault; barca.style.background = s.bg; barca.style.border = `2px solid ${s.border}`; barca.style.color = '#fff'; }
-  if(sinPeaje){ const s = st.sinPeaje ? styleRojo : styleDefault; sinPeaje.style.background = s.bg; sinPeaje.style.border = `2px solid ${s.border}`; sinPeaje.style.color = '#fff'; }
+  pintarExtrasModalPin();
 }
 
 function cerrarModalPin(){ const m = document.getElementById("modalPinEditar"); if(m) m.remove(); }
@@ -302,18 +292,18 @@ function obtenerReporteCoche(fecha, mat) {
     if (!d) return null;
     const c = d.checks || {};
     const items = [];
-    if (c.sucio) items.push({ ico: "🧽", txt: "Sucio" });
-    if (c.rayones) items.push({ ico: "〰️", txt: "Rayones" });
-    if (c.golpes) items.push({ ico: "💥", txt: "Golpes" });
-    if (c.combustible) items.push({ ico: "⛽", txt: "Gasolina/Batería" });
-    if (d.video) items.push({ ico: "🎥", txt: "Vídeo" });
+    if (c.sucio) items.push({ ico: "spray-can", txt: "Sucio" });
+    if (c.rayones) items.push({ ico: "scissors", txt: "Rayones" });
+    if (c.golpes) items.push({ ico: "shield-alert", txt: "Golpes" });
+    if (c.combustible) items.push({ ico: "fuel", txt: "Gasolina/Batería" });
+    if (d.video) items.push({ ico: "video", txt: "Vídeo" });
     return items.length ? items : null;
   } catch (e) { return null; }
 }
 
 function htmlBadgesReporte(items) {
-  if (!items) return `<span style="font-size:11px;color:#475569">Sin reportes</span>`;
-  return items.map(i => `<span title="${i.txt}" style="display:inline-block;background:#422006;border:1px solid #b45309;border-radius:6px;padding:2px 5px;font-size:11px;color:#fde68a;margin-left:3px">${i.ico}</span>`).join("");
+  if (!items) return `<span class="sin-rep">Sin reportes</span>`;
+  return `<span class="reps">` + items.map(i => `<span class="rep${i.ico === "video" ? " v" : ""}" title="${i.txt}">${ico(i.ico)}</span>`).join("") + `</span>`;
 }
 
 // Filas del historial (más reciente arriba). Cada fila abre la revisión de ese día y coche.
@@ -322,10 +312,9 @@ function htmlFilasHistorialCoches(lista) {
     const d = new Date(item.fecha + "T12:00:00");
     const fechaBonita = d.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' });
     const rep = obtenerReporteCoche(item.fecha, item.mat);
-    return `<div onclick="abrirChecklistCoche('${item.mat}', '${item.fecha}')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #334155;cursor:pointer">
-      <div style="min-width:0"><div style="font-size:12px;color:#94a3b8;text-transform:capitalize">${fechaBonita}${item.hora ? ' · ' + item.hora : ''}</div>
-      <div style="font-size:15px;font-weight:900;color:#fff;letter-spacing:1px">${item.mat}</div></div>
-      <div style="text-align:right;flex-shrink:0">${htmlBadgesReporte(rep)} <span style="color:#475569;font-size:14px;margin-left:4px">›</span></div>
+    return `<div class="hc-f" onclick="uiCerrar('modalReportesMat'); uiCerrar('modalHistorialCoches'); abrirChecklistCoche('${item.mat}', '${item.fecha}')">
+      <div><small>${fechaBonita}${item.hora ? ' · ' + item.hora : ''}</small><b>${item.mat}</b></div>
+      ${htmlBadgesReporte(rep)}${ico("chevron-right", "ar")}
     </div>`;
   }).join("");
 }
@@ -335,42 +324,23 @@ function abrirReportesMatricula(mat) {
   const h = loadHistorialCoches().filter(x => x.mat === mat);
   const fechas = [...new Set(h.map(x => x.fecha))].sort().reverse();
   const conRep = fechas.map(f => ({ fecha: f, mat, rep: obtenerReporteCoche(f, mat) }));
-  const prev = document.getElementById("modalReportesMat"); if (prev) prev.remove();
-  const m = document.createElement("div");
-  m.id = "modalReportesMat";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
   const filas = conRep.length
     ? htmlFilasHistorialCoches(conRep.map(x => ({ fecha: x.fecha, mat: x.mat })))
-    : "<div style='text-align:center;color:#64748b;font-size:14px;padding:20px'>Aún no has llevado este coche.</div>";
+    : "<div class='vacio'>Aún no has llevado este coche.</div>";
   const nRep = conRep.filter(x => x.rep).length;
-  m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:20px;max-width:400px;width:100%;border:1px solid #334155;max-height:85vh;display:flex;flex-direction:column">
-    <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center">🚗 ${mat}</div>
-    <div style="font-size:12px;color:#94a3b8;text-align:center;margin:4px 0 12px">${fechas.length} día${fechas.length !== 1 ? 's' : ''} con este coche · ${nRep} con reportes</div>
-    <div style="overflow-y:auto;flex:1">${filas}</div>
-    <button type="button" onclick="document.getElementById('modalReportesMat').remove()" style="width:100%;margin-top:14px;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cerrar</button>
-  </div>`;
-  document.body.appendChild(m);
-  m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+  uiVentana("modalReportesMat", `
+    <div class="v-cab"><h3>${ico("car")} ${mat}</h3><button type="button" class="icon" onclick="uiCerrar('modalReportesMat')" aria-label="Cerrar">${ico("x")}</button></div>
+    <div class="sub">${fechas.length} día${fechas.length !== 1 ? 's' : ''} con este coche · ${nRep} con reportes</div>
+    <div class="card" style="padding:2px 14px">${filas}</div>`);
 }
 
 function abrirHistorialCoches() {
   const h = loadHistorialCoches();
-  const prev = document.getElementById("modalHistorialCoches");
-  if(prev) prev.remove();
-  let htmlItems = "";
-  if (h.length === 0) htmlItems = "<div style='text-align:center;color:#64748b;font-size:14px;padding:20px'>Aún no tienes registros.</div>";
-  else htmlItems = htmlFilasHistorialCoches([...h].reverse());
-  const m = document.createElement("div");
-  m.id = "modalHistorialCoches";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:400px;width:100%;border:1px solid #334155;max-height:85vh;display:flex;flex-direction:column;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><div style="font-size:16px;font-weight:900;color:#38bdf8;">📅 Historial de Coches</div><button type="button" onclick="document.getElementById('modalHistorialCoches').remove()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:800;cursor:pointer;font-size:13px">✕</button></div>
-      <div style="overflow-y:auto;flex:1;padding-right:4px;">${htmlItems}</div>
-      <button type="button" onclick="document.getElementById('modalHistorialCoches').remove()" style="width:100%;margin-top:16px;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer">Cerrar</button>
-    </div>`;
-  document.body.appendChild(m);
-  m.addEventListener("click", (e) => { if(e.target === m) m.remove(); });
+  const htmlItems = h.length === 0 ? "<div class='vacio'>Aún no tienes registros.</div>" : htmlFilasHistorialCoches([...h].reverse());
+  uiVentana("modalHistorialCoches", `
+    <div class="v-cab"><h3>${ico("history")} Historial de coches</h3><button type="button" class="icon" onclick="uiCerrar('modalHistorialCoches')" aria-label="Cerrar">${ico("x")}</button></div>
+    <div class="sub">Qué coche llevaste cada día. Toca uno para ver su revisión.</div>
+    <div class="card" style="padding:2px 14px">${htmlItems}</div>`);
 }
 
 /* ==================== CHECKLIST Y VÍDEO DEL COCHE ==================== */
@@ -383,60 +353,32 @@ function abrirChecklistCoche(mat, fecha) {
     if(guardado) datos = JSON.parse(guardado);
   } catch(e){}
 
-  const m = document.createElement("div");
-  m.id = "modalChecklistCoche";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
-  
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;max-height:90vh;overflow-y:auto;">
-      <div style="font-size:16px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:4px;">📋 Revisión del Coche</div>
-      <div style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:16px;">Matrícula: <b>${mat}</b> · Fecha: <b>${fecha.split('-').reverse().join('/')}</b></div>
-
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px;">ESTADO DEL VEHÍCULO</div>
-      
-      <!-- 👇 AQUÍ ESTÁ EL ARREGLO VISUAL: GRID DE 2x2 👇 -->
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
-        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
-          <input type="checkbox" id="chkSucio" ${datos.checks.sucio ? 'checked' : ''} style="accent-color:#f59e0b; width:16px; height:16px;"> 
-          <span style="font-size:13px; color:#fff; font-weight:700;">Sucio</span>
-        </label>
-        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
-          <input type="checkbox" id="chkRayones" ${datos.checks.rayones ? 'checked' : ''} style="accent-color:#ef4444; width:16px; height:16px;"> 
-          <span style="font-size:13px; color:#fff; font-weight:700;">Rayones</span>
-        </label>
-        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
-          <input type="checkbox" id="chkGolpes" ${datos.checks.golpes ? 'checked' : ''} style="accent-color:#ef4444; width:16px; height:16px;"> 
-          <span style="font-size:13px; color:#fff; font-weight:700;">Golpes</span>
-        </label>
-        <label style="display:flex; align-items:center; justify-content:center; gap:6px; background:#0f172a; padding:12px 8px; border-radius:8px; border:1px solid #334155; cursor:pointer;">
-          <input type="checkbox" id="chkCombustible" ${datos.checks.combustible ? 'checked' : ''} style="accent-color:#38bdf8; width:16px; height:16px;"> 
-          <span style="font-size:13px; color:#fff; font-weight:700; text-align:center;">Gasolina/ Batería</span>
-        </label>
-      </div>
-
-      <div style="font-size:11px;color:#64748b;font-weight:800;margin-bottom:8px;">VÍDEO DE SEGURIDAD</div>
-      <div style="background:#0f172a; padding:12px; border-radius:8px; border:1px solid #334155; margin-bottom:16px;">
-        ${datos.video ? `
-          <div style="font-size:12px; color:#10b981; font-weight:800; margin-bottom:8px;">✅ Vídeo guardado el ${new Date(datos.video.fecha).toLocaleTimeString()}</div>
-          <div style="display:flex; gap:6px;">
-            <button onclick="reproducirVideo('${mat}', '${fecha}')" style="flex:1; background:#1e293b; color:#38bdf8; border:1px solid #3b82f6; padding:8px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">▶ Ver Vídeo</button>
-            <!-- 👇 NUEVO BOTÓN DE COMPARTIR 👇 -->
-            <button onclick="compartirVideo('${mat}', '${fecha}')" style="background:#0891b2; color:#fff; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">📤</button>
-            <button onclick="borrarVideoCoche('${mat}', '${fecha}')" style="background:#7f1d1d; color:#fca5a5; border:none; padding:8px 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">🗑️</button>
-          </div>
-        ` : `
-          <div style="font-size:12px; color:#94a3b8; text-align:center; margin-bottom:8px;">No hay vídeo grabado</div>
-          <input type="file" id="videoInput" accept="video/*" style="display:none" onchange="subirVideoCoche(event, '${mat}', '${fecha}')">
-          <button onclick="document.getElementById('videoInput').click()" style="width:100%; background:#334155; color:#fff; border:none; padding:10px; border-radius:6px; font-weight:800; font-size:13px; cursor:pointer;">📷 Grabar / Subir Vídeo</button>
-        `}
-      </div>
-
-      <div style="display:flex;gap:8px;">
-        <button onclick="document.getElementById('modalChecklistCoche').remove()" style="flex:1;background:#334155;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">Cerrar</button>
-        <button onclick="guardarChecklistCoche('${mat}', '${fecha}')" style="flex:1;background:#0891b2;color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✅ Guardar</button>
-      </div>
-    </div>`;
-  document.body.appendChild(m);
+  uiVentana("modalChecklistCoche", `
+    <h3>${ico("clipboard-check")} Revisión del coche</h3>
+    <div class="sub"><b>${mat}</b> · ${fecha.split('-').reverse().join('/')}</div>
+    <div class="lbl" style="margin-bottom:8px">ESTADO DEL COCHE · toca lo que tenga</div>
+    <div class="chk-g">
+      <label class="chk-c"><input type="checkbox" id="chkSucio" ${datos.checks.sucio ? 'checked' : ''}>${ico("spray-can")}<span>Sucio</span></label><label class="chk-c"><input type="checkbox" id="chkRayones" ${datos.checks.rayones ? 'checked' : ''}>${ico("scissors")}<span>Rayones</span></label><label class="chk-c"><input type="checkbox" id="chkGolpes" ${datos.checks.golpes ? 'checked' : ''}>${ico("shield-alert")}<span>Golpes</span></label><label class="chk-c"><input type="checkbox" id="chkCombustible" ${datos.checks.combustible ? 'checked' : ''}>${ico("fuel")}<span>Gasolina / batería</span></label>
+    </div>
+    <div class="lbl" style="margin:14px 0 8px">VÍDEO DE SEGURIDAD</div>
+    <div class="card">
+      ${datos.video ? `
+        <div class="ok" style="font-size:13px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:6px">${ico("circle-check")} Vídeo guardado a las ${new Date(datos.video.fecha).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn" style="flex:1" onclick="reproducirVideo('${mat}', '${fecha}')">${ico("play")} Ver vídeo</button>
+          <button type="button" class="btn" onclick="compartirVideo('${mat}', '${fecha}')" aria-label="Compartir">${ico("share-2")}</button>
+          <button type="button" class="btn rojo" onclick="borrarVideoCoche('${mat}', '${fecha}')" aria-label="Borrar vídeo">${ico("trash-2")}</button>
+        </div>
+      ` : `
+        <div class="nota" style="text-align:center">No hay vídeo grabado</div>
+        <input type="file" id="videoInput" accept="video/*" style="display:none" onchange="subirVideoCoche(event, '${mat}', '${fecha}')">
+        <button type="button" class="btn ancho" onclick="document.getElementById('videoInput').click()">${ico("video")} Grabar o subir vídeo</button>
+      `}
+    </div>
+    <div class="cta">
+      <button type="button" class="btn" onclick="document.getElementById('modalChecklistCoche').remove()">Cerrar</button>
+      <button type="button" class="btn p" onclick="guardarChecklistCoche('${mat}', '${fecha}')">${ico("check")} Guardar</button>
+    </div>`);
 }
 
 function guardarChecklistCoche(mat, fecha) {
@@ -584,13 +526,13 @@ async function reproducirVideo(mat, fecha) {
     m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;";
     
     m.innerHTML = `
-      <video id="playerVideo" controls autoplay playsinline style="max-width:100%; max-height:75vh; border-radius:12px; border:1px solid #334155; background:#000;">
+      <video id="playerVideo" controls autoplay playsinline style="max-width:100%; max-height:75vh; border-radius:14px; border:1px solid var(--line); background:#000;">
         <source src="${videoUrl}" type="video/mp4">
         Tu móvil no soporta este formato de vídeo.
       </video>
       <div style="display:flex; gap:10px; margin-top:16px;">
-        <button onclick="compartirVideo('${mat}', '${fecha}')" style="background:#0891b2; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">📤 Compartir / Guardar</button>
-        <button onclick="const p=document.getElementById('playerVideo'); if(p) p.pause(); document.getElementById('modalVideoPlayer').remove();" style="background:#334155; color:#fff; border:none; padding:12px 24px; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer;">✖ Cerrar</button>
+        <button type="button" onclick="compartirVideo('${mat}', '${fecha}')" class="btn p">${ico("share-2")} Compartir / guardar</button>
+        <button type="button" onclick="const p=document.getElementById('playerVideo'); if(p) p.pause(); document.getElementById('modalVideoPlayer').remove();" class="btn">${ico("x")} Cerrar</button>
       </div>
     `;
     document.body.appendChild(m);

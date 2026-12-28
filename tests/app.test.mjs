@@ -58,8 +58,8 @@ test("el reloj grande avanza y la tarjeta cuadra con el menú", async () => {
   await page.evaluate("cambiarEstadoApp('ocupado')");
   await avanzar(page, 20);
   const menu = await page.evaluate(() => { abrirMenuEstado(); const t = document.getElementById("drawerEstado").innerText; cerrarMenuEstado(); return t; });
-  assert.match(menu, /Libre:\s*0h 25m/);
-  assert.match(menu, /Ocupado:\s*0h 2[01]m/);
+  assert.match(menu, /Libre[\s\S]{0,40}?0h 25m/);
+  assert.match(menu, /Ocupado[\s\S]{0,40}?0h 2[01]m/);
   assert.deepEqual(errores, []);
   await ctx.close();
 });
@@ -227,7 +227,7 @@ test("tarjeta, menú, historial y resumen usan el mismo tiempo", async () => {
              plegar: formatoHM(restanteParaPlegar()), descanso: formatoHM(restanteParaDescanso()) };
   });
   assert.equal(r.hTotal, r.T.total);
-  assert.ok(r.menu.includes("Total Jornada:") && r.menu.includes(formatoLocal(r.T.total)), "menú: " + r.menu);
+  assert.ok(/JORNADA/i.test(r.menu) && r.menu.includes(formatoLocal(r.T.total)), "menú: " + r.menu);
   assert.ok(r.tarjeta.includes(r.plegar), `tarjeta sin ${r.plegar}`);
   assert.ok(r.tarjeta.includes(r.descanso), `tarjeta sin ${r.descanso}`);
   await ctx.close();

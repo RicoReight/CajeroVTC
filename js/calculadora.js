@@ -53,14 +53,12 @@ function canMakeAmount(target,avail){
   return r[target]===1;
 }
 
+// Cada bloque de la caja se pinta de color: verde = puedes dar cambio, amarillo = tocando la reserva (MÍN), rojo = no
 function setStatusBadge(id,estado){
   const el=document.getElementById(id);
   if(!el) return;
-  el.style.background="";
-  el.style.color="";
-  if(estado==="yes"){ el.textContent="SÍ"; el.className="status-badge yes" }
-  else if(estado==="warn"){ el.textContent="MÍN"; el.className="status-badge warn"; el.style.background="#eab308"; el.style.color="#000" }
-  else { el.textContent="NO"; el.className="status-badge no" }
+  el.className="capb "+(estado==="yes"?"yes":estado==="warn"?"warn":"no");
+  el.title=estado==="yes"?"Puedes dar cambio":estado==="warn"?"Tocando la reserva mínima":"No puedes dar cambio";
 }
 
 /* ==================== BOTONES DE DINERO RECIBIDO ==================== */
@@ -68,14 +66,18 @@ function renderButtons(){
   const box=document.getElementById("moneyButtons");
   if(!box) return;
   box.innerHTML="";
-  const bt=document.createElement("div"); bt.className="section"; bt.textContent="Billetes"; box.appendChild(bt);
-  denominations.slice(0,5).forEach(d=>{
-    const b=document.createElement("button"); b.type="button"; b.className="money"; b.textContent=d.n; b.addEventListener("click",()=>addMoney(d.c)); box.appendChild(b);
-  });
-  const ct=document.createElement("div"); ct.className="section"; ct.textContent="Monedas"; box.appendChild(ct);
-  denominations.slice(5).forEach(d=>{
-    const b=document.createElement("button"); b.type="button"; b.className="money"; b.textContent=d.n; b.addEventListener("click",()=>addMoney(d.c)); box.appendChild(b);
-  });
+  // Billetes en una fila y monedas en dos filas
+  const grupo=(titulo,lista,cls)=>{
+    const t=document.createElement("div"); t.className="section"; t.textContent=titulo; box.appendChild(t);
+    const g=document.createElement("div"); g.className="grid "+cls; box.appendChild(g);
+    lista.forEach(d=>{
+      const b=document.createElement("button"); b.type="button"; b.className="money"+(d.type==="coin"?" coin":""); b.dataset.c=d.c;
+      b.textContent=d.type==="bill"?String(d.c/100):(d.c>=100?(d.c/100)+" €":d.n.replace(" €",""));
+      b.addEventListener("click",()=>addMoney(d.c)); g.appendChild(b);
+    });
+  };
+  grupo("BILLETES",denominations.slice(0,5),"g5");
+  grupo("MONEDAS",denominations.slice(5),"g4");
 }
 
 function addMoney(c){ received.push(c); updateReceived(); calculate(); }
@@ -84,7 +86,22 @@ function updateReceived(){
   const t=received.reduce((a,b)=>a+b,0);
   const el=document.getElementById("paidDisplay");
   if(el) el.textContent=moneyText(t);
+  // Recibido / Devolver solo se ven cuando has tocado dinero; cada pieza tocada lleva su ×N
+  const rec=document.getElementById("cobrarRec"); if(rec) rec.classList.toggle("oculto", t===0);
+  const cuenta={}; received.forEach(c=>{ cuenta[c]=(cuenta[c]||0)+1; });
+  document.querySelectorAll("#moneyButtons .money").forEach(b=>{
+    const n=cuenta[b.dataset.c]||0; b.classList.toggle("on", n>0);
+    let s=b.querySelector(".n"); if(n>0){ if(!s){ s=document.createElement("span"); s.className="n"; b.appendChild(s); } s.textContent=n; } else if(s) s.remove();
+  });
+  const tb=document.getElementById("btnTipAll"); if(tb) tb.classList.toggle("oculto", t===0);
 }
+
+// Hoja de cobrar: lo que hay que devolver (o la propina) en grande
+function pintarDevolver(lbl, valor, tipo){
+  const l=document.getElementById("cobrarDevLbl"), v=document.getElementById("cobrarDev");
+  if(l) l.textContent=lbl; if(v){ v.textContent=valor; v.className="big"+(tipo?" "+tipo:""); }
+}
+function cabeceraCambio(el, texto, tipo){ el.textContent=texto; el.className="change-header"+(tipo?" "+tipo:""); el.style.display=texto?"":"none"; }
 
 /* ==================== PROPINAS RÁPIDAS Y PRECIO GRANDE ==================== */
 function setAllTip(){
@@ -163,13 +180,14 @@ function calculate(){
   const changeGrid=document.getElementById("changeGrid");
   pendingTransaction=null;
 
-  if(price<=0||paid===0){ resultDiv.style.display="none"; return; }
+  if(price<=0||paid===0){ resultDiv.style.display="none"; pintarDevolver("DEVOLVER","—"); return; }
 
   const totalCharge = price + tipManual;
   if(paid < totalCharge){
-    changeTotal.textContent="FALTAN "+moneyText(totalCharge-paid);
+    cabeceraCambio(changeTotal,"");
+    pintarDevolver("FALTAN",moneyText(totalCharge-paid),"mal");
     changeGrid.innerHTML="";
-    resultDiv.style.display="block";
+    resultDiv.style.display="none";
     return;
   }
 
@@ -186,9 +204,8 @@ function calculate(){
 
   if(targetChange===0){
     pendingTransaction={incoming,used:new Array(denominations.length).fill(0),tip:propinaTotal,tocaReserva:false};
-    changeTotal.textContent = propinaTotal>0
-      ? "PAGO EXACTO · 💶 Propina: "+moneyText(propinaTotal)
-      : "PAGO EXACTO. SIN CAMBIO.";
+    if(propinaTotal>0){ pintarDevolver("PROPINA",moneyText(propinaTotal),"prop"); cabeceraCambio(changeTotal,"Pago exacto · propina "+moneyText(propinaTotal),"wr"); }
+    else { pintarDevolver("DEVOLVER","0,00 €","chg"); cabeceraCambio(changeTotal,"Pago exacto, sin cambio","ok"); }
     changeGrid.innerHTML="";
     resultDiv.style.display="block";
     return;
@@ -202,7 +219,8 @@ function calculate(){
     tocaReserva=!!used;
   }
   if(!used){
-    changeTotal.textContent="SIN CAMBIO ÓPTIMO PARA DEVOLVER "+moneyText(targetChange);
+    pintarDevolver("DEVOLVER",moneyText(targetChange),"mal");
+    cabeceraCambio(changeTotal,"Sin cambio óptimo para devolver "+moneyText(targetChange),"mal");
     changeGrid.innerHTML="";
     resultDiv.style.display="block";
     return;
@@ -217,16 +235,20 @@ function calculate(){
 
   pendingTransaction={incoming,used:usedFinal,tip:propinaTotal,tocaReserva};
 
-  let h="CAMBIO: "+moneyText(targetChange);
-  if(tocaReserva)h+=" ⚠️ (toca reserva mínima)";
-  if(propinaTotal>0) h+="  ·  💶 Propina: "+moneyText(propinaTotal);
-  changeTotal.textContent=h;
+  // Arriba: cuánto devuelves (o la propina si te lo quedas todo)
+  if(devolverTotal===0 && propinaTotal>0) pintarDevolver("PROPINA",moneyText(propinaTotal),"prop");
+  else pintarDevolver("DEVOLVER",moneyText(devolverTotal),"chg");
+  let h="";
+  if(tocaReserva) h="Toca la reserva mínima";
+  if(propinaTotal>0 && devolverTotal>0) h+=(h?" · ":"")+"Propina "+moneyText(propinaTotal);
+  cabeceraCambio(changeTotal,h,tocaReserva?"wr":(h?"wr":""));
   changeGrid.innerHTML="";
 
-  const tituloDevolver=document.createElement("div");
-  tituloDevolver.style.cssText="grid-column:1/-1;font-size:11px;color:#4ade80;font-weight:800;letter-spacing:0.5px;margin-bottom:6px;text-align:left";
-  tituloDevolver.textContent="💵 DEVUELVES AL CLIENTE · "+moneyText(devolverTotal);
-  changeGrid.appendChild(tituloDevolver);
+  // Las piezas que das, con su ×N. Toca una para quedártela de propina.
+  const titulo=document.createElement("div");
+  titulo.className="cg-t";
+  titulo.textContent="DALE";
+  changeGrid.appendChild(titulo);
 
   let anyDevolver = false;
   used.forEach((nTotal,i)=>{
@@ -240,11 +262,10 @@ function calculate(){
 
     const it=document.createElement("div");
     it.className="cash-item";
-    it.style.cssText="cursor:pointer;border:1px solid #334155";
     it.title="Toca para quedártela como propina";
     it.onclick=()=>subirMarca(c, nTotal);
 
-    const bd=document.createElement("div"); bd.className="badge"; bd.textContent="x"+devolver;
+    const bd=document.createElement("div"); bd.className="badge"; bd.textContent="×"+devolver;
     const gr=document.createElement("div"); gr.className=(d.type==="bill"?"bill-graphic ":"coin-graphic ")+d.class; gr.textContent=d.short;
 
     it.appendChild(bd); it.appendChild(gr);
@@ -252,24 +273,17 @@ function calculate(){
   });
 
   if(!anyDevolver){
-    const vacio=document.createElement("div");
-    vacio.style.cssText="grid-column:1/-1;text-align:center;color:#64748b;font-size:12px;font-style:italic;padding:8px 0";
-    vacio.textContent="No devuelves nada en efectivo (todo va a propina)";
-    changeGrid.appendChild(vacio);
+    titulo.textContent="NO DEVUELVES NADA · TODO ES PROPINA";
   }
 
   const propsKeys = Object.keys(propinasDelCambio).filter(k => propinasDelCambio[k] > 0);
   if(propsKeys.length > 0){
-    const sep=document.createElement("div");
-    sep.style.cssText="grid-column:1/-1;height:1px;background:#334155;margin:14px 0 6px";
-    changeGrid.appendChild(sep);
-
     let totalProps = 0;
     propsKeys.forEach(k => { totalProps += parseInt(k) * propinasDelCambio[k]; });
 
     const tituloProp=document.createElement("div");
-    tituloProp.style.cssText="grid-column:1/-1;font-size:11px;color:#fbbf24;font-weight:800;letter-spacing:0.5px;margin-bottom:6px;text-align:left";
-    tituloProp.textContent="💶 TE QUEDAS CON · "+moneyText(totalProps);
+    tituloProp.className="cg-t prop";
+    tituloProp.textContent="TE QUEDAS · "+moneyText(totalProps)+" · toca para devolverla";
     changeGrid.appendChild(tituloProp);
 
     propsKeys.sort((a,b)=>parseInt(b)-parseInt(a)).forEach(k=>{
@@ -279,12 +293,11 @@ function calculate(){
       if(!d) return;
 
       const it=document.createElement("div");
-      it.className="cash-item";
-      it.style.cssText="cursor:pointer;background:#78350f;border:2px solid #f59e0b";
+      it.className="cash-item prop";
       it.title="Toca para devolverlo al cambio";
       it.onclick=()=>bajarMarca(c);
 
-      const bd=document.createElement("div"); bd.className="badge"; bd.style.background="#f59e0b"; bd.style.color="#000"; bd.textContent="x"+n;
+      const bd=document.createElement("div"); bd.className="badge"; bd.textContent="×"+n;
       const gr=document.createElement("div"); gr.className=(d.type==="bill"?"bill-graphic ":"coin-graphic ")+d.class; gr.textContent=d.short;
 
       it.appendChild(bd); it.appendChild(gr);
@@ -350,7 +363,7 @@ function confirmTransaction(){
   document.getElementById("tip").value="";
   document.getElementById("changeResult").style.display="none";
   updateReceived();
-  alert("¡Operación guardada!");
+  mostrarToast("¡Operación guardada!");
   
   try { programarAvisosDeposito(); } catch(e){}
 }
@@ -386,63 +399,18 @@ function añadirHistorialOp(datos){
 /* ==================== TOAST (Notificación emergente Premium) ==================== */
 function mostrarToast(msg){
   let t = document.getElementById("toastPrecio");
-  
   if(!t){
     t = document.createElement("div");
     t.id = "toastPrecio";
-    // Estilos base: Cristal oscuro, sombra suave y animación de entrada
-    t.style.cssText = `
-      position: fixed;
-      bottom: 30px;
-      left: 50%;
-      transform: translate(-50%, 40px);
-      background: rgba(30, 41, 59, 0.95);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: #f8fafc;
-      padding: 14px 22px;
-      border-radius: 16px;
-      font-weight: 800;
-      font-size: 14px;
-      z-index: 999999;
-      box-shadow: 0 10px 30px -5px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.1);
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Efecto rebote cuco */
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      text-align: center;
-      max-width: 90%;
-      box-sizing: border-box;
-    `;
     document.body.appendChild(t);
   }
-  
-  // Si el mensaje tiene un emoji de alerta o error, le ponemos un borde rojizo sutil
-  if(msg.includes("❌") || msg.includes("⚠️") || msg.includes("Error")) {
-    t.style.border = "1px solid rgba(239, 68, 68, 0.4)";
-    t.style.boxShadow = "0 10px 30px -5px rgba(0,0,0,0.6), 0 0 0 1px rgba(239, 68, 68, 0.2)";
-  } else {
-    t.style.border = "1px solid rgba(74, 222, 128, 0.3)";
-    t.style.boxShadow = "0 10px 30px -5px rgba(0,0,0,0.6), 0 0 0 1px rgba(74, 222, 128, 0.2)";
-  }
-
-  t.innerHTML = msg;
-
-  // Animación de subida
-  requestAnimationFrame(() => {
-    t.style.opacity = "1";
-    t.style.transform = "translate(-50%, 0)";
-  });
-
-  // Temporizador para ocultarlo (y limpiar si se llama varias veces rápido)
+  // Si el mensaje es de error o aviso, se marca en rojo
+  const mal = /❌|⚠️|Error|No se|no se/.test(String(msg));
+  t.classList.toggle("mal", mal);
+  t.innerHTML = ico(mal ? "circle-alert" : "circle-check") + "<span>" + sinEmoji(msg) + "</span>";
+  requestAnimationFrame(() => t.classList.add("on"));
   if(t.timeoutId) clearTimeout(t.timeoutId);
-  t.timeoutId = setTimeout(() => { 
-    t.style.opacity = "0"; 
-    t.style.transform = "translate(-50%, 30px)";
-  }, 2600); // 2.6 segundos en pantalla
+  t.timeoutId = setTimeout(() => { t.classList.remove("on"); }, 2600);
 }
 
 /* ==================== OCR (LECTURA DE PRECIO POR IMAGEN) ==================== */
@@ -580,11 +548,12 @@ function mostrarOCRModal(msg, esError){
   if(!m){
     m = document.createElement("div");
     m.id = "ocrModal";
-    m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px";
-    m.innerHTML = "<div style='background:#1e293b;color:#f8fafc;border-radius:14px;padding:20px;max-width:340px;width:100%;text-align:center'><div id='ocrModalMsg' style='font-size:14px;line-height:1.5;margin-bottom:14px'></div><button type='button' id='ocrModalBtn' onclick='cerrarOCRModal()' style='background:#334155;color:#fff;border:none;padding:10px 18px;border-radius:10px;font-weight:700;cursor:pointer'>Cerrar</button></div>";
+    m.className = "ventana centro";
+    m.style.display = "none";
+    m.innerHTML = "<div class='ventana-c' style='text-align:center'><div id='ocrModalMsg' style='font-size:15px;line-height:1.5;margin-bottom:14px'></div><button type='button' id='ocrModalBtn' class='btn ancho' onclick='cerrarOCRModal()'>Cerrar</button></div>";
     document.body.appendChild(m);
   }
-  document.getElementById("ocrModalMsg").innerHTML = msg;
+  document.getElementById("ocrModalMsg").innerHTML = sinEmoji(msg);
   const btn = document.getElementById("ocrModalBtn");
   btn.style.display = esError ? "block" : "none";
   m.style.display = "flex";

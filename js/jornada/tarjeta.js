@@ -54,11 +54,9 @@ function tipoDiaLibre(fechaStr) {
 }
 
 function obtenerBotonEstadoHTML() {
-  let color = "#475569", texto = "⚫ FUERA APP", colorFondo = "linear-gradient(135deg, #334155, #1e293b)";
-  if (estadoApp === 'libre') { texto = "🟢 LIBRE"; colorFondo = "linear-gradient(135deg, #10b981, #059669)"; }
-  if (estadoApp === 'ocupado') { texto = "🔴 OCUPADO"; colorFondo = "linear-gradient(135deg, #ef4444, #dc2626)"; }
-  if (estadoApp === 'incidencia') { texto = "🟠 INCIDENCIA"; colorFondo = "linear-gradient(135deg, #f59e0b, #d97706)"; }
-  if (estadoApp === 'descanso') { texto = "🟣 DESCANSO"; colorFondo = "linear-gradient(135deg, #a855f7, #7e22ce)"; }
+  const ETIQUETAS = { libre: "LIBRE", ocupado: "OCUPADO", incidencia: "INCIDENCIA", descanso: "DESCANSO" };
+  const texto = ETIQUETAS[estadoApp] || "FUERA APP";
+  const claseEstado = ETIQUETAS[estadoApp] ? estadoApp : "fuera";
 
   let crono = "00:00";
   const tieneCoche = (typeof cocheActual !== 'undefined' && cocheActual);
@@ -128,36 +126,19 @@ function obtenerBotonEstadoHTML() {
     else if (minutosAhora < (th || 0) * 60 + (tm || 0)) textoSinJornada = `🕘 Hoy empiezas a las ${horaTurno}`;
     else textoSinJornada = "🚗 Esperando asignación de coche";
   }
-  const filaContadores = (estadoApp === 'descanso')
-    ? `      <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px;">
-        <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${txtDescanso === "Completado" ? "✅ Descanso completado" : "☕ " + txtDescanso}</span>
-      </div>`
-    : (!trabajandoHoy)
-    ? `      <div style="display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px;">
-        <span style="font-size: 16px; color: #fff; font-weight: 900; letter-spacing: 0.5px;">${textoSinJornada}</span>
-      </div>`
-    : `      <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.15); padding: 6px 10px; border-radius: 8px;">
-        <div style="display:flex; flex-direction:column; align-items:flex-start;">
-          <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">${estadoApp === 'descanso' ? 'Tiempo de descanso' : 'Faltan para descanso'}</span>
-          <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtDescanso}</span>
-        </div>
-        <div style="width: 1px; background: rgba(255,255,255,0.2); margin: 0 8px;"></div>
-        <div style="display:flex; flex-direction:column; align-items:flex-end;">
-          <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 700; text-transform: uppercase;">Faltan para plegar</span>
-          <span style="font-size: 14px; color: #fff; font-weight: 900;">${txtFin}</span>
-        </div>
-      </div>`;
-
-  return `
-    <div onclick="abrirMenuEstado()" style="width: 100%; background: ${colorFondo}; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; min-width: 0;">
-      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <span style="font-size: 18px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap;">${texto}</span>
-        <span style="font-size: 20px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 10px;">${crono}</span>
-      </div>
-${filaContadores}
-      <div style="font-size: 12px; color: #fff; font-weight: 700; display: flex; justify-content: space-between;">
-        <span>🛣️ ${kmsHoy} km</span>
-        <span>📍 ${viajesHoy} viajes</span>
-      </div>
-    </div>`;
+  // Franja de estado: toca (o desliza desde el borde izquierdo) para cambiar de estado
+  let franja;
+  if (estadoApp === 'descanso') {
+    franja = `<div class="status descanso" onclick="abrirMenuEstado()"><span class="pill">${texto}</span><span class="clock">${crono}</span>
+      <div class="dtx">${txtDescanso === "Completado" ? "Descanso completado" : txtDescanso}</div></div>`;
+  } else if (!trabajandoHoy) {
+    const t = sinEmoji(textoSinJornada || "");
+    const esFest = /Festivo/.test(t), esVac = /Vacaciones|personal|empresa|descanso/i.test(t);
+    const pill = esFest ? "FESTIVO" : (diaLibre ? "DÍA LIBRE" : (T.total > 0 ? "TERMINADA" : "HOY"));
+    franja = `<div class="status ${esFest ? "fest" : (esVac || T.total > 0 ? "" : "dia")}" onclick="abrirMenuEstado()"><span class="pill">${pill}</span><div class="dtx">${t}</div></div>`;
+  } else {
+    franja = `<div class="status ${claseEstado}" onclick="abrirMenuEstado()"><span class="pill">${texto}</span><span class="clock">${crono}</span>
+      <div class="meta">Descanso <b>${txtDescanso}</b><br>Plegar <b>${txtFin}</b></div></div>`;
+  }
+  return franja + `<div class="status-pie"><span>${ico("route")} ${kmsHoy} km</span><span>${ico("map-pin")} ${viajesHoy} viajes</span></div>`;
 }

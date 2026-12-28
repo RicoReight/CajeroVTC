@@ -69,45 +69,50 @@ function mostrarResumenFinJornada() {
 
   if (totalJornada < 60 && efectivoHoy === 0) { mostrarToast("No hay actividad suficiente."); return; }
 
-  const m = document.createElement("div");
-  m.id = "modalFinJornada";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:22px;max-width:360px;width:100%;border:2px solid #3b82f6; box-shadow: 0 10px 40px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto;">
-      <div style="text-align:center; margin-bottom:16px;">
-        <div style="font-size:36px; margin-bottom:8px;">🏁</div>
-        <div style="font-size:18px; font-weight:900; color:#fff;">FIN DE JORNADA</div>
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
-        <div style="background:#064e3b; border:1px solid #059669; border-radius:12px; padding:12px; text-align:center;">
-          <div style="font-size:11px; color:#a7f3d0; font-weight:800; margin-bottom:4px;">💶 EFECTIVO</div>
-          <div style="font-size:22px; color:#4ade80; font-weight:900;">${typeof moneyText === 'function' ? moneyText(efectivoHoy) : efectivoHoy}</div>
-        </div>
-        <div style="background:#78350f; border:1px solid #f59e0b; border-radius:12px; padding:12px; text-align:center;">
-          <div style="font-size:11px; color:#fcd34d; font-weight:800; margin-bottom:4px;">💶 PROPINAS</div>
-          <div style="font-size:22px; color:#fbbf24; font-weight:900;">${typeof moneyText === 'function' ? moneyText(propinasHoy) : propinasHoy}</div>
-        </div>
-      </div>
-      <div style="background:#0f172a; border:1px solid #475569; border-radius:12px; padding:16px; text-align:center; margin-bottom:12px;">
-        <div style="font-size:12px; color:#94a3b8; font-weight:800; margin-bottom:4px;">⏱️ JORNADA TOTAL</div>
-        <div style="font-size:32px; color:#f8fafc; font-weight:900;">${formatT(totalJornada)}</div>
-        <div style="font-size:11px; color:#38bdf8; font-weight:700; margin-top:4px;">🛣️ ${kms} km · 📍 ${viajes} viajes</div>
-      </div>
-      <div style="background:#064e3b; border:1px solid #059669; border-radius:12px; padding:12px; text-align:center; margin-bottom:12px;">
-        <div style="font-size:12px; color:#a7f3d0; font-weight:800; margin-bottom:4px;">💼 HORAS APP (Efectivas)</div>
-        <div style="font-size:20px; color:#4ade80; font-weight:900;">${formatT(totalHorasApp)}</div>
-      </div>
-      <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:12px; margin-bottom:16px;">
-        <div style="font-size:11px; color:#94a3b8; font-weight:800; margin-bottom:8px; text-align:center;">DESGLOSE</div>
-        <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #334155;"><span style="color:#4ade80; font-weight:700;">🟢 Libre</span><span style="color:#fff; font-weight:800;">${formatT(sLibre)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #334155;"><span style="color:#f87171; font-weight:700;">🔴 Ocupado</span><span style="color:#fff; font-weight:800;">${formatT(sOcupado)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #334155;"><span style="color:#fbbf24; font-weight:700;">🟠 Incidencia</span><span style="color:#fff; font-weight:800;">${formatT(sIncidencia)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #334155;"><span style="color:#c084fc; font-weight:700;">🟣 Descanso</span><span style="color:#fff; font-weight:800;">${formatT(sDescanso)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:4px 0;"><span style="color:#94a3b8; font-weight:700;">⚫ Fuera App</span><span style="color:#fff; font-weight:800;">${formatT(sFuera)}</span></div>
-      </div>
-      <button onclick="document.getElementById('modalFinJornada').remove()" style="width:100%;padding:14px;border-radius:10px;border:none;background:#3b82f6;color:#fff;font-weight:900;font-size:15px;cursor:pointer;">ENTENDIDO</button>
-    </div>`;
-  document.body.appendChild(m);
+  const viajes = typeof contarViajesDia === "function" ? contarViajesDia(hoy) : 0;
+  const fila = (col, n, sg) => `<div class="ln"><span><i class="punto" style="background:${col}"></i>${n}</span><b>${formatT(sg)}</b></div>`;
+  uiVentana("modalFinJornada", `
+    <div class="fin-cab">${ico("flag")}<h3>Fin de jornada</h3></div>
+    <div class="dos-cifras">
+      <div class="verde"><span>EFECTIVO</span><b>${moneyText(efectivoHoy)}</b></div>
+      <div class="ambar"><span>PROPINAS</span><b>${moneyText(propinasHoy)}</b></div>
+    </div>
+    <div class="card centro-c"><span class="lbl">JORNADA TOTAL</span><div class="big" style="font-size:32px">${formatT(totalJornada)}</div>
+      <div class="pie-c">${ico("route")} ${kms} km · ${ico("map-pin")} ${viajes} viajes · <b style="color:var(--info)">${formatT(totalHorasApp)}</b> app</div></div>
+    <div class="card" style="padding:4px 16px">
+      ${fila("var(--libre)", "Libre", sLibre)}${fila("var(--ocup)", "Ocupado", sOcupado)}${fila("var(--inci)", "Incidencia", sIncidencia)}${fila("var(--desc)", "Descanso", sDescanso)}${fila("var(--fuera)", "Fuera App", sFuera)}
+    </div>
+    <button type="button" class="btn p ancho" onclick="document.getElementById('modalFinJornada').remove()">Entendido</button>`);
+}
+
+/** Etiquetas de los coches de un día: vídeo (azul), con reportes (rojo) o sin nada. Abren la revisión. */
+function htmlCochesDia(fecha) {
+  const coches = obtenerCochesDelDia(fecha);
+  return coches.map(mat => {
+    let tieneVideo = false, tieneChecks = false;
+    try {
+      const checkData = safeStorage.get("uberCambioCheck_" + fecha + "_" + mat);
+      if (checkData) {
+        const parsed = JSON.parse(checkData);
+        if (parsed.video) tieneVideo = true;
+        if (parsed.checks && (parsed.checks.sucio || parsed.checks.rayones || parsed.checks.golpes || parsed.checks.combustible)) tieneChecks = true;
+      }
+    } catch (e) {}
+    const cls = tieneVideo ? "a" : (tieneChecks ? "r" : "");
+    const icono = tieneVideo ? "video" : (tieneChecks ? "triangle-alert" : "clipboard-check");
+    return `<button type="button" class="tag ${cls}" onclick="event.stopPropagation(); uiCerrar('modalDetalleJornada'); abrirChecklistCoche('${mat}', '${fecha}')">${mat} ${ico(icono)}</button>`;
+  }).join("");
+}
+
+/** Una jornada en la lista (fecha, km, viajes, efectivo, propinas y coches). */
+function htmlFilaJornada(dia) {
+  const p = (dia.fecha || "").split("-");
+  const fechaCorta = p.length === 3 ? `${p[2]}/${p[1]}` : dia.fecha;
+  const coches = htmlCochesDia(dia.fecha);
+  return `<div class="jfila" role="button" onclick="abrirDetalleJornada('${dia.fecha}')">
+    <div class="f1"><b>${fechaCorta}</b><small>${Number(dia.kms || 0).toFixed(1).replace(".", ",")} km · ${dia.viajes || 0} viajes · ${formatoHM(dia.totalUberOn || 0)} app</small><span class="ef">${moneyText(dia.efectivo || 0)}</span></div>
+    <div class="f2">${coches}${(dia.propinas || 0) > 0 ? `<span class="prop">+${moneyText(dia.propinas)} propinas</span>` : ""}</div>
+  </div>`;
 }
 
 function abrirJornadaPantalla() { const p = document.getElementById("jornadaPantalla"); if(p) p.style.display = "block"; renderJornadaHistorial(); }
@@ -125,79 +130,15 @@ function renderJornadaHistorial() {
     return totalT > 0 || (h.efectivo||0) > 0 || (h.propinas||0) > 0 || (h.kms||0) > 0 || (h.viajes||0) > 0;
   });
 
-  let html = `<div style="text-align:center;margin-bottom:16px;"><div style="font-size:32px;margin-bottom:8px;">📅</div><div style="font-size:16px;font-weight:900;color:#fff;">HISTORIAL DE JORNADAS</div><div style="font-size:12px;color:#94a3b8;">Se guardan los últimos 31 días</div></div>`;
-
+  let html = "";
   if (historial.length === 0) {
-    html += `<div style="text-align:center;color:#64748b;font-size:14px;padding:20px;background:#1e293b;border-radius:12px;">No hay jornadas guardadas todavía.</div>`;
+    html += `<div class="card vacio">No hay jornadas guardadas todavía.</div>`;
   } else {
     historial.sort((a,b) => (b.fecha || "").localeCompare(a.fecha || ""));
-    const formatT = (segs) => `${Math.floor((segs || 0) / 3600)}h ${Math.floor(((segs || 0) % 3600) / 60)}m`;
-    
-    historial.forEach(dia => {
-      const p = (dia.fecha || "").split("-");
-      const fechaBonita = p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dia.fecha;
-      
-      const coches = obtenerCochesDelDia(dia.fecha);
-      
-      // 👇 COMPROBAMOS SI HAY CHECKLIST/VIDEO PARA ESTE DÍA 👇
-      let cochesHtml = "";
-      if (coches.length > 0) {
-        coches.forEach(mat => {
-          let tieneVideo = false;
-          let tieneChecks = false;
-          try {
-            const checkData = safeStorage.get("uberCambioCheck_" + dia.fecha + "_" + mat);
-            if(checkData) {
-              const parsed = JSON.parse(checkData);
-              if(parsed.video) tieneVideo = true;
-              if(parsed.checks && (parsed.checks.sucio || parsed.checks.rayones || parsed.checks.golpes || parsed.checks.combustible)) tieneChecks = true;
-            }
-          } catch(e){}
-
-          const iconoAviso = tieneVideo ? "📹" : (tieneChecks ? "⚠️" : "📋");
-          const colorAviso = tieneVideo ? "#38bdf8" : (tieneChecks ? "#ef4444" : "#64748b");
-
-          cochesHtml += `
-            <button onclick="event.stopPropagation(); abrirChecklistCoche('${mat}', '${dia.fecha}')" style="background:#1e293b; border:1px solid ${colorAviso}; border-radius:6px; padding:4px 8px; color:#fff; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-right:4px; margin-top:4px;">
-              🚗 ${mat} <span style="color:${colorAviso}; font-size:14px;">${iconoAviso}</span>
-            </button>
-          `;
-        });
-      }
-
-      html += `
-      <div onclick="abrirDetalleJornada('${dia.fecha}')" style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px; margin-bottom:12px; cursor:pointer; transition:all 0.2s;" onmouseover="this.style.borderColor='#38bdf8'" onmouseout="this.style.borderColor='#334155'">
-        
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:10px;">
-          <div>
-            <div style="font-size:16px;font-weight:900;color:#38bdf8;">📅 ${fechaBonita}</div>
-            <div style="margin-top:4px;">${cochesHtml}</div>
-          </div>
-          <div style="font-size:12px;font-weight:800;color:#4ade80;background:#064e3b;padding:4px 8px;border-radius:6px;">🛣️ ${dia.kms || 0} km</div>
-        </div>
-
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-          <div style="background:#0f172a; padding:10px; border-radius:8px;">
-            <div style="font-size:10px; color:#94a3b8; font-weight:700; margin-bottom:4px;">💶 EFECTIVO</div>
-            <div style="font-size:15px; color:#fff; font-weight:900;">${typeof moneyText === 'function' ? moneyText(dia.efectivo || 0) : dia.efectivo}</div>
-          </div>
-          <div style="background:#0f172a; padding:10px; border-radius:8px;">
-            <div style="font-size:10px; color:#94a3b8; font-weight:700; margin-bottom:4px;">💶 PROPINAS</div>
-            <div style="font-size:15px; color:#fbbf24; font-weight:900;">${typeof moneyText === 'function' ? moneyText(dia.propinas || 0) : dia.propinas}</div>
-          </div>
-        </div>
-        
-        <div style="display:flex; justify-content:space-between; margin-top:10px;">
-          <div style="font-size:12px; color:#38bdf8; font-weight:800;">💼 Horas APP: <span style="color:#fff;">${formatT(dia.totalUberOn || 0)}</span></div>
-          <div style="font-size:12px; color:#fbbf24; font-weight:800;">📍 Viajes: <span style="color:#fff;">${dia.viajes || 0}</span></div>
-        </div>
-        
-        <div style="text-align:center; font-size:11px; color:#64748b; margin-top:12px; font-weight:700;">Pulsa para ver el desglose completo ›</div>
-      </div>`;
-    });
-    html += `<button onclick="if(confirm('¿Borrar todo el historial de jornadas?')){ safeStorage.set('uberCambioHistorialJornadas', '[]'); renderJornadaHistorial(); }" style="width:100%;padding:12px;border-radius:10px;border:none;background:#7f1d1d;color:#fca5a5;font-weight:800;font-size:14px;cursor:pointer;margin-bottom:12px;">🗑️ Borrar historial completo</button>`;
+    html += `<div class="nota">Se guardan los últimos 31 días. Toca un día para ver el desglose.</div>`;
+    historial.forEach(dia => { html += htmlFilaJornada(dia); });
+    html += `<button type="button" class="btn rojo ancho" style="margin-top:6px" onclick="if(confirm('¿Borrar todo el historial de jornadas?')){ safeStorage.set('uberCambioHistorialJornadas', '[]'); renderJornadaHistorial(); }">${ico("trash-2")} Borrar historial completo</button>`;
   }
-  html += `<button onclick="cerrarJornadaPantalla()" style="width:100%;padding:14px;border-radius:10px;border:none;background:#334155;color:#fff;font-weight:900;font-size:15px;cursor:pointer;">✖ Volver</button>`;
   cont.innerHTML = html;
 }
 
@@ -235,79 +176,23 @@ function abrirDetalleJornada(fechaStr) {
   const p = fechaStr.split("-");
   const fechaBonita = `${p[2]}/${p[1]}/${p[0]}`;
 
-  const coches = obtenerCochesDelDia(fechaStr);
-  
-  // 👇 GENERAMOS LOS BOTONES DEL COCHE Y CHECKLIST 👇
-  let cochesHtml = "";
-  if (coches.length > 0) {
-    coches.forEach(mat => {
-      // Comprobamos si ya tiene video o incidencias para poner el icono correspondiente
-      let icono = "✏️";
-      try {
-        const checkData = safeStorage.get("uberCambioCheck_" + fechaStr + "_" + mat);
-        if(checkData) {
-          const parsed = JSON.parse(checkData);
-          if(parsed.video) icono = "📹";
-          else if(parsed.checks && (parsed.checks.sucio || parsed.checks.rayones || parsed.checks.golpes || parsed.checks.combustible)) icono = "⚠️";
-        }
-      } catch(e){}
-
-      cochesHtml += `
-        <div style="display:inline-flex; align-items:center; gap:8px; background:#0f172a; border:1px solid #334155; padding:6px 10px; border-radius:8px; margin: 4px;">
-          <span style="font-size:13px; color:#e2e8f0; font-weight:700;">🚗 ${mat}</span>
-          <button onclick="event.stopPropagation(); document.getElementById('modalDetalleJornada').remove(); abrirChecklistCoche('${mat}', '${fechaStr}')" style="background:#334155; color:#38bdf8; border:1px solid #475569; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; gap:4px;">
-            ${icono} Revisar
-          </button>
-        </div>
-      `;
-    });
-  } else {
-    cochesHtml = `<div style="font-size:12px;color:#94a3b8;font-weight:700;padding:6px 10px;">Sin coche asignado</div>`;
-  }
-
-  const m = document.createElement("div");
-  m.id = "modalDetalleJornada";
-  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;";
-  m.innerHTML = `
-    <div style="background:#1e293b;border-radius:16px;padding:20px;max-width:340px;width:100%;border:1px solid #334155;max-height:90vh;overflow-y:auto;">
-      <div style="text-align:center;margin-bottom:16px;">
-        <div style="font-size:24px;margin-bottom:4px;">📅</div>
-        <div style="font-size:16px;font-weight:900;color:#38bdf8;">${fechaBonita}</div>
-        
-        <!-- AQUÍ SE MUESTRAN LOS COCHES Y EL BOTÓN DE CHECKLIST -->
-        <div style="margin-top:8px; display:flex; flex-wrap:wrap; justify-content:center;">
-          ${cochesHtml}
-        </div>
-      </div>
-      
-      <div style="background:#0f172a; border:1px solid #334155; border-radius:12px; padding:14px; text-align:center; margin-bottom:16px;">
-        <div style="font-size:12px; color:#94a3b8; font-weight:800; margin-bottom:4px;">⏱️ JORNADA TOTAL</div>
-        <div style="font-size:28px; color:#fff; font-weight:900;">${formatT(dia.totalJornada)}</div>
-      </div>
-
-      <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px; margin-bottom:16px;">
-        <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #334155;"><span style="color:#4ade80; font-weight:700;">🟢 Libre</span><span style="color:#fff; font-weight:800;">${formatT(dia.sLibre)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #334155;"><span style="color:#f87171; font-weight:700;">🔴 Ocupado</span><span style="color:#fff; font-weight:800;">${formatT(dia.sOcupado)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #334155;"><span style="color:#fbbf24; font-weight:700;">🟠 Incidencia</span><span style="color:#fff; font-weight:800;">${formatT(dia.sIncidencia)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #334155;"><span style="color:#c084fc; font-weight:700;">🟣 Descanso</span><span style="color:#fff; font-weight:800;">${formatT(dia.sDescanso)}</span></div>
-        <div style="display:flex; justify-content:space-between; padding:6px 0;"><span style="color:#94a3b8; font-weight:700;">⚫ Fuera App</span><span style="color:#fff; font-weight:800;">${formatT(dia.sFuera)}</span></div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
-        <div style="background:#0f172a; padding:10px; border-radius:8px; text-align:center;">
-          <div style="font-size:10px; color:#94a3b8; font-weight:700;">EFECTIVO</div>
-          <div style="font-size:16px; color:#fff; font-weight:900;">${typeof moneyText === 'function' ? moneyText(dia.efectivo || 0) : dia.efectivo} <span onclick="event.stopPropagation(); editarEfectivoDia('${fechaStr}')" style="cursor:pointer;font-size:13px">✏️</span></div>
-        </div>
-        <div style="background:#0f172a; padding:10px; border-radius:8px; text-align:center;">
-          <div style="font-size:10px; color:#94a3b8; font-weight:700;">PROPINAS</div>
-          <div style="font-size:16px; color:#fbbf24; font-weight:900;">${typeof moneyText === 'function' ? moneyText(dia.propinas || 0) : dia.propinas}</div>
-        </div>
-      </div>
-
-      <button onclick="document.getElementById('modalDetalleJornada').remove()" style="width:100%;padding:12px;border-radius:10px;border:none;background:#334155;color:#fff;font-weight:900;font-size:14px;cursor:pointer;">Cerrar</button>
-    </div>`;
-  document.body.appendChild(m);
-  m.addEventListener("click", e => { if(e.target === m) m.remove(); });
+  const coches = htmlCochesDia(fechaStr);
+  const fila = (col, n, sg) => `<div class="ln"><span><i class="punto" style="background:${col}"></i>${n}</span><b>${formatT(sg)}</b></div>`;
+  const d = new Date(fechaStr + "T12:00:00");
+  const diaSemana = d.toLocaleDateString("es-ES", { weekday: "long" });
+  uiVentana("modalDetalleJornada", `
+    <h3 style="text-transform:capitalize">${diaSemana} ${fechaBonita}</h3>
+    <div class="sub">${coches || "Sin coche asignado"}</div>
+    <div class="dos-cifras">
+      <div class="verde"><span>EFECTIVO</span><b>${moneyText(dia.efectivo || 0)} <button type="button" class="mini-edit" aria-label="Corregir efectivo" onclick="event.stopPropagation(); editarEfectivoDia('${fechaStr}')">${ico("pencil")}</button></b></div>
+      <div class="ambar"><span>PROPINAS</span><b>${moneyText(dia.propinas || 0)}</b></div>
+    </div>
+    <div class="card centro-c"><span class="lbl">JORNADA TOTAL</span><div class="big" style="font-size:30px">${formatT(dia.totalJornada)}</div>
+      <div class="pie-c">${ico("route")} ${dia.kms || 0} km · ${ico("map-pin")} ${dia.viajes || 0} viajes · <b style="color:var(--info)">${formatT(dia.totalUberOn)}</b> app</div></div>
+    <div class="card" style="padding:4px 16px">
+      ${fila("var(--libre)", "Libre", dia.sLibre)}${fila("var(--ocup)", "Ocupado", dia.sOcupado)}${fila("var(--inci)", "Incidencia", dia.sIncidencia)}${fila("var(--desc)", "Descanso", dia.sDescanso)}${fila("var(--fuera)", "Fuera App", dia.sFuera)}
+    </div>
+    <button type="button" class="btn ancho" onclick="document.getElementById('modalDetalleJornada').remove()">Cerrar</button>`);
 }
 
 async function finalizarJornadaCompleta() {

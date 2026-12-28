@@ -21,8 +21,8 @@ function htmlIdEmpleado(grande){
   const id = String(cargarIdEmpleado() || "").replace(/[^0-9A-Za-z-]/g, "");
   if(!id) return "";
   return grande
-    ? `<div onclick="copiarIdEmpleado('${id}')" title="Mi ID de empleado (toca para copiar)" style="flex-shrink:0;background:#0f172a;border:2px solid #38bdf8;border-radius:10px;padding:6px 10px;text-align:center;cursor:pointer"><div style="font-size:9px;color:#7dd3fc;font-weight:900;letter-spacing:1px">MI ID</div><div style="font-size:18px;font-weight:900;color:#fff;letter-spacing:1px;line-height:1.1">${id}</div></div>`
-    : `<div onclick="copiarIdEmpleado('${id}')" title="Mi ID de empleado" style="flex-shrink:0;height:38px;box-sizing:border-box;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;padding:2px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer"><span style="font-size:8px;color:#7dd3fc;font-weight:900;letter-spacing:0.5px;line-height:1">ID</span><span style="font-size:12px;font-weight:900;color:#fff;line-height:1.2">${id}</span></div>`;
+    ? `<div class="idchip grande" onclick="copiarIdEmpleado('${id}')" title="Mi ID de empleado (toca para copiar)">MI ID<b>${id}</b></div>`
+    : `<div class="idchip" onclick="copiarIdEmpleado('${id}')" title="Mi ID de empleado (toca para copiar)">ID<b>${id}</b></div>`;
 }
 
 function copiarIdEmpleado(id){ try { navigator.clipboard.writeText(id).then(() => mostrarToast("✅ ID copiado: " + id)).catch(() => mostrarToast("🪪 Mi ID: " + id)); } catch(e){ mostrarToast("🪪 Mi ID: " + id); } }
@@ -228,95 +228,39 @@ function checkResetCoche(){
 }
 
 function actualizarBotonCochePrincipal(){
-  let elTexto = null;
-  const allEls = Array.from(document.querySelectorAll('div, span, h1, h2, h3, p'));
-  for (let el of allEls) { if (el.textContent.trim().toUpperCase().includes('CAMBIO EN CAJA') && el.children.length <= 1) { elTexto = el; break; } }
-  let target = null;
-  if (elTexto) {
-    target = elTexto;
-    for (let i = 0; i < 5; i++) {
-      if (!target.parentElement || target.parentElement === document.body) break;
-      target = target.parentElement;
-      const style = window.getComputedStyle(target);
-      if (style.border.includes('rgb(59, 130, 246)') || style.border.includes('3b82f6') || target.className.includes('card')) break;
-    }
-  } else { target = document.querySelector('.container') || document.querySelector('main') || document.querySelector('.content'); }
-  if(!target) return false;
-
+  // La barra de arriba (ID, coche, sonidos, campana) y la franja de estado van en su sitio fijo
   let widget = document.getElementById("widgetCochePrincipal");
-  if(!widget){
-    widget = document.createElement("div"); widget.id = "widgetCochePrincipal";
-    widget.style.cssText = "margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; width: 100%;";
-    target.parentNode.insertBefore(widget, target);
-  }
+  if(!widget) return false;
 
-  // --- COCHE CON ICONOS ---
+  // --- COCHE: matrícula centrada y, a la derecha de la barra, los iconos que tenga ---
   let carHtml = "";
   if(cocheActual){
     const cocheData = pinesLista.find(x => x.mat === cocheActual);
     const cb = cocheData ? cocheData.combustible : false;
     const pb = cocheData ? cocheData.pinturaBarca : false;
     const sp = cocheData ? cocheData.sinPeaje : false;
-    
-    const svgCombustible = !cb ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M3 22V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v18"/><path d="M3 13h10"/><path d="M13 8h2a2 2 0 0 1 2 2v6a2 2 0 0 0 4 0V9l-3-3"/></svg>` : "";
-    const svgBarca = pb ? `<svg viewBox="0 0 20 13" width="14" height="10" style="vertical-align:middle; border-radius:2px; box-shadow:0 0 0 1px rgba(255,255,255,0.35);"><rect width="20" height="13" fill="#004d98"/><rect x="4" width="4" height="13" fill="#a50044"/><rect x="12" width="4" height="13" fill="#a50044"/></svg>` : "";
-    const svgSinPeaje = sp ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M2 20 V10 L6 6 L10 10 V20"/><path d="M14 20 V9"/><path d="M14 9 L22 5"/><path d="M1 20 H23"/></svg>` : "";
-    
-    let iconosHtml = "";
-    if(!cb || pb || sp) {
-      iconosHtml = `<div style="display: flex; gap: 6px; align-items: center; border-left: 1px solid rgba(255,255,255,0.2); padding-left: 8px; margin-left: 2px;">${svgCombustible}${svgBarca}${svgSinPeaje}</div>`;
-    }
-    
-    carHtml = `
-      <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: linear-gradient(135deg, #064e3b, #065f46); border: 1px solid #10b981; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
-        <span style="font-size: 16px;">🚗</span>
-        <span style="font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cocheActual}</span>
-        ${iconosHtml}
-      </div>`;
+    let ics = "";
+    if(!cb) ics += `<span title="Sin gasolina / batería">${ico("fuel-off")}</span>`;
+    if(sp) ics += `<span title="Sin peaje">${ico("ticket-x")}</span>`;
+    if(pb) ics += `<span title="Pintura Barça">${SVG_BARCA}</span>`;
+    carHtml = `<div class="car" onclick="irPestana('coche')" title="Coche"><span class="dot"></span><span class="mat">${cocheActual}</span>${ics ? `<span class="ics">${ics}</span>` : ""}</div>`;
   } else {
-    carHtml = `
-      <div onclick="if(typeof abrirPinesPantalla==='function')abrirPinesPantalla()" style="flex: 1; min-width: 0; background: #1e293b; border: 1px dashed #475569; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
-        <span style="font-size: 16px;">🚗</span>
-        <span style="font-size: 13px; font-weight: 700; color: #94a3b8; white-space: nowrap;">Asignar coche</span>
-      </div>`;
+    carHtml = `<div class="car vacio" onclick="irPestana('coche')">${ico("car")} Asignar coche</div>`;
   }
 
-  // --- MAPA, AUDIO Y CAMPANA ---
-  const btnStyle = "width: 44px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; flex-shrink: 0;";
-  
-  const mapaHtml = `<button onclick="abrirMapaPantalla()" style="${btnStyle} background:#1e293b; border:1px solid #475569; color:#38bdf8;">🗺️</button>`;
-  const audioHtml = `<button onclick="abrirSonidosPantalla()" style="${btnStyle} background:#1e293b; border:1px solid #475569; color:#fbbf24;">🔊</button>`;
-  
+  // --- SONIDOS Y CAMPANA (el mapa está en la barra de abajo) ---
+  const audioHtml = `<button type="button" class="icon" onclick="abrirSonidosPantalla()" aria-label="Sonidos">${ico("volume-2")}</button>`;
   const avisos = obtenerAvisos();
-  let campanaColor = "#475569", campanaBg = "#1e293b";
-  if(avisos.length > 0) {
-    const urgente = avisos.some(a => a.tipo === "urgente");
-    campanaColor = urgente ? "#fca5a5" : "#fed7aa";
-    campanaBg = urgente ? "#7f1d1d" : "#7c2d12";
-  }
+  const urgente = avisos.some(a => a.tipo === "urgente");
   // Si hay festivos por caducar, la campana se agita para que la veas al abrir la app
-  const campanaAgita = avisos.some(a => a.tipo === "urgente");
-  if (campanaAgita && !document.getElementById("estiloCampanaAgita")) {
-    const st = document.createElement("style"); st.id = "estiloCampanaAgita";
-    st.textContent = "@keyframes campanaAgita{0%,50%,100%{transform:rotate(0)}5%,15%,25%,35%{transform:rotate(-14deg)}10%,20%,30%,40%{transform:rotate(14deg)}}@keyframes campanaBrillo{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.7)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}.campana-agita{animation:campanaBrillo 1.6s infinite}.campana-agita .campana-icono{display:inline-block;animation:campanaAgita 2.4s infinite;transform-origin:50% 10%}";
-    document.head.appendChild(st);
-  }
-  const campanaHtml = `<button onclick="abrirModalAvisos()" class="${campanaAgita ? 'campana-agita' : ''}" style="${btnStyle} background:${campanaBg}; border:1px solid ${campanaColor}; color:#fff; position:relative;"><span class="campana-icono">🔔</span>${avisos.length > 0 ? `<span style="position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:2px 5px;border-radius:10px;">${avisos.length}</span>` : ''}</button>`;
+  const campanaAgita = urgente;
+  const claseCampana = "icon" + (avisos.length ? (urgente ? " urgente" : " aviso") : "") + (campanaAgita ? " campana-agita" : "");
+  const campanaHtml = `<button type="button" onclick="abrirModalAvisos()" class="${claseCampana}" aria-label="Avisos">${ico(avisos.length ? "bell-ring" : "bell")}${avisos.length > 0 ? `<span class="num">${avisos.length}</span>` : ''}</button>`;
 
-  // --- ESTADO (ANCHO COMPLETO) ---
+  // --- ESTADO ---
   let estadoHtml = (typeof obtenerBotonEstadoHTML === "function") ? obtenerBotonEstadoHTML() : "";
 
-  // Pintamos todo
-  widget.innerHTML = `
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;">
-      ${htmlIdEmpleado(false)}
-      ${carHtml}
-      ${mapaHtml}
-      ${audioHtml}
-      ${campanaHtml}
-    </div>
-    ${estadoHtml}
-  `;
+  widget.innerHTML = `<div class="top">${htmlIdEmpleado(false)}${carHtml}${audioHtml}${campanaHtml}</div>${estadoHtml}`;
 
   return true;
 }

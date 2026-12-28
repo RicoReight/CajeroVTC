@@ -39,6 +39,16 @@ function obtenerRangosFechas(fechas) {
   });
 }
 
+/** Lista de días cogidos agrupados en tramos (Del 03/08 al 07/08 · 5 días). */
+function htmlRangosDias(fechas) {
+  const rangos = obtenerRangosFechas(fechas);
+  if (!rangos.length) return "";
+  return `<div class="rangos"><div class="lbl">DÍAS COGIDOS</div>` + rangos.map(r => `<div class="ln"><span>${r.texto}</span><b>${r.dias} ${r.dias===1?'día':'días'}</b></div>`).join("") + `</div>`;
+}
+function htmlIpModoWeb(ip) {
+  return `<div class="nota" style="margin:0 0 4px">Abre esta dirección en el navegador de tu PC:</div><div class="ip">http://${ip}:8080</div><div class="nota" style="margin:4px 0 0">Wi-Fi obligatorio.</div>`;
+}
+
 function renderDiasTrabajo(){
   const cont = document.getElementById("diasContenido");
   if(!cont) return;
@@ -84,98 +94,43 @@ function renderDiasTrabajo(){
   let html = "";
 
   // 1. BOTÓN MODO WEB (Oculto en PC por CSS)
-  const btnTexto = modoWebActivo ? "🔴 DETENER MODO WEB" : "🌐 ACTIVAR MODO WEB (PC)";
-  const btnBg = modoWebActivo ? "#7f1d1d" : "#0891b2";
-  const ipDisplay = modoWebActivo ? "block" : "none";
   let ipHtml = "";
   if (modoWebActivo && servidorWeb) {
     let ipStr = "IP_DEL_MOVIL";
     if (servidorWeb.urls && servidorWeb.urls.length > 0) ipStr = servidorWeb.urls[0].split(':')[1].replace('//', '');
     else if (servidorWeb.url) ipStr = servidorWeb.url.split(':')[1].replace('//', '');
-    ipHtml = `<div style="font-size:13px; color:#fff; margin-bottom:8px;">Abre esta dirección en el navegador de tu PC:</div><div style="font-size:22px; font-weight:900; color:#4ade80; letter-spacing:1px;">http://${ipStr}:8080</div>`;
+    ipHtml = htmlIpModoWeb(ipStr);
   }
 
-  html += `
-    <div class="dias-modo-web" style="text-align:center; margin-bottom: 14px;">
-      <div style="font-size:12px; color:#38bdf8; font-weight:900; margin-bottom:10px;">💻 GESTIÓN DESDE EL PC O TABLET</div>
-      <button type="button" id="btnModoWeb" onclick="toggleModoWeb()" style="width:100%; background:${btnBg}; color:#fff; border:none; border-radius:10px; padding:12px; font-weight:800; font-size:14px; cursor:pointer;">
-        ${btnTexto}
-      </button>
-      <div id="ipWebDisplay" style="display:${ipDisplay}; margin-top:14px; padding:12px; background:#0f172a; border:1px dashed #4ade80; border-radius:10px; line-height:1.5;">
-        ${ipHtml}
-      </div>
-    </div>
-  `;
-
   // 2. AÑOS
-  html += `<div class="pc-anios" style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">`;
+  html += `<div class="pc-anios seg">`;
   anios.forEach(a => {
-    const act = a === diasAnioVista;
     const tienePend = aniosConPendientes.includes(a) && a < anioActual;
-    html += `<button type="button" onclick="cambiarAnioVista(${a})"
-      style="flex:1;min-width:70px;padding:10px;border-radius:10px;border:2px solid ${act?'#3b82f6':'#334155'};
-             background:${act?'#1e40af':'#0f172a'};color:${act?'#fff':'#94a3b8'};
-             font-weight:800;cursor:pointer;font-size:14px;position:relative">
-      ${a}${tienePend ? '<span style="position:absolute;top:2px;right:6px;font-size:10px;color:#fbbf24">⚠</span>' : ''}
-    </button>`;
+    html += `<button type="button" class="${a === diasAnioVista ? "on" : ""}" onclick="cambiarAnioVista(${a})">${a}${tienePend ? ' <span class="wr">•</span>' : ''}</button>`;
   });
   html += `</div>`;
 
   // 3. ESTADÍSTICAS
-  html += `
-    <div class="pc-stats" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px">
-        <div style="font-size:10px;color:#f97316;font-weight:900">💼 TRABAJADOS</div>
-        <div style="font-size:22px;font-weight:900;color:#f97316;margin-top:4px">${acumuladosTrab}</div>
-      </div>
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px">
-        <div style="font-size:10px;color:#22d3ee;font-weight:900">🏖️ LIBRANZA</div>
-        <div style="font-size:22px;font-weight:900;color:#22d3ee;margin-top:4px">${acumuladosLibre}</div>
-      </div>
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px">
-        <div style="font-size:10px;color:#fbbf24;font-weight:900">🟡 CADUCAN</div>
-        <div style="font-size:22px;font-weight:900;color:#fbbf24;margin-top:4px">${porCaducar}</div>
-      </div>
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px">
-        <div style="font-size:10px;color:#ec4899;font-weight:900">🟣 SOLICITADOS</div>
-        <div style="font-size:22px;font-weight:900;color:#ec4899;margin-top:4px">${solicitados}</div>
-      </div>
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px">
-        <div style="font-size:10px;color:#4ade80;font-weight:900">🟢 APROBADOS</div>
-        <div style="font-size:22px;font-weight:900;color:#4ade80;margin-top:4px">${aprobados}</div>
-      </div>
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px">
-        <div style="font-size:10px;color:#94a3b8;font-weight:900">⚪ COMPLETADOS</div>
-        <div style="font-size:22px;font-weight:900;color:#94a3b8;margin-top:4px">${completados}</div>
-      </div>
-    </div>
-  `;
+  const stat = (n, t, col) => `<div class="cstat" style="--c:${col}"><b>${n}</b><span>${t}</span></div>`;
+  html += `<div class="pc-stats cstats">
+    ${stat(acumuladosTrab, "Trabajados", "#fb923c")}${stat(acumuladosLibre, "Libranza", "#22d3ee")}${stat(porCaducar, "Caducan", "#fbbf24")}
+    ${stat(solicitados, "Solicitados", "#ec4899")}${stat(aprobados, "Aprobados", "#4ade80")}${stat(completados, "Completados", "#94a3b8")}
+  </div>`;
 
   // 4. CALENDARIO
   const nombresMes = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  const ley = (col, t) => `<span><i style="background:${col}"></i>${t}</span>`;
   html += `
-    <div class="pc-calendario" style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <button type="button" onclick="cambiarMesVista(-1)" style="background:#334155;color:#fff;border:none;width:36px;height:36px;border-radius:10px;font-size:18px;font-weight:900;cursor:pointer">◀</button>
-        <div style="font-size:16px;font-weight:900;color:#38bdf8">${nombresMes[diasMesVista]} (${diasMesVista+1}) ${diasAnioVista}</div>
-        <button type="button" onclick="cambiarMesVista(1)" style="background:#334155;color:#fff;border:none;width:36px;height:36px;border-radius:10px;font-size:18px;font-weight:900;cursor:pointer">▶</button>
+    <div class="pc-calendario card">
+      <div class="cal-cab">
+        <button type="button" class="icon" onclick="cambiarMesVista(-1)" aria-label="Mes anterior">${ico("chevron-left")}</button>
+        <b>${nombresMes[diasMesVista]} ${diasAnioVista}</b>
+        <button type="button" class="icon" onclick="cambiarMesVista(1)" aria-label="Mes siguiente">${ico("chevron-right")}</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px">
-        ${["L","M","X","J","V","S","D"].map(d => `<div style="text-align:center;font-size:11px;color:#64748b;font-weight:900">${d}</div>`).join("")}
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">
-        ${renderCalendarioMes()}
-      </div>
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #334155;font-size:11px;color:#94a3b8;">
-        <div style="font-size:10px;color:#64748b;font-weight:900;letter-spacing:0.5px;margin-bottom:6px">📅 LEYENDA</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;">
-          <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;border-radius:4px;background:rgba(56,189,248,0.7);border:2px solid #38bdf8"></div>Acumulado</div>
-          <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;border-radius:4px;background:rgba(251,191,36,0.7);border:2px solid #fbbf24"></div>Por caducar</div>
-          <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;border-radius:4px;background:rgba(239,68,68,0.7);border:2px solid #ef4444"></div>Caducado</div>
-          <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;border-radius:4px;background:rgba(236,72,153,0.7);border:2px solid #ec4899"></div>Solicitado</div>
-          <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;border-radius:4px;background:rgba(74,222,128,0.7);border:2px solid #4ade80"></div>Aprobado</div>
-          <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;border-radius:4px;background:rgba(148,163,184,0.7);border:2px solid #94a3b8"></div>Completado</div>
-        </div>
+      <div class="cal-sem">${["L","M","X","J","V","S","D"].map(d => `<span>${d}</span>`).join("")}</div>
+      <div class="cal-g">${renderCalendarioMes()}</div>
+      <div class="cal-ley">
+        ${ley("#38bdf8","Acumulado")}${ley("#fbbf24","Por caducar")}${ley("#ef4444","Caducado")}${ley("#ec4899","Solicitado")}${ley("#4ade80","Aprobado")}${ley("#94a3b8","Completado")}${ley("#22d3ee","Vacaciones")}${ley("#a78bfa","Personal")}${ley("#fb923c","Empresa")}
       </div>
     </div>
   `;
@@ -195,133 +150,64 @@ function renderDiasTrabajo(){
     const pendientesPrev = (!vrPrev.caducado && vrPrev.asignadas > 0) ? Math.max(0, vrPrev.restantes) : 0;
     let htmlArrastreVac = "";
     if(pendientesPrev > 0){
-      htmlArrastreVac += `<div style="margin-top:10px;background:#422006;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:12px;color:#fde68a;font-weight:700">📦 Te quedan <b>${pendientesPrev}</b> día${pendientesPrev!==1?"s":""} de ${diasAnioVista-1} · caducan el ${fmtPlazo(vrPrev.plazo)}</div>`;
+      htmlArrastreVac += `<div class="alert w" style="margin:10px 0 0">${ico("archive")}<div>Te quedan <b>${pendientesPrev}</b> día${pendientesPrev!==1?"s":""} de ${diasAnioVista-1} · caducan el ${fmtPlazo(vrPrev.plazo)}</div></div>`;
     }
     if(vr.deAnterior > 0){
-      htmlArrastreVac += `<div style="margin-top:6px;font-size:11px;color:#94a3b8">↪️ ${vr.deAnterior} día${vr.deAnterior!==1?"s":""} de ene-feb se descuentan de ${diasAnioVista-1}</div>`;
+      htmlArrastreVac += `<div class="nota-c">${vr.deAnterior} día${vr.deAnterior!==1?"s":""} de ene-feb se descuentan de ${diasAnioVista-1}</div>`;
     }
     if(vr.delSiguiente > 0){
-      htmlArrastreVac += `<div style="margin-top:6px;font-size:11px;color:#94a3b8">↪️ Incluye ${vr.delSiguiente} día${vr.delSiguiente!==1?"s":""} cogido${vr.delSiguiente!==1?"s":""} en ene-feb de ${diasAnioVista+1}</div>`;
+      htmlArrastreVac += `<div class="nota-c">Incluye ${vr.delSiguiente} día${vr.delSiguiente!==1?"s":""} cogido${vr.delSiguiente!==1?"s":""} en ene-feb de ${diasAnioVista+1}</div>`;
     }
     if(asignadas > 0 && restantes > 0){
-      htmlArrastreVac += `<div style="margin-top:6px;font-size:11px;color:${caducadas?"#f87171":"#94a3b8"}">${caducadas ? "❌ Caducaron el" : "⏳ Se pueden coger hasta el"} ${fmtPlazo(vr.plazo)}</div>`;
-    }
-    
-    const fechasVac = vacacionesAnio.filter(d => !d.noCuenta).map(d => d.fecha);
-    const rangosVac = obtenerRangosFechas(fechasVac);
-    let htmlFechasVac = "";
-    if (rangosVac.length > 0) {
-      htmlFechasVac = `<div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #164e63; display:flex; flex-direction:column; gap:6px;">`;
-      htmlFechasVac += `<div style="font-size:10px; color:#22d3ee; font-weight:800; letter-spacing:0.5px;">📅 DÍAS COGIDOS</div>`;
-      rangosVac.forEach(r => {
-        htmlFechasVac += `<div style="display:flex; justify-content:space-between; background:#0f172a; padding:6px 8px; border-radius:6px;">
-          <span style="font-size:12px; color:#fff; font-weight:700;">${r.texto}</span>
-          <span style="font-size:12px; color:#22d3ee; font-weight:900;">${r.dias} ${r.dias===1?'día':'días'}</span>
-        </div>`;
-      });
-      htmlFechasVac += `</div>`;
+      htmlArrastreVac += `<div class="nota-c ${caducadas?"mal":""}">${caducadas ? "Caducaron el" : "Se pueden coger hasta el"} ${fmtPlazo(vr.plazo)}</div>`;
     }
 
+    const fechasVac = vacacionesAnio.filter(d => !d.noCuenta).map(d => d.fecha);
     const sinDias = (restantes === 0 || asignadas === 0) && pendientesPrev === 0;
-    const btnDisabled = sinDias ? "opacity:0.5; pointer-events:none;" : "";
-    const btnDisAttr = sinDias ? "disabled" : "";
 
     html += `
-      <div class="pc-vacaciones" style="background:#1e293b;border:1px solid #164e63;border-radius:12px;padding:14px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-          <div style="font-size:11px;color:#22d3ee;font-weight:900;letter-spacing:1px">🏖️ VACACIONES ${diasAnioVista}</div>
-          <div style="display:flex;gap:6px">
-            <button type="button" onclick="abrirModalDiasAsignados()"
-              style="background:#0f172a;color:#22d3ee;border:1px solid #0891b2;border-radius:6px;padding:4px 8px;font-weight:800;font-size:11px;cursor:pointer">
-              ✏️ Asignados: ${asignadas}
-            </button>
-            <button type="button" onclick="abrirModalVacaciones()" style="background:#0f172a;color:#22d3ee;border:1px solid #0891b2;border-radius:6px;padding:4px 8px;font-weight:800;font-size:11px;cursor:pointer; ${btnDisabled}" ${btnDisAttr}>+ Añadir</button>
-          </div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-          <div>
-            <div style="font-size:11px;color:#94a3b8;font-weight:700">USADAS</div>
-            <div style="font-size:26px;font-weight:900;color:${color};line-height:1.1">${usadas}<span style="font-size:16px;color:#64748b">/${asignadas || "—"}</span></div>
-          </div>
-          <div style="text-align:right">
-            <div style="font-size:11px;color:#94a3b8;font-weight:700">${pasadas ? "TE PASASTE" : (caducadas ? "CADUCADAS" : "TE QUEDAN")}</div>
-            <div style="font-size:22px;font-weight:900;color:${pasadas || caducadas ? "#f87171" : "#4ade80"};line-height:1.1">
-              ${pasadas ? "−" + (usadas - asignadas) : restantes}
-            </div>
-          </div>
+      <div class="pc-vacaciones card dcard" style="--c:#22d3ee">
+        <div class="dc-cab"><span class="lbl">${ico("tree-palm")} VACACIONES ${diasAnioVista}</span>
+          <span class="dc-acc"><button type="button" class="btn-mini gris" onclick="abrirModalDiasAsignados()">${ico("pencil")} ${asignadas}</button>
+          <button type="button" class="btn-mini" onclick="abrirModalVacaciones()" ${sinDias ? "disabled" : ""}>${ico("plus")} Añadir</button></span></div>
+        <div class="dc-num">
+          <div><span>USADAS</span><b style="color:${color}">${usadas}<small>/${asignadas || "—"}</small></b></div>
+          <div class="der"><span>${pasadas ? "TE PASASTE" : (caducadas ? "CADUCADAS" : "TE QUEDAN")}</span><b style="color:${pasadas || caducadas ? "var(--bad)" : "var(--money)"}">${pasadas ? "−" + (usadas - asignadas) : restantes}</b></div>
         </div>
         ${htmlArrastreVac}
-        ${htmlFechasVac}
+        ${htmlRangosDias(fechasVac)}
       </div>
     `;
   }
 
   // 6. DÍAS PERSONALES
-  {
-    const fechasPer = personalesAnio.map(d => d.fecha);
-    const rangosPer = obtenerRangosFechas(fechasPer);
-    let htmlFechasPer = "";
-    if (rangosPer.length > 0) {
-      htmlFechasPer = `<div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #334155; display:flex; flex-direction:column; gap:6px;">`;
-      htmlFechasPer += `<div style="font-size:10px; color:#a78bfa; font-weight:800; letter-spacing:0.5px;">📅 DÍAS COGIDOS</div>`;
-      rangosPer.forEach(r => {
-        htmlFechasPer += `<div style="display:flex; justify-content:space-between; background:#0f172a; padding:6px 8px; border-radius:6px;">
-          <span style="font-size:12px; color:#fff; font-weight:700;">${r.texto}</span>
-          <span style="font-size:12px; color:#a78bfa; font-weight:900;">${r.dias} ${r.dias===1?'día':'días'}</span>
-        </div>`;
-      });
-      htmlFechasPer += `</div>`;
-    }
-
-    const btnDisabledPer = (personalesRestantes === 0) ? "opacity:0.5; pointer-events:none;" : "";
-    const btnDisAttrPer = (personalesRestantes === 0) ? "disabled" : "";
-
-    html += `
-      <div class="pc-personales" style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-          <div style="font-size:11px;color:#a78bfa;font-weight:900;letter-spacing:1px">👤 DÍAS PERSONALES ${diasAnioVista}</div>
-          <button type="button" onclick="abrirModalDiaPersonal()" style="background:#0f172a;color:#a78bfa;border:1px solid #7c3aed;border-radius:6px;padding:4px 8px;font-weight:800;font-size:11px;cursor:pointer; ${btnDisabledPer}" ${btnDisAttrPer}>+ Añadir</button>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-          <div>
-            <div style="font-size:11px;color:#94a3b8;font-weight:700">USADOS</div>
-            <div style="font-size:26px;font-weight:900;color:#a78bfa;line-height:1.1">${personalesAnio.length}<span style="font-size:16px;color:#64748b">/2</span></div>
-          </div>
-          <div style="text-align:right">
-            <div style="font-size:11px;color:#94a3b8;font-weight:700">TE QUEDAN</div>
-            <div style="font-size:22px;font-weight:900;color:#a78bfa;line-height:1.1">${personalesRestantes}</div>
-          </div>
-        </div>
-        ${htmlFechasPer}
+  html += `
+    <div class="pc-personales card dcard" style="--c:#a78bfa">
+      <div class="dc-cab"><span class="lbl">${ico("user")} DÍAS PERSONALES ${diasAnioVista}</span>
+        <button type="button" class="btn-mini" onclick="abrirModalDiaPersonal()" ${personalesRestantes === 0 ? "disabled" : ""}>${ico("plus")} Añadir</button></div>
+      <div class="dc-num">
+        <div><span>USADOS</span><b style="color:#a78bfa">${personalesAnio.length}<small>/2</small></b></div>
+        <div class="der"><span>TE QUEDAN</span><b style="color:#a78bfa">${personalesRestantes}</b></div>
       </div>
-    `;
-  }
+      ${htmlRangosDias(personalesAnio.map(d => d.fecha))}
+    </div>
+  `;
 
   // 6b. DÍAS NO TRABAJADOS POR LA EMPRESA
   {
     const empresaAnio = diasPersonales.filter(d => d.tipo === "empresa" && parseInt(d.fecha.slice(0,4)) === diasAnioVista);
     if(empresaAnio.length > 0){
-      html += `<div style="background:#1e293b;border:1px solid #9a3412;border-radius:12px;padding:14px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div style="font-size:11px;color:#fb923c;font-weight:900;letter-spacing:1px">🏢 NO TRABAJADOS POR LA EMPRESA ${diasAnioVista}</div>
-          <div style="font-size:16px;font-weight:900;color:#fb923c">${empresaAnio.length}</div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
-          ${empresaAnio.map(d => `<div onclick="abrirDiaEmpresa('${d.fecha}')" style="display:flex;justify-content:space-between;gap:10px;background:#0f172a;padding:8px;border-radius:6px;cursor:pointer">
-            <span style="font-size:12px;color:#fff;font-weight:700;white-space:nowrap">${formatearFechaBonita(d.fecha)}</span>
-            <span style="font-size:12px;color:#fdba74;text-align:right">${d.foto ? "📷 " : ""}${escapeHtmlEmpresa(d.nota || "Motivos de la empresa")}</span>
-          </div>`).join("")}
-        </div>
+      html += `<div class="card dcard" style="--c:#fb923c">
+        <div class="dc-cab"><span class="lbl">${ico("briefcase")} NO TRABAJADOS POR LA EMPRESA ${diasAnioVista}</span><b style="color:#fb923c;font-size:18px">${empresaAnio.length}</b></div>
+        ${empresaAnio.map(d => `<div class="ln" style="cursor:pointer" onclick="abrirDiaEmpresa('${d.fecha}')"><b style="font-size:13px;white-space:nowrap">${formatearFechaBonita(d.fecha)}</b><span style="text-align:right;color:#fdba74">${d.foto ? ico("camera") + " " : ""}${escapeHtmlEmpresa(d.nota || "Motivos de la empresa")}</span></div>`).join("")}
       </div>`;
     }
   }
 
   // 7. FESTIVOS
-  html += `<div class="pc-festivos" style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:14px">`;
-  html += `<div style="font-size:12px;color:#94a3b8;font-weight:900;letter-spacing:1px;margin-bottom:10px">📅 FESTIVOS ${diasAnioVista}</div>`;
-
+  html += `<div class="pc-festivos card"><div class="dc-cab"><span class="lbl">${ico("party-popper")} FESTIVOS ${diasAnioVista}</span></div>`;
   if(festivosAnio.length === 0){
-    html += `<div style="text-align:center;color:#64748b;font-size:13px;padding:14px">No hay festivos este año.</div>`;
+    html += `<div class="vacio">No hay festivos este año.</div>`;
   } else {
     html += `<div class="pc-festivos-list">`;
     festivosAnio.forEach(f => {
@@ -329,37 +215,22 @@ function renderDiasTrabajo(){
       const est = estadoFestivo(f);
       const col = estaEnVacaciones ? "#22d3ee" : colorEstadoFestivo(est);
       const dl = diasHastaCaducar(f);
-      let txtDias = "";
-      let txtDisfrute = "";
-
-      if(est === "porCaducar") txtDias = `<span style="color:#fbbf24;font-weight:900;font-size:11px">${dl}d</span>`;
-      else if(est === "caducado") txtDias = `<span style="color:#ef4444;font-weight:900;font-size:11px">caducado</span>`;
-      else if(est === "acumulado") txtDias = `<span style="color:#64748b;font-weight:700;font-size:11px">${dl}d</span>`;
-
+      let txtDias = "", txtDisfrute = "";
+      if(est === "porCaducar") txtDias = `<small class="wr">${dl} d</small>`;
+      else if(est === "caducado") txtDias = `<small class="mal">caducado</small>`;
+      else if(est === "acumulado") txtDias = `<small>${dl} d</small>`;
       if(f.solicitado && f.fechaDisfrute && !f.sacrificado){
         const disfrutado = f.fechaDisfrute < hoyStr;
-        const icono = disfrutado ? '✓' : (f.aprobado ? '✅' : '⏳');
-        const colorTxt = disfrutado ? '#64748b' : (f.aprobado ? '#4ade80' : '#ec4899');
-        txtDisfrute = `<div style="font-size:10px;color:${colorTxt};margin-top:2px">${icono} Disfrute: ${formatearFechaBonita(f.fechaDisfrute)}</div>`;
+        const colorTxt = disfrutado ? 'var(--tx3)' : (f.aprobado ? '#4ade80' : '#ec4899');
+        txtDisfrute = `<div class="fe-dis" style="color:${colorTxt}">${ico(disfrutado ? "check" : (f.aprobado ? "circle-check" : "hourglass"))} Disfrute: ${formatearFechaBonita(f.fechaDisfrute)}</div>`;
       }
-      if(f.sacrificado){
-        txtDisfrute = `<div style="font-size:10px;color:#fde68a;margin-top:2px">🔥 Sacrificado</div>`;
-      }
-
+      if(f.sacrificado) txtDisfrute = `<div class="fe-dis" style="color:#fde68a">${ico("flame")} Sacrificado</div>`;
       html += `
-        <div onclick="abrirModalFestivo('${f.fecha}')" style="display:flex;align-items:center;gap:10px;padding:10px;background:#0f172a;border-radius:10px;border:1px solid #1e293b;cursor:pointer">
-          <div style="width:12px;height:12px;border-radius:50%;background:${col};flex-shrink:0"></div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:13px;color:#fff;font-weight:700">${formatearFechaBonita(f.fecha)}</div>
-            <div style="font-size:11px;color:#94a3b8;margin-top:2px">${f.nombre}</div>
-            ${txtDisfrute}
-          </div>
-          <div style="text-align:right;flex-shrink:0">
-            <div style="font-size:10px;color:${col};font-weight:800;text-transform:uppercase">${estaEnVacaciones ? "🏖️ VACACIONES" : nombreEstado(est)}</div>
-            ${txtDias}
-          </div>
-        </div>
-      `;
+        <div class="fe" onclick="abrirModalFestivo('${f.fecha}')">
+          <i style="background:${col}"></i>
+          <div class="fe-t"><b>${formatearFechaBonita(f.fecha)}</b><small>${f.nombre}</small>${txtDisfrute}</div>
+          <div class="fe-e"><span style="color:${col}">${estaEnVacaciones ? "VACACIONES" : nombreEstado(est)}</span>${txtDias}</div>
+        </div>`;
     });
     html += `</div>`;
   }
@@ -367,10 +238,15 @@ function renderDiasTrabajo(){
 
   // 8. BOTONES INFERIORES
   html += `
-    <div class="pc-botones" style="display:flex;gap:8px;margin-bottom:14px">
-      <button type="button" onclick="importarICS()" style="flex:1;background:#0e7490;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer">📥 Importar .ics</button>
-      <button type="button" onclick="abrirModalFestivoNuevo()" style="flex:1;background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer">+ Añadir festivo</button>
+    <div class="pc-botones jacc">
+      <button type="button" class="btn" onclick="abrirModalFestivoNuevo()">${ico("plus")} Añadir festivo</button>
+      <button type="button" class="btn" onclick="importarICS()">${ico("download")} Importar .ics</button>
     </div>
+    <div class="dias-modo-web card fila-ajuste" style="margin-top:6px">
+      <div><b>${ico("smartphone")} Gestionar desde el PC</b><small>Abre el calendario en el navegador del ordenador (mismo Wi-Fi)</small></div>
+      <button type="button" id="btnModoWeb" class="btn-mini${modoWebActivo ? " rojo-b" : ""}" onclick="toggleModoWeb()">${modoWebActivo ? "Detener" : "Activar"}</button>
+    </div>
+    <div id="ipWebDisplay" class="card ip-web" style="display:${modoWebActivo ? "block" : "none"}">${ipHtml}</div>
   `;
 
   html += `<input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none" onchange="onICSSeleccionado(event)">`;
@@ -390,7 +266,7 @@ function renderCalendarioMes(){
   };
 
   let html = "";
-  for(let i = 0; i < diaSemanaInicio; i++) html += `<div style="aspect-ratio:1"></div>`;
+  for(let i = 0; i < diaSemanaInicio; i++) html += `<div class="cd vacia"></div>`;
 
   for(let d = 1; d <= totalDias; d++){
     const fechaStr = `${diasAnioVista}-${String(diasMesVista+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
@@ -416,30 +292,11 @@ function renderCalendarioMes(){
     const hoy = new Date();
     const esHoy = (hoy.getFullYear() === diasAnioVista && hoy.getMonth() === diasMesVista && hoy.getDate() === d);
 
-    let bg, border, colorNum, shadow, fontWeight;
-    const esDiaLibre = esDiaNoTrabajado(fechaStr); // 👈 Comprobamos si es Lunes o Domingo
-
-    if(colorEstado){
-      bg = hexToRgba(colorEstado, 0.70);
-      border = colorEstado;
-      colorNum = "#fff";
-      fontWeight = "900";
-      shadow = "inset 0 0 0 1px rgba(0,0,0,0.2)";
-    } else if(esDiaLibre) {
-      // 👇 COLOR SUAVE PARA TUS DÍAS DE LIBRANZA 👇
-      bg = "#1e293b";          // Fondo un poco más claro
-      border = "#475569";      // Borde gris
-      colorNum = "#94a3b8";    // Número más suave
-      fontWeight = "800";
-      shadow = "none";
-    } else {
-      bg = "#0f172a"; border = "#334155"; colorNum = "#cbd5e1"; fontWeight = "600"; shadow = "none";
-    }
-
-    if(esHoy){
-      if(!colorEstado){ bg = "#1e3a8a"; border = "#3b82f6"; colorNum = "#fff"; }
-      shadow = "0 0 0 3px rgba(59,130,246,0.7), inset 0 0 0 1px rgba(0,0,0,0.2)";
-    }
+    const esDiaLibre = esDiaNoTrabajado(fechaStr); // Lunes / domingo (días que no trabajas)
+    let clase = "cd";
+    if (colorEstado) clase += " marca"; else if (esDiaLibre) clase += " libre";
+    if (esHoy) clase += " hoy";
+    if (diaPersonal && diaPersonal.tipo === "empresa") clase += " tachado";
 
     let click = "";
     if(festivoOriginal){
@@ -459,12 +316,7 @@ function renderCalendarioMes(){
       click = `onclick="abrirDiaEmpresa('${fechaStr}')"`;
     }
 
-    html += `
-      <div ${click} style="aspect-ratio:1;background:${bg};border:2px solid ${border};border-radius:8px;box-shadow:${shadow};display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;position:relative;cursor:${colorEstado?'pointer':'default'};transition:transform 0.1s, background 0.15s;">
-        <div style="font-size:13px;color:${colorNum};font-weight:${fontWeight};line-height:1;${(diaPersonal && diaPersonal.tipo === "empresa") ? "text-decoration:line-through;text-decoration-thickness:2px;" : ""}">${d}</div>
-        ${etiqueta ? `<div style="font-size:7px;color:${colorEstado};font-weight:900;letter-spacing:0.3px;margin-top:2px;line-height:1;">${etiqueta}</div>` : ""}
-      </div>
-    `;
+    html += `<div ${click} class="${clase}"${colorEstado ? ` style="--c:${colorEstado};--cf:${hexToRgba(colorEstado, 0.7)}"` : ""}><b>${d}</b>${etiqueta ? `<small>${etiqueta}</small>` : ""}</div>`;
   }
   return html;
 }
@@ -505,7 +357,7 @@ async function toggleModoWeb() {
     if (listenerHandle) { try { await listenerHandle.remove(); } catch(e){} listenerHandle = null; }
     if (servidorWeb) { try { await servidorWeb.stop(); } catch(e){} servidorWeb = null; }
     modoWebActivo = false;
-    if(btn) { btn.innerHTML = "🌐 ACTIVAR MODO WEB (PC)"; btn.style.background = "#0891b2"; }
+    if(btn) { btn.textContent = "Activar"; btn.classList.remove("rojo-b"); }
     if(display) display.style.display = "none";
     mostrarToast("Modo Web desactivado");
     return;
@@ -620,14 +472,10 @@ async function toggleModoWeb() {
         ip = servidorWeb.url.split(':')[1].replace('//', '');
     }
     
-    if(btn) { btn.innerHTML = "🔴 DETENER MODO WEB"; btn.style.background = "#7f1d1d"; }
+    if(btn) { btn.textContent = "Detener"; btn.classList.add("rojo-b"); }
     if(display) {
       display.style.display = "block";
-      display.innerHTML = `
-        <div style="font-size:13px; color:#fff; margin-bottom:8px;">Abre esta dirección en el navegador de tu PC:</div>
-        <div style="font-size:22px; font-weight:900; color:#4ade80; letter-spacing:1px;">http://${ip}:8080</div>
-        <div style="font-size:11px; color:#94a3b8; margin-top:8px;">Wi-Fi obligatorio.</div>
-      `;
+      display.innerHTML = htmlIpModoWeb(ip);
     }
     mostrarToast("🌐 Servidor Web activo en puerto 8080");
   } catch(e) {

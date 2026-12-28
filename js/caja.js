@@ -39,7 +39,7 @@ function actualizarTextoMargen(){
   const topeEjemplo = 20;
   const bajada = Math.max(1, Math.floor(topeEjemplo * (n / 100)));
   
-  txtE.innerHTML = `Si pones <b>${n}%</b>, y tu tope es <b>${topeEjemplo}</b>, la app te pedirá bajar a <b>${bajada}</b>.`;
+  txtE.innerHTML = `Si pones <b>${n}%</b> y tu tope es <b>${topeEjemplo}</b>, te pedirá bajar a <b>${bajada}</b>.`;
 }
 
 /* ==================== INVENTARIO (LISTA DE CAJA) ==================== */
@@ -48,51 +48,41 @@ function renderStockList(){
   if(!box) return;
   box.innerHTML="";
   stockInputs=[];
-  
+
   const tipEl=document.getElementById("totalTipDisplay");
-  if(tipEl) tipEl.textContent="💶 Propinas: "+moneyText(totalTips);
-  
+  if(tipEl) tipEl.innerHTML="<span>"+ico("hand-coins")+" Propinas</span><b>"+moneyText(totalTips)+"</b>";
+
+  // Una fila por pieza: dibujo, nombre, cuánto suma y la cantidad (con + / − en modo edición)
   denominations.forEach((d,i)=>{
+    if(i===0 || i===5){ const sec=document.createElement("div"); sec.className="section"; sec.style.marginTop=i?"12px":"8px"; sec.textContent=i?"MONEDAS":"BILLETES"; box.appendChild(sec); }
     const row=document.createElement("div");
-    row.className="stock-item";
-    const t=document.createElement("span");
-    t.textContent=d.n;
-    t.style.fontWeight="700";
+    row.className="stp";
+    row.innerHTML=uiPieza(d)+'<div class="nm">'+d.n+'<small>'+moneyText(stock[i]*d.c)+'</small></div>';
     const ctrl=document.createElement("div");
-    ctrl.className="stock-ctrl";
-    
+    ctrl.className="ctr";
     if(modoEdicion){
       const bm=document.createElement("button");
-      bm.textContent="-";
+      bm.type="button"; bm.textContent="−";
       bm.onclick=()=>updateStockVal(i,stock[i]-1);
       const inp=document.createElement("input");
-      inp.type="number";
-      inp.min="0";
+      inp.type="number"; inp.min="0"; inp.className="ctr-in";
       inp.value=stock[i];
       inp.onchange=(e)=>updateStockVal(i,parseInt(e.target.value)||0);
       const bp=document.createElement("button");
-      bp.textContent="+";
+      bp.type="button"; bp.textContent="+";
       bp.onclick=()=>updateStockVal(i,stock[i]+1);
-      ctrl.appendChild(bm);
-      ctrl.appendChild(inp);
-      ctrl.appendChild(bp);
+      ctrl.appendChild(bm); ctrl.appendChild(inp); ctrl.appendChild(bp);
       stockInputs[i]=inp;
     } else {
       const span=document.createElement("span");
+      span.className="cant";
       span.textContent=stock[i];
-      span.style.fontSize="18px";
-      span.style.fontWeight="900";
-      span.style.color="#38bdf8";
-      span.style.padding="0 10px";
-      span.style.minWidth="40px";
-      span.style.textAlign="right";
       ctrl.appendChild(span);
     }
-    row.appendChild(t);
     row.appendChild(ctrl);
     box.appendChild(row);
   });
-  
+
   renderAvisoHucha();
   renderRecomendaciones();
   actualizarBotonModoEdicion();
@@ -118,15 +108,8 @@ function toggleModoEdicion(){
 function actualizarBotonModoEdicion(){
   const btn=document.getElementById("toggleEdicionBtn");
   if(!btn) return;
-  if(modoEdicion){
-    btn.textContent="ON";
-    btn.style.background="#7c3aed";
-    btn.style.color="#fff";
-  } else {
-    btn.textContent="OFF";
-    btn.style.background="#334155";
-    btn.style.color="#94a3b8";
-  }
+  btn.textContent=modoEdicion?"ON":"OFF";
+  btn.classList.toggle("on", !!modoEdicion);
 }
 
 /* ==================== AVISO HUCHA (MONEDAS SOBRANTES) ==================== */
@@ -156,18 +139,13 @@ function renderAvisoHucha(){
 
   const div = document.createElement("div");
   div.id = "avisoHuchaBox";
-  div.style.cssText = "margin-top:12px;padding:12px;background:#2e1065;border:2px solid #7c3aed;border-radius:10px";
-  let html = `<div style="font-size:12px;color:#c4b5fd;font-weight:900;letter-spacing:0.5px;margin-bottom:6px">🐷 MONEDAS SOBRANTES</div>`;
-  html += `<div style="font-size:12px;color:#e9d5ff;line-height:1.4;margin-bottom:8px">Has superado el límite. Te sobran <b>${moneyText(total)}</b>. Pásalas a la Hucha para dejar hueco.</div>`;
-  
+  div.className = "card rec-c";
+  div.style.cssText = "--c:#b07cff;margin:12px 0 0";
+  let html = `<div class="lbl" style="color:#c4b5fd">${ico("piggy-bank")} MONEDAS SOBRANTES</div><div class="nota" style="margin:6px 0 6px">Has superado el límite. Te sobran <b style="color:var(--tx)">${moneyText(total)}</b>. Pásalas a la hucha para dejar hueco.</div>`;
   sobrantes.slice(0, 3).forEach(x => {
-    html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:13px;color:#fff">
-      <span>Tienes ${x.stock} × ${x.d.n} (tope ${x.tope})</span>
-      <button type="button" onclick="abrirModalMoverHucha(${x.index}, ${x.cantidad})" style="background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:5px 10px;font-weight:800;font-size:12px;cursor:pointer">🐷 Quitar ${x.cantidad}</button>
-    </div>`;
+    html += `<div class="ln"><span>Tienes ${x.stock} × ${x.d.n} (tope ${x.tope})</span><button type="button" class="btn-mini gris" onclick="abrirModalMoverHucha(${x.index}, ${x.cantidad})">Quitar ${x.cantidad}</button></div>`;
   });
-  
-  html += `<button type="button" onclick="moverTodasMonedasAHuchaDesdeCaja()" style="width:100%;margin-top:8px;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">🐷 Mover TODAS las sobrantes</button>`;
+  html += `<button type="button" class="btn sec ancho" style="margin-top:8px" onclick="moverTodasMonedasAHuchaDesdeCaja()">${ico("piggy-bank")} Mover todas las sobrantes</button>`;
   div.innerHTML = html;
   cont.appendChild(div);
 }
@@ -204,18 +182,15 @@ function renderRecomendaciones(){
   
   if(!falt.length && !sob.length){ box.innerHTML=""; return; }
   
-  let html="<div style='background:#0f172a;border:1px solid #475569;border-radius:10px;padding:12px;margin-top:14px'><div style='font-size:12px;color:#94a3b8;font-weight:800;letter-spacing:0.5px;margin-bottom:10px'>🤖 SUGERENCIAS · últimas "+ops+" operaciones</div>";
-  
+  let html=`<div class="card" style="margin-top:12px"><div class="lbl">${ico("sparkles")} SUGERENCIAS · ÚLTIMAS ${ops} OPERACIONES</div>`;
   if(falt.length){
-    html+="<div style='font-size:11px;color:#fbbf24;font-weight:700;margin-bottom:4px'>⚠️ SE TE AGOTAN</div>";
-    falt.forEach(x=>{ html+="<div style='display:flex;justify-content:space-between;padding:3px 0;font-size:13px;color:#fff'><span>"+x.d.n+"</span><span style='color:#fbbf24;font-weight:700'>pedir +"+x.falta+"</span></div>" });
+    html+=`<div class="sub-t wr">${ico("triangle-alert")} SE TE AGOTAN</div>`;
+    falt.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}</span><b class="wr">pedir +${x.falta}</b></div>`; });
   }
-  
   if(sob.length){
-    html+="<div style='font-size:11px;color:#4ade80;font-weight:700;margin:10px 0 4px'>💚 ACUMULAS DE MÁS</div>";
-    sob.forEach(x=>{ html+="<div style='display:flex;justify-content:space-between;padding:3px 0;font-size:13px;color:#fff'><span>"+x.d.n+"</span><span style='color:#4ade80;font-weight:700'>+"+x.exceso+" de más</span></div>" });
+    html+=`<div class="sub-t ok">${ico("trending-up")} ACUMULAS DE MÁS</div>`;
+    sob.forEach(x=>{ html+=`<div class="ln"><span>${x.d.n}</span><b class="ok">+${x.exceso} de más</b></div>`; });
   }
-  
   html+="</div>";
   box.innerHTML=html;
 }

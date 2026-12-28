@@ -654,3 +654,14 @@ body.sin-nav .cobrar-hoja,body:not(.en-cobrar) .cobrar-hoja{display:none}
 .pz-b.tope{background:#3d1416;border-color:var(--bad);opacity:1}
 .pz-menos{position:absolute;top:-8px;left:-6px;width:26px;height:26px;border-radius:50%;background:var(--bad);color:#fff;border:2px solid var(--bg);font-weight:900;font-size:15px;padding:0;display:flex;align-items:center;justify-content:center;z-index:2}
 .ms .ico{width:14px;height:14px}
+.ctr .cant{font-size:19px;font-weight:900;color:var(--info);width:auto;min-width:40px;text-align:right}
+.pildora.on{background:#8b5cf6;color:#fff}
+.tip-total-box span{display:inline-flex;align-items:center;gap:8px}
+.tip-total-box b{font-size:20px}
+.op-f{padding:10px 0;border-bottom:1px solid var(--line)}
+.op-f:last-child{border-bottom:none}
+.op-1{display:flex;align-items:center;gap:8px}
+.op-1 small{color:var(--tx2);font-size:12px;font-weight:700}
+.op-1 b{margin-left:auto;font-size:16px}
+.op-2{font-size:12.5px;color:var(--tx2);margin-top:3px}
+.tres .cstat b{font-size:20px}

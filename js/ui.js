@@ -40,8 +40,54 @@ function uiVentana(id, html, opciones) {
   m.innerHTML = '<div class="ventana-c">' + (o.centro ? "" : '<div class="grab"></div>') + html + "</div>";
   document.body.appendChild(m);
   if (o.cerrarFuera !== false) m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+  else m.dataset.fija = "1";   // las que no se cierran tocando fuera, tampoco deslizando
   return m;
 }
+
+/* Deslizar hacia abajo para cerrar las ventanas que suben desde abajo.
+   Solo cuando el contenido está arriba del todo (si no, el gesto es para hacer scroll).
+   Cierra igual que tocar fuera: si pasas de ~90 px o lo lanzas rápido. */
+(function () {
+  let v = null, c = null, y0 = 0, t0 = 0, dy = 0, arrastrando = false;
+  const fin = () => { v = c = null; dy = 0; arrastrando = false; };
+  document.addEventListener("touchstart", (e) => {
+    const cont = e.target.closest && e.target.closest(".ventana:not(.centro):not([data-fija]) > .ventana-c");
+    if (!cont || e.touches.length !== 1) return;
+    // No arrastrar desde campos de texto, sliders o listas que se desplazan en horizontal
+    if (e.target.closest("input, textarea, select, [data-sin-deslizar]")) return;
+    v = cont.parentElement; c = cont; y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; arrastrando = false;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!c) return;
+    const d = e.touches[0].clientY - y0;
+    if (!arrastrando) {
+      if (d > 8 && c.scrollTop <= 0) { arrastrando = true; c.style.transition = "none"; c.style.animation = "none"; }
+      else if (d < -8 || c.scrollTop > 0) { fin(); return; }
+      else return;
+    }
+    dy = Math.max(0, d);
+    c.style.transform = "translateY(" + dy + "px)";
+    v.style.background = "rgba(0,0,0," + (0.6 * Math.max(0, 1 - dy / 400)).toFixed(3) + ")";
+  }, { passive: true });
+  const soltar = () => {
+    if (!c) return;
+    if (!arrastrando) { fin(); return; }
+    const vel = dy / Math.max(1, Date.now() - t0);   // px por ms
+    const cv = c, vv = v;
+    cv.style.transition = "transform .18s ease";
+    if (dy > 90 || (vel > 0.6 && dy > 30)) {
+      cv.style.transform = "translateY(100%)";
+      vv.style.transition = "background .18s"; vv.style.background = "rgba(0,0,0,0)";
+      setTimeout(() => { if (vv.isConnected) { vv.click(); if (vv.isConnected) vv.remove(); } }, 170);
+    } else {
+      cv.style.transform = ""; vv.style.background = "";
+      setTimeout(() => { cv.style.transition = ""; }, 200);
+    }
+    fin();
+  };
+  document.addEventListener("touchend", soltar, { passive: true });
+  document.addEventListener("touchcancel", soltar, { passive: true });
+})();
 function uiCerrar(id) { const m = document.getElementById(id); if (m) m.remove(); }
 
 /** Dibujo de un billete o moneda (los mismos del original). d = denominación. */

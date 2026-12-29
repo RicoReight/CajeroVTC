@@ -268,6 +268,18 @@ function renderCalendarioMes(){
   let html = "";
   for(let i = 0; i < diaSemanaInicio; i++) html += `<div class="cd vacia"></div>`;
 
+  // ¿Ese día se pinta como vacaciones? (misma prioridad que abajo: los festivos y disfrutes van por delante)
+  const fechaDia = (d) => `${diasAnioVista}-${String(diasMesVista+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  const pintaVac = (d) => {
+    if(d < 1 || d > totalDias) return false;
+    const fs = fechaDia(d);
+    const fo = festivos.find(f => f.fecha === fs);
+    if(fo && fo.fechaDisfrute && (fo.solicitado || fo.aprobado)) return false;
+    if(festivos.find(f => f.fechaDisfrute === fs && f.solicitado)) return false;
+    const dp = diasPersonales.find(f => f.fecha === fs);
+    return !!(dp && dp.tipo === "vacacion");
+  };
+
   for(let d = 1; d <= totalDias; d++){
     const fechaStr = `${diasAnioVista}-${String(diasMesVista+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
     
@@ -297,6 +309,14 @@ function renderCalendarioMes(){
     if (colorEstado) clase += " marca"; else if (esDiaLibre) clase += " libre";
     if (esHoy) clase += " hoy";
     if (diaPersonal && diaPersonal.tipo === "empresa") clase += " tachado";
+    // Vacaciones seguidas: se unen en una barra dentro de la misma semana [ 12 | 13 | 14 ]
+    if (pintaVac(d)) {
+      const col = (diaSemanaInicio + d - 1) % 7;   // 0 = lunes … 6 = domingo
+      const izq = col > 0 && pintaVac(d - 1), der = col < 6 && pintaVac(d + 1);
+      if (izq) clase += " vj-i";
+      if (der) clase += " vj-d";
+      if (izq) etiqueta = "";   // "VAC" solo en el primer día del tramo
+    }
 
     let click = "";
     if(festivoOriginal){

@@ -49,7 +49,7 @@ async function renderSonidosPanel(){
   const gruposOrdenados = ordenFinal.filter(c => grupos[c]).map(c => ({ code: c, ...grupos[c] }));
   if(gruposOrdenados.length === 0){ cont.innerHTML = `<div class="card vacio">Sin audios configurados.</div>`; return; }
   
-  let html = `<button type="button" class="btn ancho geotab" onclick="abrirGeotabDrive()">${ico("car")} Abrir Geotab Drive</button>
+  let html = `<div id="sonEstado"></div><button type="button" class="btn ancho geotab" onclick="abrirGeotabDrive()">${ico("car")} Abrir Geotab Drive</button>
     <div class="campos2" style="margin:10px 0 6px">
       <button type="button" class="btn sec" onclick="reanudarMusica()">${ico("play")} Reanudar música</button>
       <button type="button" class="btn rojo" onclick="detenerAudioActual()">${ico("square")} Parar</button>
@@ -60,6 +60,14 @@ async function renderSonidosPanel(){
     html += `</div>`;
   });
   cont.innerHTML = html;
+  pintarEstadoSonidos();
+}
+/** Acceso directo: si vas Ocupado, pasar a Libre sin salir de Sonidos. */
+function pintarEstadoSonidos(){
+  const el = document.getElementById("sonEstado"); if(!el) return;
+  el.innerHTML = (typeof estadoApp !== "undefined" && estadoApp === "ocupado")
+    ? `<button type="button" class="btn p ancho son-libre" style="margin-bottom:10px" onclick="cambiarEstadoApp('libre'); pintarEstadoSonidos()">${ico("circle-check")} Ocupado → Libre</button>`
+    : "";
 }
 function reproducirAudio(url, boton){
   detenerAudioActual();

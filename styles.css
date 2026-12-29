@@ -540,6 +540,10 @@ body.sin-nav .cobrar-hoja,body:not(.en-cobrar) .cobrar-hoja{display:none}
 .cd.marca{background:var(--cf);border-color:var(--c)}.cd.marca b{color:#fff;font-weight:900}
 .cd.hoy{box-shadow:0 0 0 2px var(--info)}
 .cd.hoy:not(.marca){background:#0f2433}
+/* Vacaciones seguidas: una sola barra limpia [ 12  13  14 ] (color sólido para que el hueco entre días no se note) */
+.cd.marca.vj-i,.cd.marca.vj-d{--vs:color-mix(in srgb,var(--c) 70%,var(--s2));background:var(--vs);border-color:transparent}
+.cd.marca.vj-d{border-top-right-radius:0;border-bottom-right-radius:0;box-shadow:6px 0 0 0 var(--vs)}
+.cd.marca.vj-i{border-top-left-radius:0;border-bottom-left-radius:0}
 .cd.tachado b{text-decoration:line-through;text-decoration-thickness:2px}
 .cal-ley{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;color:var(--tx2);font-weight:600}
 .cal-ley span{display:inline-flex;align-items:center;gap:5px}

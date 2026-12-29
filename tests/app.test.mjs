@@ -655,6 +655,35 @@ test("festivos: quitar la solicitud pide confirmación y si cancelas no se pierd
   await ctx.close();
 });
 
+test("ventanas de abajo: deslizar hacia abajo las cierra, un toque corto no, y las fijas no", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  const r = await page.evaluate(async () => {
+    const espera = (ms) => new Promise(res => setTimeout(res, ms));
+    const deslizar = async (el, desde, hasta) => {
+      const t = (y) => new Touch({ identifier: 1, target: el, clientX: 200, clientY: y });
+      el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [t(desde)], changedTouches: [t(desde)] }));
+      for (let y = desde; y <= hasta; y += 20) el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, touches: [t(y)], changedTouches: [t(y)] }));
+      el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [t(hasta)] }));
+    };
+    const out = {};
+    uiVentana("vPrueba", "<h3>Hola</h3><p>texto</p>");
+    await deslizar(document.querySelector("#vPrueba h3"), 300, 320); await espera(300);
+    out.cortoSigue = !!document.getElementById("vPrueba");
+    await deslizar(document.querySelector("#vPrueba h3"), 300, 500); await espera(300);
+    out.largoCierra = !document.getElementById("vPrueba");
+    uiVentana("vFija", "<h3>Fija</h3>", { cerrarFuera: false });
+    await deslizar(document.querySelector("#vFija h3"), 300, 500); await espera(300);
+    out.fijaSigue = !!document.getElementById("vFija");
+    uiCerrar("vFija");
+    return out;
+  });
+  assert.ok(r.cortoSigue, "un movimiento pequeño no la cierra");
+  assert.ok(r.largoCierra, "deslizar hacia abajo la cierra");
+  assert.ok(r.fijaSigue, "las que no se cierran tocando fuera tampoco se cierran deslizando");
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
 test("el código que se ejecuta al cargar no usa nada de archivos que cargan después", async () => {
   const acorn = await import("acorn"); const walk = await import("acorn-walk");
   const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");

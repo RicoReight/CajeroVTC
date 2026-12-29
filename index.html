@@ -114,16 +114,20 @@
 <div id="masPantalla" class="pantalla tab" style="display:none">
   <div class="h1">Más<small id="masVersion">Gestor VTC</small></div>
 
-  <div class="grp">DINERO</div>
+  <div class="grp">CAJA</div>
   <div class="card menu">
     <button type="button" class="it" onclick="abrirDesdeMas('caja')"><span class="ic"><i data-ico="wallet"></i></span><div>Caja e inventario<small>Billetes y monedas que llevas, propinas</small></div><i class="ar" data-ico="chevron-right"></i></button>
-    <button type="button" class="it" onclick="abrirDesdeMas(abrirCierrePantalla)"><span class="ic"><i data-ico="landmark"></i></span><div>Depósito de caja<small id="masDepSub">Entregar el efectivo a la empresa</small></div><i class="ar" data-ico="chevron-right"></i></button>
-    <button type="button" class="it" onclick="abrirDesdeMas(abrirPeajePantalla)"><span class="ic"><i data-ico="route"></i></span><div>Pagar peaje</div><i class="ar" data-ico="chevron-right"></i></button>
-    <button type="button" class="it" onclick="abrirDesdeMas(abrirCambioPantalla)"><span class="ic"><i data-ico="arrow-left-right"></i></span><div>Cambiar billete o monedas</div><i class="ar" data-ico="chevron-right"></i></button>
-    <button type="button" class="it" onclick="abrirDesdeMas(abrirReponerPantalla)"><span class="ic"><i data-ico="coins"></i></span><div>Reponer caja</div><i class="ar" data-ico="chevron-right"></i></button>
     <button type="button" class="it" onclick="abrirDesdeMas(abrirHuchaPantalla)"><span class="ic"><i data-ico="piggy-bank"></i></span><div>Mi hucha</div><i class="ar" data-ico="chevron-right"></i></button>
     <button type="button" class="it" onclick="abrirDesdeMas(abrirMovimientoPantalla)"><span class="ic"><i data-ico="square-pen"></i></span><div>Movimiento manual<small>Entradas y salidas de la caja</small></div><i class="ar" data-ico="chevron-right"></i></button>
     <button type="button" class="it" onclick="abrirDesdeMas(abrirLimitePantalla)"><span class="ic"><i data-ico="gauge"></i></span><div>Límite y máximos<small>Margen, reserva mínima y máximos</small></div><i class="ar" data-ico="chevron-right"></i></button>
+  </div>
+
+  <div class="grp">BANCO Y EMPRESA</div>
+  <div class="card menu">
+    <button type="button" class="it" onclick="abrirDesdeMas(abrirCierrePantalla)"><span class="ic"><i data-ico="landmark"></i></span><div>Depósito de caja<small id="masDepSub">Entregar el efectivo a la empresa</small></div><i class="ar" data-ico="chevron-right"></i></button>
+    <button type="button" class="it" onclick="abrirDesdeMas(abrirCambioPantalla)"><span class="ic"><i data-ico="arrow-left-right"></i></span><div>Cambiar billete o monedas</div><i class="ar" data-ico="chevron-right"></i></button>
+    <button type="button" class="it" onclick="abrirDesdeMas(abrirReponerPantalla)"><span class="ic"><i data-ico="coins"></i></span><div>Reponer caja</div><i class="ar" data-ico="chevron-right"></i></button>
+    <button type="button" class="it" onclick="abrirDesdeMas(abrirPeajePantalla)"><span class="ic"><i data-ico="route"></i></span><div>Pagar peaje</div><i class="ar" data-ico="chevron-right"></i></button>
   </div>
 
   <div class="grp">HISTORIAL Y ESTADÍSTICAS</div>
@@ -134,19 +138,22 @@
     <button type="button" class="it" onclick="abrirDesdeMas(abrirDiagnostico)"><span class="ic"><i data-ico="chart-column"></i></span><div>Estadísticas<small>Diagnóstico de la caja y aprendizaje</small></div><i class="ar" data-ico="chevron-right"></i></button>
   </div>
 
-  <div class="grp">AJUSTES</div>
+  <div class="grp">TRABAJO</div>
   <div class="card menu">
     <button type="button" class="it" onclick="abrirDesdeMas('sistema','resetCocheBox')"><span class="ic"><i data-ico="clock"></i></span><div>Turno y fichar<small>Hora de empezar, aviso, liberar coche y plegar</small></div><i class="ar" data-ico="chevron-right"></i></button>
-    <button type="button" class="it" onclick="abrirDesdeMas('sistema','resetPanelBox')"><span class="ic"><i data-ico="rotate-ccw"></i></span><div>Reset de propinas y recordatorios</div><i class="ar" data-ico="chevron-right"></i></button>
-    <button type="button" class="it" onclick="abrirDesdeMas(abrirSonidosPantalla)"><span class="ic"><i data-ico="volume-2"></i></span><div>Sonidos</div><i class="ar" data-ico="chevron-right"></i></button>
-    <button type="button" class="it" onclick="abrirDesdeMas(abrirModalAvisos)"><span class="ic"><i data-ico="bell"></i></span><div>Avisos</div><i class="ar" data-ico="chevron-right"></i></button>
     <button type="button" class="it" onclick="abrirDesdeMas(abrirDiasNoTrabajadosPantalla)"><span class="ic"><i data-ico="calendar-x"></i></span><div>Días no trabajados</div><i class="ar" data-ico="chevron-right"></i></button>
+    <button type="button" class="it" onclick="abrirDesdeMas(abrirModalAvisos)"><span class="ic"><i data-ico="bell"></i></span><div>Avisos</div><i class="ar" data-ico="chevron-right"></i></button>
+    <button type="button" class="it" onclick="abrirDesdeMas(abrirSonidosPantalla)"><span class="ic"><i data-ico="volume-2"></i></span><div>Sonidos</div><i class="ar" data-ico="chevron-right"></i></button>
+  </div>
+
+  <div class="grp">APP</div>
+  <div class="card menu">
+    <button type="button" class="it" onclick="abrirDesdeMas('sistema','resetPanelBox')"><span class="ic"><i data-ico="rotate-ccw"></i></span><div>Reset de propinas y recordatorios</div><i class="ar" data-ico="chevron-right"></i></button>
     <button type="button" class="it" onclick="abrirDesdeMas('sistema','sistemaHerramientas')"><span class="ic"><i data-ico="settings"></i></span><div>Sistema<small>Copia de seguridad, memoria y modo debug</small></div><i class="ar" data-ico="chevron-right"></i></button>
+    <button type="button" class="it" onclick="abrirDisenoAnterior()"><span class="ic"><i data-ico="history"></i></span><div>Volver al diseño anterior<small>Mismos datos. Desde allí puedes volver a este.</small></div><i class="ar" data-ico="chevron-right"></i></button>
     <button type="button" class="it peligro" onclick="abrirDesdeMas('borrar')"><span class="ic"><i data-ico="trash-2"></i></span><div>Borrar datos</div><i class="ar" data-ico="chevron-right"></i></button>
   </div>
-  <div class="card menu">
-    <button type="button" class="it" onclick="abrirDisenoAnterior()"><span class="ic"><i data-ico="history"></i></span><div>Volver al diseño anterior<small>Mismos datos. Desde allí puedes volver a este.</small></div><i class="ar" data-ico="chevron-right"></i></button>
-  </div>
+
   <div id="appVersion" class="version">Gestor VTC · versión</div>
 </div>
 

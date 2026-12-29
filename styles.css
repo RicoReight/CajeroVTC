@@ -404,8 +404,17 @@ body.sin-nav .cobrar-hoja,body:not(.en-cobrar) .cobrar-hoja{display:none}
 .mapa-btn .ico{width:20px;height:20px}
 .mapa-btn.arriba{top:10px}.mapa-btn.abajo{bottom:14px}
 .fullscreen-active .mapa-btn.arriba{top:calc(14px + var(--safe-t))}
-.fullscreen-active .mapa-btn.abajo{bottom:calc(84px + var(--safe-b))}
-#controlesFlotantes{position:absolute;left:0;right:0;bottom:0;z-index:500;align-items:center;gap:12px;padding:24px 16px calc(18px + var(--safe-b));background:linear-gradient(0deg,rgba(11,15,20,.95),rgba(11,15,20,0))}
+.fullscreen-active .mapa-btn.abajo{bottom:calc(140px + var(--safe-b))}
+body.mapa-grande #navInferior{display:none}
+.cf-barra{display:flex;align-items:center;gap:12px}
+.cf-filtros{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.cf-filtros::-webkit-scrollbar{display:none}
+.cf-chip{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:rgba(17,24,33,.92);color:var(--tx3);font:inherit;font-size:12.5px;font-weight:700}
+.cf-chip i{width:9px;height:9px;border-radius:50%;opacity:.35}
+.cf-chip.on{color:var(--tx);border-color:#3a4656}.cf-chip.on i{opacity:1}
+.cf-chip svg{width:14px;height:14px}.cf-chip.calor.on{color:#ffb020;border-color:#ffb020}
+.zona-num span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#04140d;font-weight:900;font-size:13px;border:2px solid #0b0f14;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.pop-zona{font-size:13px;line-height:1.45}.pop-acc{display:flex;gap:12px;margin-top:6px}.pop-acc a{font-weight:800}
+#controlesFlotantes{position:absolute;left:0;right:0;bottom:0;z-index:500;flex-direction:column;align-items:stretch;gap:10px;padding:24px 16px calc(18px + var(--safe-b));background:linear-gradient(0deg,rgba(11,15,20,.95),rgba(11,15,20,0))}
 #controlesFlotantes input,.rango{flex:1;accent-color:var(--info);padding:0;margin:0;border:none;background:none;width:100%}
 .mapa-play{width:44px;height:44px;border-radius:50%;border:none;background:var(--info);color:#04140d;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
 .zona-actual{text-align:center;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;font-size:17px;font-weight:800;color:var(--tx2)}

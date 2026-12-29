@@ -220,8 +220,11 @@ async function abrirMapaPantalla(){
       <button type="button" class="mapa-btn arriba" onclick="toggleFullscreenMapa()" aria-label="Pantalla completa">${ico("maximize")}</button>
       <button type="button" class="mapa-btn abajo" onclick="centrarEnMiUbicacion()" title="Mi ubicación" aria-label="Mi ubicación">${ico("locate-fixed")}</button>
       <div id="controlesFlotantes" style="display:none">
-        <button type="button" id="btnPlayRuta" class="mapa-play" onclick="togglePlayRuta()" aria-label="Reproducir">${ico("play")}</button>
-        <input type="range" id="rutaSliderFull" min="0" max="100" value="100" oninput="sincronizarSlider()">
+        <div id="cfFiltros" class="cf-filtros"></div>
+        <div class="cf-barra">
+          <button type="button" id="btnPlayRuta" class="mapa-play" onclick="togglePlayRuta()" aria-label="Reproducir">${ico("play")}</button>
+          <input type="range" id="rutaSliderFull" min="0" max="100" value="100" oninput="sincronizarSlider()">
+        </div>
       </div>
     </div>
 
@@ -240,7 +243,7 @@ async function abrirMapaPantalla(){
       <div style="display:none">
         <div class="lbl" style="margin:4px 0 8px">MOSTRAR COLORES</div>
         <div class="chips-f"><label class="chip-f"><input type="checkbox" id="filtro_libre" checked onchange="actualizarMapaVisual()"><i style="background:var(--libre)"></i>Libre</label><label class="chip-f"><input type="checkbox" id="filtro_ocupado" checked onchange="actualizarMapaVisual()"><i style="background:var(--ocup)"></i>Ocupado</label><label class="chip-f"><input type="checkbox" id="filtro_incidencia" checked onchange="actualizarMapaVisual()"><i style="background:var(--inci)"></i>Incid.</label><label class="chip-f"><input type="checkbox" id="filtro_descanso" checked onchange="actualizarMapaVisual()"><i style="background:var(--desc)"></i>Desc.</label><label class="chip-f"><input type="checkbox" id="filtro_fuera" checked onchange="actualizarMapaVisual()"><i style="background:var(--fuera)"></i>Fuera</label></div>
-        <div class="ln"><span>${ico("flame")} Mapa de calor</span><button type="button" id="btnToggleHeatmap" class="toggle${capaCalorActiva ? " on" : ""}" onclick="toggleMapaCalorDesdeMapa()" aria-label="Mapa de calor"></button></div>
+        <div class="ln"><span>${ico("flame")} Mapa de calor y zonas</span><button type="button" id="btnToggleHeatmap" class="toggle${capaCalorActiva ? " on" : ""}" onclick="toggleMapaCalorDesdeMapa()" aria-label="Mapa de calor"></button></div>
         <div class="ln"><span>${ico("maximize")} Auto-zoom</span><button type="button" id="btnAutoZoom" class="toggle on" onclick="toggleAutoZoom()" aria-label="Auto-zoom"></button></div>
         <div class="lbl" style="margin:10px 0 6px">REPRODUCIR RECORRIDO</div>
         <input type="range" id="rutaSlider" min="0" max="100" value="100" oninput="actualizarMapaVisual()" class="rango">

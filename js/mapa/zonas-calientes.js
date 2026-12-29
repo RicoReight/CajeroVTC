@@ -9,6 +9,7 @@ function toggleMapaCalorDesdeMapa() {
   if (capaCalorActiva) {
     mapaInstance.removeLayer(capaCalorActiva);
     capaCalorActiva = null;
+    quitarZonasCalientesDelMapa();
     
     if (capaAMB && !mapaInstance.hasLayer(capaAMB)) capaAMB.addTo(mapaInstance);
     if (capaZBE && !mapaInstance.hasLayer(capaZBE)) capaZBE.addTo(mapaInstance);
@@ -17,7 +18,7 @@ function toggleMapaCalorDesdeMapa() {
     const inp = document.getElementById("fechaRutaInput");
     if(inp && inp.value) dibujarRecorridoEnMapa(inp.value);
     
-    mostrarToast("🔥 Mapa de calor oculto");
+    mostrarToast("Mapa de calor y zonas ocultos");
   } else {
     const dias = parseInt(safeStorage.get("uberCambioDiasZonas") || "7");
     let puntosHeat = [];
@@ -36,8 +37,12 @@ function toggleMapaCalorDesdeMapa() {
       });
     } catch(e){}
 
-    if (puntosHeat.length === 0) {
-      mostrarToast("⚠️ No hay datos suficientes para el mapa de calor.");
+    // Zonas calientes (últimos 60 días): salen aunque no haya recogidas recientes para el calor
+    let nZonas = 0;
+    try { nZonas = obtenerZonasCalientes().zonas.length; } catch(e){}
+
+    if (puntosHeat.length === 0 && nZonas === 0) {
+      mostrarToast("No hay datos suficientes para el mapa de calor ni zonas calientes.");
       return;
     }
 
@@ -50,18 +55,53 @@ function toggleMapaCalorDesdeMapa() {
       grupoRutaActual = null;
     }
 
-    // 👇 Heatmap más nítido y preciso 👇
-    capaCalorActiva = L.heatLayer(puntosHeat, {
+    // Heatmap nítido (vacío si no hay recogidas recientes: así el interruptor sigue igual)
+    // Si el complemento del calor no cargó (sin internet al abrir), al menos salen las zonas
+    capaCalorActiva = (typeof L.heatLayer === "function" ? L.heatLayer(puntosHeat, {
       radius: 20, blur: 15, maxZoom: 15,
       gradient: { 0.0: '#00ff00', 0.3: '#ccff00', 0.5: '#ffff00', 0.7: '#ff9900', 1.0: '#ff0000' }
-    }).addTo(mapaInstance);
+    }) : L.layerGroup()).addTo(mapaInstance);
+    pintarZonasCalientesEnMapa();
     
-    mostrarToast("🔥 Mapa de calor activado (preciso)");
+    mostrarToast(puntosHeat.length
+      ? (nZonas ? "Mapa de calor y " + nZonas + " zona" + (nZonas === 1 ? "" : "s") + " calientes" : "Mapa de calor activado")
+      : nZonas + " zona" + (nZonas === 1 ? "" : "s") + " calientes (sin recogidas en los últimos " + dias + " días para el calor)");
   }
   
   const btn = document.getElementById("btnToggleHeatmap");
   if(btn) btn.classList.toggle("on", !!capaCalorActiva);
+  try { pintarFiltrosMapaGrande(); } catch(e){}
   renderZonasCalientesModal();
+}
+
+/* Zonas calientes dibujadas en el mapa: un círculo por zona con su número (el mismo que en la lista) */
+let capaZonasCalientesMapa = null;
+function quitarZonasCalientesDelMapa(){
+  if (capaZonasCalientesMapa && mapaInstance) { try { mapaInstance.removeLayer(capaZonasCalientesMapa); } catch(e){} }
+  capaZonasCalientesMapa = null;
+}
+function pintarZonasCalientesEnMapa(){
+  quitarZonasCalientesDelMapa();
+  if (!mapaInstance || typeof L === "undefined") return 0;
+  let zonas = [];
+  try { zonas = obtenerZonasCalientes().zonas; } catch(e){ return 0; }
+  if (!zonas.length) return 0;
+  const hoyMs = new Date(fechaLocalStr() + "T12:00:00");
+  capaZonasCalientesMapa = L.layerGroup();
+  zonas.forEach((z, idx) => {
+    const evento = z.estado === "Evento Reciente" || z.estado === "Evento Manual";
+    const color = evento ? "#e879f9" : (z.estado === "Calibrada" ? "#2ee59d" : "#ffb020");
+    const estadoTxt = z.estado === "Calibrada" ? "Calibrada" : (z.estado === "Evento Manual" ? "Evento especial" : (z.estado === "Evento Reciente" ? "Evento reciente" : "Recopilando"));
+    let ultima = "";
+    if (z.ultimaFecha) { const d = Math.round((hoyMs - new Date(z.ultimaFecha + "T12:00:00")) / 86400000); ultima = " · última " + (d <= 0 ? "hoy" : d === 1 ? "ayer" : "hace " + d + " días"); }
+    const extra = [z.esperaMediaMin ? "espera ~" + z.esperaMediaMin + " min" : "", z.kmLibreMedia ? "~" + z.kmLibreMedia + " km en Libre" : ""].filter(Boolean).join(" · ");
+    const pop = `<div class="pop-zona"><b>Zona ${idx + 1}</b> <span style="color:${color}">${estadoTxt}</span><br>${z.count} recogidas${ultima}${extra ? "<br>" + extra : ""}
+      <div class="pop-acc"><a href="https://waze.com/ul?ll=${z.lat},${z.lon}&navigate=yes" target="_blank">Waze</a><a href="#" onclick="abrirEnGoogleMaps(${z.lat}, ${z.lon});return false">Maps</a></div></div>`;
+    L.circle([z.lat, z.lon], { radius: ZONA_RADIO_M, color, weight: 2, opacity: .9, fillColor: color, fillOpacity: .16 }).bindPopup(pop).addTo(capaZonasCalientesMapa);
+    L.marker([z.lat, z.lon], { icon: L.divIcon({ className: "zona-num", html: `<span style="background:${color}">${idx + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) }).bindPopup(pop).addTo(capaZonasCalientesMapa);
+  });
+  capaZonasCalientesMapa.addTo(mapaInstance);
+  return zonas.length;
 }
 
 // Las recogidas de hace más de estos días ya no cuentan para las zonas calientes

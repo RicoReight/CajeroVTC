@@ -29,6 +29,8 @@ function cerrarTodasLasPantallas() {
 }
 
 function irPestana(nombre) {
+  // Si el mapa estaba en grande, se sale de pantalla completa al cambiar de pestaña
+  try { const w = document.getElementById("mapaWrapper"); if (w && w.classList.contains("fullscreen-active")) toggleFullscreenMapa(); } catch (e) {}
   cerrarTodasLasPantallas();
   window.scrollTo(0, 0);
   const t = PESTANAS[nombre];

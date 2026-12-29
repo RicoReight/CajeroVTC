@@ -428,8 +428,26 @@ function toggleFullscreenMapa() {
   const activo = !wrapper.classList.contains("fullscreen-active");
   wrapper.classList.toggle("fullscreen-active", activo);
   controles.style.display = activo ? "flex" : "none";
+  // En grande se esconde la barra de pestañas para que se vea la barra de reproducción
+  document.body.classList.toggle("mapa-grande", activo);
+  if (activo) pintarFiltrosMapaGrande();
   const b = wrapper.querySelector(".mapa-btn.arriba"); if (b) b.innerHTML = ico(activo ? "minimize" : "maximize");
   if(mapaInstance) setTimeout(() => mapaInstance.invalidateSize(), 200);
+}
+
+/* Mapa en grande: los mismos filtros de colores y el mapa de calor, encima de la barra de reproducción.
+   Son atajos a los de abajo (mismo estado), no una copia aparte. */
+function pintarFiltrosMapaGrande(){
+  const box = document.getElementById("cfFiltros"); if(!box) return;
+  const filtros = [["filtro_libre","var(--libre)","Libre"],["filtro_ocupado","var(--ocup)","Ocupado"],["filtro_incidencia","var(--inci)","Incid."],["filtro_descanso","var(--desc)","Desc."],["filtro_fuera","var(--fuera)","Fuera"]];
+  let html = `<button type="button" class="cf-chip calor${capaCalorActiva ? " on" : ""}" onclick="toggleMapaCalorDesdeMapa()">${ico("flame")}Calor y zonas</button>`;
+  html += filtros.map(([id, col, txt]) => { const cb = document.getElementById(id); const on = !cb || cb.checked;
+    return `<button type="button" class="cf-chip${on ? " on" : ""}" onclick="toggleFiltroMapaGrande('${id}')"><i style="background:${col}"></i>${txt}</button>`; }).join("");
+  box.innerHTML = html;
+}
+function toggleFiltroMapaGrande(id){
+  const cb = document.getElementById(id); if(!cb) return;
+  cb.checked = !cb.checked; actualizarMapaVisual(); pintarFiltrosMapaGrande();
 }
 
 // 2. Sincronizar la barra flotante con el dibujado

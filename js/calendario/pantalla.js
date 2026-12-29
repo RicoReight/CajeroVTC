@@ -228,7 +228,7 @@ function renderDiasTrabajo(){
       html += `
         <div class="fe" onclick="abrirModalFestivo('${f.fecha}')">
           <i style="background:${col}"></i>
-          <div class="fe-t"><b>${formatearFechaBonita(f.fecha)}</b><small>${f.nombre}</small>${txtDisfrute}</div>
+          <div class="fe-t"><b>${formatearFechaBonita(f.fecha)}</b><small>${f.nombre} · ${etiquetaDiaFestivo(f.fecha)}</small>${txtDisfrute}</div>
           <div class="fe-e"><span style="color:${col}">${estaEnVacaciones ? "VACACIONES" : nombreEstado(est)}</span>${txtDias}</div>
         </div>`;
     });

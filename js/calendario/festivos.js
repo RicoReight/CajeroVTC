@@ -20,13 +20,16 @@ function abrirModalFestivo(fechaStr){
       else if (d < 0) txtDias = ` · <b class="mal">ya ha caducado</b>`;
       else txtDias = ` · quedan <b class="${d <= 15 ? "wr" : "ok"}">${d} días</b>`;
       const min = fechaMinimaSolicitud(f.fecha);
-      const etiqueta = esDiaNoTrabajado(f.fecha) ? "Día no trabajado · caduca el" : "Caduca el";
-      info = `<div class="card nota" style="margin-bottom:12px">${etiqueta} <b style="color:var(--tx)">${formatearFechaBonita(fechaLocalStr(cad))}</b>${txtDias}<br>Puedes solicitarlo desde el <b style="color:var(--tx)">${formatearFechaBonita(fechaLocalStr(min))}</b></div>`;
+      const ds = diaSemanaFestivo(f.fecha);
+      const regla = ds.libre
+        ? `Cayó en <b style="color:#22d3ee">${ds.nombre}, tu día libre</b>: caduca como las vacaciones, a finales de febrero del año siguiente.`
+        : `Cayó en <b style="color:var(--tx)">${ds.nombre}, día de trabajo</b>: caduca a los 2 meses y hay que solicitarlo dentro de ese plazo.`;
+      info = `<div class="card nota" style="margin-bottom:12px">${regla}<br>Caduca el <b style="color:var(--tx)">${formatearFechaBonita(fechaLocalStr(cad))}</b>${txtDias}<br>Puedes solicitarlo desde el <b style="color:var(--tx)">${formatearFechaBonita(fechaLocalStr(min))}</b></div>`;
     }
   }
 
   uiVentana("modalFestivo", `
-    <h3>${formatearFechaBonita(f.fecha)}</h3><div class="sub">${f.nombre}</div>
+    <h3>${formatearFechaBonita(f.fecha)}</h3><div class="sub">${f.nombre} · ${etiquetaDiaFestivo(f.fecha)}</div>
     <div class="lbl" style="margin-bottom:8px">ESTADO</div>
     <div class="campos2" style="margin-bottom:14px">
       ${op(f.trabajado, "#4ade80", "Trabajado", "setFestivoTrabajado(true)", "briefcase")}

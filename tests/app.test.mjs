@@ -618,6 +618,29 @@ test("calendario: un año se borra solo cuando ya ha pasado febrero y no queda n
   assert.equal(await prueba("2027-03-01T10:00:00", { uberCambioFestivos: pend }), 1, "con algo pendiente no se borra");
 });
 
+test("festivos: cada uno dice en qué día de la semana cayó y si era tu día libre", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-29T10:00:00", datos: {
+    uberCambioDiasNoTrabajados: JSON.stringify([0, 1]),
+    uberCambioFestivos: JSON.stringify([
+      { fecha: "2026-06-24", nombre: "San Juan", trabajado: true, solicitado: false, aprobado: false, fechaSolicitud: null, fechaDisfrute: null, sacrificado: false },
+      { fecha: "2026-10-12", nombre: "Hispanidad", trabajado: true, solicitado: false, aprobado: false, fechaSolicitud: null, fechaDisfrute: null, sacrificado: false }
+    ]) } });
+  const r = await page.evaluate(() => {
+    abrirDiasPantalla(); renderDiasTrabajo();
+    const lista = document.querySelector(".pc-festivos-list").innerText;
+    abrirModalFestivo("2026-10-12");
+    const modal = document.getElementById("modalFestivo").innerText;
+    return { lista, modal, e1: estadoFestivo(festivos[0]), e2: estadoFestivo(festivos[1]) };
+  });
+  assert.match(r.lista, /San Juan · miércoles · día de trabajo/);
+  assert.match(r.lista, /Hispanidad · lunes · tu día libre/);
+  assert.match(r.modal, /lunes, tu día libre/);
+  assert.equal(r.e1, "caducado");
+  assert.notEqual(r.e2, "caducado");
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
 test("el código que se ejecuta al cargar no usa nada de archivos que cargan después", async () => {
   const acorn = await import("acorn"); const walk = await import("acorn-walk");
   const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");

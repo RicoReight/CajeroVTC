@@ -55,6 +55,17 @@ function vacResumen(anio){
   return { asignadas, usadas, restantes: asignadas - usadas, deAnterior, delSiguiente, plazo, caducado: new Date() > plazo };
 }
 
+/** Día de la semana del festivo y si es tu día libre (decide qué regla de caducidad lleva). */
+function diaSemanaFestivo(fecha){
+  const p = fecha.split("-"), d = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));
+  const nombre = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][d.getDay()];
+  return { nombre, libre: esDiaNoTrabajado(fecha) };
+}
+function etiquetaDiaFestivo(fecha){
+  const x = diaSemanaFestivo(fecha);
+  return x.libre ? `<span style="color:#22d3ee">${x.nombre} · tu día libre</span>` : `${x.nombre} · día de trabajo`;
+}
+
 function diasHastaCaducar(festivo){
   const cad = fechaCaducidad(festivo);
   if(cad === null) return Infinity;

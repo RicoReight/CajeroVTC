@@ -641,6 +641,20 @@ test("festivos: cada uno dice en qué día de la semana cayó y si era tu día l
   await ctx.close();
 });
 
+test("festivos: quitar la solicitud pide confirmación y si cancelas no se pierde nada", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-29T10:00:00", datos: {
+    uberCambioDiasNoTrabajados: JSON.stringify([0, 1]),
+    uberCambioFestivos: JSON.stringify([{ fecha: "2026-06-24", nombre: "San Juan", trabajado: true, solicitado: true, aprobado: true, fechaSolicitud: "2026-10-13", fechaDisfrute: "2026-09-24", sacrificado: false }]) } });
+  const dialogos = [];
+  page.removeAllListeners("dialog");
+  page.on("dialog", d => { dialogos.push(d.message()); d.dismiss().catch(() => {}); });
+  const r = await page.evaluate(() => { abrirModalFestivo("2026-06-24"); setFestivoSolicitado(false); return JSON.parse(JSON.stringify(festivos[0])); });
+  assert.match(dialogos[0] || "", /Quitar la solicitud/);
+  assert.equal(r.solicitado, true); assert.equal(r.aprobado, true); assert.equal(r.fechaDisfrute, "2026-09-24");
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
 test("el código que se ejecuta al cargar no usa nada de archivos que cargan después", async () => {
   const acorn = await import("acorn"); const walk = await import("acorn-walk");
   const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");

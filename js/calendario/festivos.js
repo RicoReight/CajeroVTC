@@ -117,6 +117,8 @@ function setFestivoSolicitado(v){
       try{ if(archivarAniosAntiguos()) renderDiasTrabajo(); }catch(e){}
     });
   } else {
+    // Quitar una solicitud borra también la aprobación y el día de disfrute: pedir confirmación
+    if(f.solicitado && !confirm("¿Quitar la solicitud de este festivo?\n\nSe borra también " + (f.aprobado ? "la aprobación y " : "") + (f.fechaDisfrute ? "el día de disfrute (" + formatearFechaBonita(f.fechaDisfrute) + ")." : "la fecha de solicitud."))) return;
     f.solicitado = false; f.aprobado = false; f.fechaSolicitud = null; f.fechaDisfrute = null;
     saveFestivos();
     abrirModalFestivo(festivoModalFecha);
@@ -190,7 +192,8 @@ function editarFechaDisfrute(){
 }
 
 function borrarFestivo(fecha){
-  if(!confirm("¿Borrar este festivo?")) return;
+  const fb = festivos.find(f => f.fecha === fecha);
+  if(!confirm("¿Borrar este festivo?\n\n" + (fb ? formatearFechaBonita(fb.fecha) + " · " + fb.nombre + "\n\n" : "") + "Desaparece de la lista y no se puede deshacer.")) return;
   festivos = festivos.filter(f => f.fecha !== fecha);
   saveFestivos(); cerrarModalFestivo(); renderDiasTrabajo();
 }

@@ -15,7 +15,7 @@ function abrirDiasNoTrabajadosPantalla(){
   }).join("");
   const textoTotales = () => { if(diasNoTrabajados.length === 0) return "No has marcado ningún día libre"; const ordenados = diasNoTrabajados.slice().sort((a,b) => ORDEN_DIAS_VISUAL.indexOf(a) - ORDEN_DIAS_VISUAL.indexOf(b)); return "Días libres: " + ordenados.map(d => NOMBRES_DIAS_CORTOS[d]).join(", "); };
   const pintar = () => {
-    m.querySelector(".ventana-c").innerHTML = `<div class="grab"></div><h3>${ico("calendar-x")} Días no trabajados</h3><div class="sub">Marca los días que <b>no</b> trabajas. Los festivos que caigan en estos días caducan el 31 de diciembre.</div>
+    m.querySelector(".ventana-c").innerHTML = `<div class="grab"></div><h3>${ico("calendar-x")} Días no trabajados</h3><div class="sub">Marca los días que <b>no</b> trabajas. Los festivos que caigan en estos días caducan como las vacaciones: el último día de febrero del año siguiente.</div>
       <div id="diasNoTrabBotones" style="display:flex;gap:6px;margin-bottom:14px">${renderBotones()}</div>
       <div class="alert ${diasNoTrabajados.length ? "i" : "w"}">${ico("calendar-days")}<div>${textoTotales()}</div></div>
       <div class="cta"><button type="button" class="btn" id="diasNoTrabCancelar">Cancelar</button><button type="button" class="btn p" id="diasNoTrabGuardar">${ico("check")} Guardar</button></div>`;

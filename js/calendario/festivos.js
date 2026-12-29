@@ -222,7 +222,7 @@ function onICSSeleccionado(e){
       const nuevosFestivos = [...nuevosFestivosTrab, ...nuevosFestivosLibres];
       if(!nuevosFestivos.length && !nuevosPersonales.length){ alert("⚠️ El archivo .ics no contiene festivos ni días personales reconocibles."); return; }
       const aniosTxt = [...aniosAfectados].sort().join(", ");
-      const msg = "📥 IMPORTAR CALENDARIO\n\nAños detectados: " + aniosTxt + "\n📅 Festivos en día trabajado (caducan +2 meses): " + nuevosFestivosTrab.length + "\n📅 Festivos en día libre (caducan 31 dic): " + nuevosFestivosLibres.length + "\n👤 Personales/Vacaciones: " + nuevosPersonales.length + "\n\n¿Cómo quieres aplicar?\n\n👉 Aceptar = AÑADIR (fusiona con lo que ya tienes)\n👉 Cancelar = REEMPLAZAR el año del .ics";
+      const msg = "📥 IMPORTAR CALENDARIO\n\nAños detectados: " + aniosTxt + "\n📅 Festivos en día trabajado (caducan +2 meses): " + nuevosFestivosTrab.length + "\n📅 Festivos en día libre (caducan a fin de febrero del año siguiente): " + nuevosFestivosLibres.length + "\n👤 Personales/Vacaciones: " + nuevosPersonales.length + "\n\n¿Cómo quieres aplicar?\n\n👉 Aceptar = AÑADIR (fusiona con lo que ya tienes)\n👉 Cancelar = REEMPLAZAR el año del .ics";
       const soloAnadir = confirm(msg);
       let festivosAñadidos = 0, festivosActualizados = 0, festivosBorrados = 0, personalesAñadidos = 0;
       if(soloAnadir){

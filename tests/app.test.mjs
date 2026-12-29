@@ -583,6 +583,41 @@ test("billetes que sobran: se proponen a la hucha y se mueven con confirmación"
   await ctx.close();
 });
 
+for (const [fecha, f, borra] of [
+  ["2027-02-20T10:00:00", { trabajado: true, solicitado: false }, false],                                        // libranza aún sin caducar
+  ["2027-03-01T10:00:00", { trabajado: true, solicitado: false }, true],                                         // ya caducó en febrero
+  ["2027-03-01T10:00:00", { trabajado: true, solicitado: true, aprobado: false, fechaDisfrute: null }, false],   // solicitado sin respuesta
+  ["2027-03-01T10:00:00", { trabajado: true, solicitado: true, aprobado: true, fechaDisfrute: "2027-02-15" }, true], // disfrutado
+]) {
+  test(`calendario: el año se borra solo cuando todo está completado (${fecha.slice(0,10)} ${JSON.stringify(f)})`, async () => {
+    const { page, ctx } = await abrirApp(URL_APP, { fecha, datos: { uberCambioDiasNoTrabajados: JSON.stringify([1]),
+      uberCambioFestivos: JSON.stringify([{ fecha: "2026-10-12", nombre: "Día Nacional", sacrificado: false, aprobado: false, fechaSolicitud: null, fechaDisfrute: null, ...f }]) } });
+    const quedan = await page.evaluate(() => { archivarAniosAntiguos(); return festivos.filter(x => x.fecha.startsWith("2026")).length; });
+    assert.equal(quedan, borra ? 0 : 1);
+    await ctx.close();
+  });
+}
+
+test("calendario: un año se borra solo cuando ya ha pasado febrero y no queda nada pendiente", async () => {
+  const datos = {
+    uberCambioDiasNoTrabajados: JSON.stringify([1]),
+    uberCambioVacacionesAsignadas: JSON.stringify({ "2026": 30 }),
+    uberCambioFestivos: JSON.stringify([
+      { fecha: "2026-10-12", nombre: "Libranza", trabajado: false, solicitado: false, aprobado: false, fechaSolicitud: null, fechaDisfrute: null, sacrificado: false },
+      { fecha: "2026-12-25", nombre: "Navidad", trabajado: true, solicitado: true, aprobado: true, fechaSolicitud: "2026-12-26", fechaDisfrute: "2027-02-20", sacrificado: false }
+    ]) };
+  const prueba = async (fecha, extra) => {
+    const { page, ctx } = await abrirApp(URL_APP, { fecha, datos: { ...datos, ...(extra || {}) } });
+    const r = await page.evaluate(() => { archivarAniosAntiguos(); return festivos.filter(f => f.fecha.startsWith("2026")).length; });
+    await ctx.close(); return r;
+  };
+  assert.equal(await prueba("2027-02-20T10:00:00"), 2, "en febrero aún no se borra");
+  assert.equal(await prueba("2027-03-01T10:00:00"), 0, "pasado febrero y todo completado: se borra");
+  // Un festivo trabajado solicitado sin fecha de disfrute sigue pendiente: no se borra
+  const pend = JSON.stringify([{ fecha: "2026-12-25", nombre: "Navidad", trabajado: true, solicitado: true, aprobado: false, fechaSolicitud: "2026-12-26", fechaDisfrute: null, sacrificado: false }]);
+  assert.equal(await prueba("2027-03-01T10:00:00", { uberCambioFestivos: pend }), 1, "con algo pendiente no se borra");
+});
+
 test("el código que se ejecuta al cargar no usa nada de archivos que cargan después", async () => {
   const acorn = await import("acorn"); const walk = await import("acorn-walk");
   const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
@@ -829,16 +864,19 @@ test("km extra a mano se suman a los del recorrido", async () => {
   await ctx.close();
 });
 
-test("festivo en día de libranza: caduca a fin de año pero se puede disfrutar el año siguiente", async () => {
+test("festivo en día de libranza: caduca como las vacaciones, a fin de febrero del año siguiente", async () => {
   const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-24T10:00:00", datos: { uberCambioDiasNoTrabajados: JSON.stringify([5]) } });
   const r = await page.evaluate(() => {
     const cad = fechaCaducidad("2026-12-25");
     const max = fechaMaximaDisfrute("2026-12-25");
-    const f = { fecha: "2026-12-25", nombre: "Navidad", trabajado: false, solicitado: true, aprobado: true, fechaDisfrute: "2027-04-10" };
-    return { cad: fechaLocalStr(cad), max: fechaLocalStr(max), pendiente: estaPendiente(f) };
+    const f = { fecha: "2026-12-25", nombre: "Navidad", trabajado: false, solicitado: true, aprobado: true, fechaDisfrute: "2027-02-10" };
+    const trab = fechaLocalStr(fechaCaducidad("2026-12-24"));   // jueves trabajado: 2 meses
+    return { cad: fechaLocalStr(cad), max: fechaLocalStr(max), pendiente: estaPendiente(f), trab, vac: fechaLocalStr(vacFinPlazo(2026)) };
   });
-  assert.equal(r.cad, "2026-12-31");
-  assert.equal(r.max, "2027-12-31");
+  assert.equal(r.cad, "2027-02-28");
+  assert.equal(r.max, "2027-02-28");
+  assert.equal(r.vac, "2027-02-28");
+  assert.equal(r.trab, "2027-02-24");
   assert.equal(r.pendiente, true);
   await ctx.close();
 });
@@ -854,7 +892,7 @@ test("el reset automático del día 22 se hace al pasar ese día y pone a cero l
 });
 
 test("festivos por caducar: aviso los días de trabajo a la hora del turno y la campana se agita", async () => {
-  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-26T01:55:00", datos: {
+  const { page, ctx } = await abrirApp(URL_APP, { fecha: "2027-02-21T01:55:00", datos: {
     uberCambioMiTurnoInicio: "09:00", uberCambioDiasNoTrabajados: JSON.stringify([1]),
     uberCambioFestivos: JSON.stringify([{ fecha: "2026-10-12", nombre: "Día Nacional", trabajado: true, solicitado: false, aprobado: false, fechaSolicitud: null, fechaDisfrute: null, sacrificado: false }]) } });
   const r = await page.evaluate(() => {
@@ -862,8 +900,8 @@ test("festivos por caducar: aviso los días de trabajo a la hora del turno y la 
     actualizarBotonCochePrincipal();
     return { dias: l.map(n => fechaLocalStr(n.schedule.at) + " " + n.schedule.at.getHours()), agita: !!document.querySelector("#widgetCochePrincipal .campana-agita") };
   });
-  // El 12/10 cae en lunes (libranza): caduca el 31/12. Avisa a las 9 los días de trabajo hasta el 31, el lunes 28 no.
-  assert.deepEqual(r.dias, ["2026-12-26 9", "2026-12-27 9", "2026-12-29 9", "2026-12-30 9", "2026-12-31 9"]);
+  // El 12/10 cae en lunes (libranza): caduca el 28/02 del año siguiente. Avisa a las 9 los días de trabajo hasta el 28, el lunes 22 no.
+  assert.deepEqual(r.dias, ["2027-02-21 9", "2027-02-23 9", "2027-02-24 9", "2027-02-25 9", "2027-02-26 9", "2027-02-27 9", "2027-02-28 9"]);
   assert.equal(r.agita, true);
   await ctx.close();
 });

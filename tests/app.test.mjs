@@ -750,11 +750,15 @@ test("globito: la web le manda al APK el color del estado y gestiona el permiso"
     const pidio = window.__burbuja.pidio;
     window.__burbuja.permiso = true; pintarAjusteBurbuja();
     const conPermiso = document.getElementById("btnBurbujaToggle").textContent;
+    const filaJ = getComputedStyle(document.getElementById("filaBurbujaJornada")).display, jor1 = document.getElementById("btnBurbujaJornada").textContent;
+    toggleBurbujaSiempre();
+    const jor2 = document.getElementById("btnBurbujaJornada").textContent, ultimaLlamada = window.__burbuja.llamadas.slice(-1)[0];
     toggleBurbuja();
-    return { sinPermiso, pidio, conPermiso, tras: document.getElementById("btnBurbujaToggle").textContent, activa: window.__burbuja.activa, llamadas: window.__burbuja.llamadas };
+    return { filaJ, jor1, jor2, ultimaLlamada, sinPermiso, pidio, conPermiso, tras: document.getElementById("btnBurbujaToggle").textContent, activa: window.__burbuja.activa, llamadas: window.__burbuja.llamadas };
   });
   assert.equal(r.sinPermiso, "Dar permiso"); assert.equal(r.pidio, 1);
   assert.equal(r.conPermiso, "ON"); assert.equal(r.tras, "OFF"); assert.equal(r.activa, false);
+  assert.notEqual(r.filaJ, "none"); assert.equal(r.jor1, "ON"); assert.equal(r.jor2, "OFF"); assert.match(r.ultimaLlamada, /\|true$/);
   assert.ok(r.llamadas.length >= 1 && /^#[0-9a-f]{6}\|(true|false)$/.test(r.llamadas[0]), JSON.stringify(r.llamadas));
   assert.deepEqual(errores, []);
   await ctx.close();

@@ -736,6 +736,30 @@ test("festivos: rechazado apunta el día, vuelve a sin solicitar y avisa si lo p
   await ctx.close();
 });
 
+test("globito: la web le manda al APK el color del estado y gestiona el permiso", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP, { antes: `
+    window.__burbuja = { llamadas: [], permiso: false, activa: true, pidio: 0 };
+    window.AndroidBurbuja = {
+      setEstado: (c, j) => window.__burbuja.llamadas.push(c + "|" + j),
+      tienePermiso: () => window.__burbuja.permiso, activada: () => window.__burbuja.activa,
+      setActivada: (v) => { window.__burbuja.activa = v; }, pedirPermiso: () => { window.__burbuja.pidio++; } };` });
+  await page.clock.runFor(3000);
+  const r = await page.evaluate(() => {
+    const sinPermiso = document.getElementById("btnBurbujaToggle").textContent;
+    toggleBurbuja();
+    const pidio = window.__burbuja.pidio;
+    window.__burbuja.permiso = true; pintarAjusteBurbuja();
+    const conPermiso = document.getElementById("btnBurbujaToggle").textContent;
+    toggleBurbuja();
+    return { sinPermiso, pidio, conPermiso, tras: document.getElementById("btnBurbujaToggle").textContent, activa: window.__burbuja.activa, llamadas: window.__burbuja.llamadas };
+  });
+  assert.equal(r.sinPermiso, "Dar permiso"); assert.equal(r.pidio, 1);
+  assert.equal(r.conPermiso, "ON"); assert.equal(r.tras, "OFF"); assert.equal(r.activa, false);
+  assert.ok(r.llamadas.length >= 1 && /^#[0-9a-f]{6}\|(true|false)$/.test(r.llamadas[0]), JSON.stringify(r.llamadas));
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
 test("el código que se ejecuta al cargar no usa nada de archivos que cargan después", async () => {
   const acorn = await import("acorn"); const walk = await import("acorn-walk");
   const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");

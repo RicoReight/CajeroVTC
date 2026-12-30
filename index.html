@@ -213,6 +213,10 @@
       <button type="button" class="it" onclick="abrirMemoriaApp()"><span class="ic"><i data-ico="hard-drive"></i></span><div>Memoria de la app</div><i class="ar" data-ico="chevron-right"></i></button>
       <button type="button" class="it" onclick="abrirDiasNoTrabajadosPantalla()"><span class="ic"><i data-ico="calendar-x"></i></span><div>Días no trabajados</div><i class="ar" data-ico="chevron-right"></i></button>
       <div class="it" role="group">
+        <span class="ic"><i data-ico="smartphone"></i></span><div>Globito al minimizar<small id="burbujaSub">Sale al minimizar durante la jornada</small></div>
+        <button type="button" id="btnBurbujaToggle" class="pildora" onclick="toggleBurbuja()">—</button>
+      </div>
+      <div class="it" role="group">
         <span class="ic"><i data-ico="bug"></i></span><div>Modo debug<small>Consola en pantalla</small></div>
         <button type="button" id="btnDebugToggle" class="pildora" onclick="toggleModoDebug()">OFF</button>
       </div>
@@ -435,6 +439,7 @@
 <script src="js/sistema/backup.js"></script>
 <script src="js/sistema.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/burbuja.js"></script>
 <script src="js/navegacion.js"></script>
 <script>
   document.addEventListener('gesturestart', function(e){ e.preventDefault(); });

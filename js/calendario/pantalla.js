@@ -130,7 +130,7 @@ function renderDiasTrabajo(){
       <div class="cal-sem">${["L","M","X","J","V","S","D"].map(d => `<span>${d}</span>`).join("")}</div>
       <div class="cal-g">${renderCalendarioMes()}</div>
       <div class="cal-ley">
-        ${ley("#38bdf8","Acumulado")}${ley("#fbbf24","Por caducar")}${ley("#ef4444","Caducado")}${ley("#ec4899","Solicitado")}${ley("#4ade80","Aprobado")}${ley("#94a3b8","Completado")}${ley("#22d3ee","Vacaciones")}${ley("#a78bfa","Personal")}${ley("#fb923c","Empresa")}
+        ${ley("#38bdf8","Acumulado")}${ley("#fbbf24","Por caducar")}${ley("#ef4444","Caducado")}${ley("#ec4899","Solicitado")}${ley("#4ade80","Aprobado")}${ley("#94a3b8","Completado")}${ley("#22d3ee","Vacaciones")}${ley("#a78bfa","Personal")}${ley("#fb923c","Empresa")}${ley("#ff5c5c","Rechazado")}
       </div>
     </div>
   `;
@@ -280,6 +280,7 @@ function renderCalendarioMes(){
     return !!(dp && dp.tipo === "vacacion");
   };
 
+  const rechazadosMes = (typeof diasRechazados === "function") ? diasRechazados() : {};
   for(let d = 1; d <= totalDias; d++){
     const fechaStr = `${diasAnioVista}-${String(diasMesVista+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
     
@@ -305,7 +306,11 @@ function renderCalendarioMes(){
     const esHoy = (hoy.getFullYear() === diasAnioVista && hoy.getMonth() === diasMesVista && hoy.getDate() === d);
 
     const esDiaLibre = esDiaNoTrabajado(fechaStr); // Lunes / domingo (días que no trabajas)
+    // Día de disfrute que te rechazaron: se marca para no volver a pedirlo
+    const rechazado = !colorEstado && rechazadosMes[fechaStr];
+    if(rechazado) etiqueta = "RECH";
     let clase = "cd";
+    if (rechazado) clase += " rech";
     if (colorEstado) clase += " marca"; else if (esDiaLibre) clase += " libre";
     if (esHoy) clase += " hoy";
     if (diaPersonal && diaPersonal.tipo === "empresa") clase += " tachado";

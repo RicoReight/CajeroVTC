@@ -51,7 +51,7 @@ function uiVentana(id, html, opciones) {
   let v = null, c = null, y0 = 0, t0 = 0, dy = 0, arrastrando = false;
   const fin = () => { v = c = null; dy = 0; arrastrando = false; };
   document.addEventListener("touchstart", (e) => {
-    const cont = e.target.closest && e.target.closest(".ventana:not(.centro):not([data-fija]) > .ventana-c");
+    const cont = e.target.closest && e.target.closest(".ventana:not(.centro) > .ventana-c");
     if (!cont || e.touches.length !== 1) return;
     // No arrastrar desde campos de texto, sliders o listas que se desplazan en horizontal
     if (e.target.closest("input, textarea, select, [data-sin-deslizar]")) return;
@@ -78,7 +78,14 @@ function uiVentana(id, html, opciones) {
     if (dy > 90 || (vel > 0.6 && dy > 30)) {
       cv.style.transform = "translateY(100%)";
       vv.style.transition = "background .18s"; vv.style.background = "rgba(0,0,0,0)";
-      setTimeout(() => { if (vv.isConnected) { vv.click(); if (vv.isConnected) vv.remove(); } }, 170);
+      // Se cierra igual que tocando fuera (así cada ventana hace su limpieza).
+      // Si tocar fuera no la cierra (ventana fija), vuelve a su sitio.
+      setTimeout(() => {
+        if (!vv.isConnected) return;
+        vv.click();
+        if (vv.isConnected && !vv.dataset.fija) vv.remove();
+        else if (vv.isConnected) { cv.style.transform = ""; vv.style.background = ""; vv.style.transition = ""; setTimeout(() => { cv.style.transition = ""; }, 200); }
+      }, 170);
     } else {
       cv.style.transform = ""; vv.style.background = "";
       setTimeout(() => { cv.style.transition = ""; }, 200);

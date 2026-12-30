@@ -675,11 +675,17 @@ test("ventanas de abajo: deslizar hacia abajo las cierra, un toque corto no, y l
     await deslizar(document.querySelector("#vFija h3"), 300, 500); await espera(300);
     out.fijaSigue = !!document.getElementById("vFija");
     uiCerrar("vFija");
+    // Fija pero que se cierra tocando fuera (como la de un festivo): deslizando también se cierra
+    const m = uiVentana("vFija2", "<h3>Fija2</h3>", { cerrarFuera: false });
+    m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+    await deslizar(document.querySelector("#vFija2 h3"), 300, 500); await espera(300);
+    out.fija2Cierra = !document.getElementById("vFija2");
     return out;
   });
   assert.ok(r.cortoSigue, "un movimiento pequeño no la cierra");
   assert.ok(r.largoCierra, "deslizar hacia abajo la cierra");
   assert.ok(r.fijaSigue, "las que no se cierran tocando fuera tampoco se cierran deslizando");
+  assert.ok(r.fija2Cierra, "las que se cierran tocando fuera con su propio aviso también se cierran deslizando");
   assert.deepEqual(errores, []);
   await ctx.close();
 });
@@ -698,6 +704,34 @@ test("cobrar: sin precio y con dinero recibido es propina y se guarda como tal",
   assert.match(r.lbl, /PROPINA/i); assert.match(r.val, /6,02/);
   assert.equal(r.tips, 602); assert.equal(r.caja, 602); assert.equal(r.ops, 0);
   assert.equal(r.op.precio, 0); assert.equal(r.op.propina, 602); assert.equal(r.op.cambio, 0); assert.equal(r.op.esViajeUber, false);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test("festivos: rechazado apunta el día, vuelve a sin solicitar y avisa si lo pides otra vez", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP, { fecha: "2026-12-30T10:00:00", datos: {
+    uberCambioDiasNoTrabajados: JSON.stringify([0, 1]),
+    uberCambioFestivos: JSON.stringify([{ fecha: "2026-12-25", nombre: "Navidad", trabajado: true, solicitado: true, aprobado: false, fechaSolicitud: "2026-12-28", fechaDisfrute: "2027-01-15", sacrificado: false }]) } });
+  const dialogos = [];
+  page.removeAllListeners("dialog");
+  page.on("dialog", d => { dialogos.push(d.message()); d.message().includes("Pedirlo igual") ? d.dismiss().catch(() => {}) : d.accept().catch(() => {}); });
+  const r = await page.evaluate(() => {
+    abrirModalFestivo("2026-12-25"); setFestivoRechazado();
+    const f = JSON.parse(JSON.stringify(festivos[0]));
+    const modal = document.getElementById("modalFestivo").innerText;
+    diasAnioVista = 2027; diasMesVista = 0; abrirDiasPantalla(); renderDiasTrabajo();
+    const celda = [...document.querySelectorAll(".cal-g .cd")].find(c => c.querySelector("b") && c.querySelector("b").textContent === "15");
+    // Volver a pedir el mismo día: avisa y, si dices que no, no se guarda
+    abrirModalFestivo("2026-12-25"); setFestivoSolicitado(true);
+    document.getElementById("fdFecha").value = "2027-01-15"; document.getElementById("fdGuardar").click();
+    return { f, modal, rech: celda.className, txt: celda.innerText, despues: festivos[0].solicitado };
+  });
+  assert.equal(r.f.solicitado, false); assert.equal(r.f.fechaDisfrute, null);
+  assert.deepEqual(r.f.rechazados.map(x => x.fecha), ["2027-01-15"]);
+  assert.match(r.modal, /Te rechazaron/);
+  assert.match(r.rech, /rech/); assert.match(r.txt, /RECH/);
+  assert.ok(dialogos.some(m => /ya te lo rechazaron/.test(m)));
+  assert.equal(r.despues, false);
   assert.deepEqual(errores, []);
   await ctx.close();
 });

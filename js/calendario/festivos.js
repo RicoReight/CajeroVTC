@@ -43,10 +43,12 @@ function abrirModalFestivo(fechaStr){
       </div>
       ${f.solicitado && !f.sacrificado ? `
         <div class="lbl" style="margin-bottom:8px">APROBACIÓN DE LA EMPRESA</div>
-        <div class="campos2" style="margin-bottom:14px">
+        <div class="campos2" style="margin-bottom:14px;grid-template-columns:1fr 1fr 1fr">
           ${op(f.aprobado, "#4ade80", "Aprobado", "setFestivoAprobado(true)", "circle-check")}
           ${op(!f.aprobado, "#ec4899", "Pendiente", "setFestivoAprobado(false)", "hourglass")}
+          ${op(false, "#ff5c5c", "Rechazado", "setFestivoRechazado()", "circle-x")}
         </div>` : ""}
+      ${(f.rechazados || []).length ? `<div class="alert r" style="margin-bottom:14px">${ico("circle-x")}<div>Te rechazaron: <b>${f.rechazados.map(r => formatearFechaBonita(r.fecha)).join(", ")}</b><br>No vuelvas a pedir ${f.rechazados.length === 1 ? "ese día" : "esos días"}.</div></div>` : ""}
       <div class="lbl" style="margin-bottom:8px">O SACRIFICADO POR LA EMPRESA</div>
       <button type="button" class="opc ancho${f.sacrificado ? " on" : ""}" style="--c:#fbbf24;margin-bottom:14px" onclick="setFestivoSacrificado(${!f.sacrificado})">${ico("flame")} ${f.sacrificado ? "Sacrificado · toca para quitar" : "Marcar como sacrificado"}</button>
       ${f.sacrificado ? `<div class="alert w">${ico("flame")}<div>Este festivo fue <b>sacrificado</b> por la empresa. No cuenta como pendiente ni bloquea el año.</div></div>` : ""}
@@ -126,6 +128,28 @@ function setFestivoSolicitado(v){
   }
 }
 
+/** La empresa rechazó el día pedido: se apunta ese día y el festivo vuelve a "sin solicitar" para pedir otro. */
+function setFestivoRechazado(){
+  if(!festivoModalFecha) return;
+  const f = festivos.find(x => x.fecha === festivoModalFecha);
+  if(!f || !f.solicitado) return;
+  const dia = f.fechaDisfrute;
+  if(!confirm("¿Te han rechazado " + (dia ? "el " + formatearFechaBonita(dia) : "la solicitud") + "?\n\nSe apunta como día rechazado y el festivo vuelve a sin solicitar, para que pidas otro día." + (dia ? "\nEn el calendario ese día saldrá marcado como rechazado." : ""))) return;
+  if(dia){ f.rechazados = (f.rechazados || []).filter(r => r.fecha !== dia); f.rechazados.push({ fecha: dia, el: fechaLocalStr() }); }
+  f.solicitado = false; f.aprobado = false; f.fechaSolicitud = null; f.fechaDisfrute = null;
+  saveFestivos();
+  mostrarToast(dia ? "Apuntado: te rechazaron el " + formatearFechaBonita(dia) : "Solicitud rechazada");
+  abrirModalFestivo(festivoModalFecha);
+  renderDiasTrabajo();
+}
+
+/** Días de disfrute que ya te rechazaron (de cualquier festivo). */
+function diasRechazados(){
+  const out = {};
+  festivos.forEach(f => (f.rechazados || []).forEach(r => { out[r.fecha] = f; }));
+  return out;
+}
+
 function setFestivoSacrificado(v){
   if(!festivoModalFecha) return;
   const f = festivos.find(x => x.fecha === festivoModalFecha);
@@ -164,6 +188,7 @@ function pedirFechaDisfrute(f, callback){
     <div class="sub">¿Qué día vas a disfrutar esta fiesta?<br>${f.nombre} · ${formatearFechaBonita(f.fecha)}</div>
     <label class="campo">Fecha de disfrute<input type="date" id="fdFecha" value="${sugerido}" min="${minStr}" max="${maxStr}"></label>
     <div class="alert i">${ico("calendar-days")}<div>Del <b>${formatearFechaBonita(minStr)}</b><br>al <b>${formatearFechaBonita(maxStr)}</b></div></div>
+    ${Object.keys(diasRechazados()).length ? `<div class="alert r">${ico("circle-x")}<div>Ya te rechazaron: <b>${Object.keys(diasRechazados()).sort().map(formatearFechaBonita).join(", ")}</b></div></div>` : ""}
     <div class="cta">
       <button type="button" class="btn" id="fdCancelar">Cancelar</button>
       <button type="button" class="btn p" id="fdGuardar">${ico("check")} Guardar</button>
@@ -176,6 +201,8 @@ function pedirFechaDisfrute(f, callback){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ alert("Selecciona una fecha válida"); return; }
     const fecha = new Date(v + "T00:00:00");
     if(fecha < minDate || fecha > maxDate){ alert("⚠️ Fecha fuera del plazo\n\nDebe estar entre el " + formatearFechaBonita(minStr) + " y el " + formatearFechaBonita(maxStr) + "."); return; }
+    const rech = diasRechazados()[v];
+    if(rech && !confirm("Ese día ya te lo rechazaron (" + rech.nombre + ").\n\n¿Pedirlo igual?")) return;
     cerrar(); callback(v);
   };
 }

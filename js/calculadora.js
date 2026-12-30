@@ -180,7 +180,19 @@ function calculate(){
   const changeGrid=document.getElementById("changeGrid");
   pendingTransaction=null;
 
-  if(price<=0||paid===0){ resultDiv.style.display="none"; pintarDevolver("DEVOLVER","—"); return; }
+  if(paid===0){ resultDiv.style.display="none"; pintarDevolver("DEVOLVER","—"); return; }
+
+  // Sin precio y con dinero recibido: es una propina (no hay viaje que cobrar ni cambio que dar)
+  if(price<=0){
+    const inc=new Array(denominations.length).fill(0);
+    received.forEach(c=>{ const i=denominations.findIndex(d=>d.c===c); if(i>=0) inc[i]++; });
+    pendingTransaction={incoming:inc,used:new Array(denominations.length).fill(0),tip:paid,tocaReserva:false,soloPropina:true};
+    pintarDevolver("PROPINA",moneyText(paid),"prop");
+    cabeceraCambio(changeTotal,"Sin precio · todo es propina","wr");
+    changeGrid.innerHTML="";
+    resultDiv.style.display="block";
+    return;
+  }
 
   const totalCharge = price + tipManual;
   if(paid < totalCharge){
@@ -324,7 +336,8 @@ function confirmTransaction(){
   for(let i=0;i<stock.length;i++) stock[i]+=pendingTransaction.incoming[i]-pendingTransaction.used[i];
   if(pendingTransaction.tip>0){ totalTips+=pendingTransaction.tip; saveTips(); }
   
-  statsOps.operations++;
+  // Una propina sin viaje no cuenta como operación (si no, bajaría la media de cambio que das por viaje)
+  if(!pendingTransaction.soloPropina) statsOps.operations++;
   for(let i=0;i<denominations.length;i++){
     statsOps.received[i]+=pendingTransaction.incoming[i]||0;
     statsOps.spent[i]+=pendingTransaction.used[i]||0;
@@ -340,7 +353,7 @@ function confirmTransaction(){
       propina, 
       cambio,
       estadoJornada: (typeof estadoApp !== 'undefined') ? estadoApp : "offline",
-      esViajeUber: (typeof estadoApp !== 'undefined' && estadoApp === 'ocupado'),
+      esViajeUber: !pendingTransaction.soloPropina && (typeof estadoApp !== 'undefined' && estadoApp === 'ocupado'),
       esManual: false
     });
 
@@ -363,7 +376,7 @@ function confirmTransaction(){
   document.getElementById("tip").value="";
   document.getElementById("changeResult").style.display="none";
   updateReceived();
-  mostrarToast("¡Operación guardada!");
+  mostrarToast(precio > 0 ? "¡Operación guardada!" : "Propina guardada: " + moneyText(propina));
   
   try { programarAvisosDeposito(); } catch(e){}
 }

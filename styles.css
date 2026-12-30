@@ -264,8 +264,11 @@ body.sin-nav .borde-estado{display:none}
 .cash-item.prop{opacity:.55}
 .badge{position:absolute;top:-9px;right:-11px;background:var(--money);color:#04140d;font-size:10.5px;font-weight:900;border-radius:9px;padding:0 5px;line-height:16px;border:2px solid var(--s2);z-index:1}
 .cash-item.prop .badge{background:var(--warn)}
-.change-grid .bill-graphic{width:56px;height:32px;font-size:13px}
-.change-grid .coin-graphic{width:36px!important;height:36px!important;font-size:10.5px!important}
+/* "Dale": grandes para verlas de un vistazo con el móvil en el soporte */
+.change-grid{gap:16px 14px}
+.change-grid .bill-graphic{width:92px;height:52px;font-size:19px}
+.change-grid .coin-graphic{width:62px!important;height:62px!important;font-size:16px!important}
+.change-grid .badge{font-size:14px;line-height:21px;padding:0 7px;border-radius:11px;top:-11px;right:-13px}
 body.sin-nav .cobrar-hoja,body:not(.en-cobrar) .cobrar-hoja{display:none}
 
 /* Billetes y monedas (los dibujos de siempre) */

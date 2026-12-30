@@ -684,6 +684,24 @@ test("ventanas de abajo: deslizar hacia abajo las cierra, un toque corto no, y l
   await ctx.close();
 });
 
+test("cobrar: sin precio y con dinero recibido es propina y se guarda como tal", async () => {
+  const { page, errores, ctx } = await abrirApp(URL_APP);
+  const r = await page.evaluate(() => {
+    const ops0 = statsOps.operations, tips0 = totalTips, caja0 = denominations.reduce((t,d,i) => t + d.c*stock[i], 0);
+    document.getElementById("price").value = "";
+    addMoney(200); addMoney(200); addMoney(200); addMoney(2);
+    const lbl = document.getElementById("cobrarDevLbl").textContent, val = document.getElementById("cobrarDev").textContent;
+    confirmTransaction();
+    const op = loadHistorialOps().slice(-1)[0];
+    return { lbl, val, ops: statsOps.operations - ops0, tips: totalTips - tips0, caja: denominations.reduce((t,d,i) => t + d.c*stock[i], 0) - caja0, op };
+  });
+  assert.match(r.lbl, /PROPINA/i); assert.match(r.val, /6,02/);
+  assert.equal(r.tips, 602); assert.equal(r.caja, 602); assert.equal(r.ops, 0);
+  assert.equal(r.op.precio, 0); assert.equal(r.op.propina, 602); assert.equal(r.op.cambio, 0); assert.equal(r.op.esViajeUber, false);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
 test("el código que se ejecuta al cargar no usa nada de archivos que cargan después", async () => {
   const acorn = await import("acorn"); const walk = await import("acorn-walk");
   const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");

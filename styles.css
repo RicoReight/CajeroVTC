@@ -33,6 +33,11 @@ i[data-ico]{display:inline-flex;font-style:normal}
 #splash.oculto{opacity:0;pointer-events:none}
 #splash .splash-icon{width:170px;height:170px;object-fit:contain;animation:splashPulse 1.8s ease-in-out infinite;filter:drop-shadow(0 10px 30px rgba(74,168,255,.35))}
 @keyframes splashPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+/* Pantalla de carga: el coche llega, para, recoge a la persona del pin y se va (animación SMIL dentro del SVG, 4,2 s en bucle) */
+#splash .splash-coche{width:min(300px,80vw);height:auto;overflow:hidden}
+.splash-coche .rc-haz{animation:spHaz 1.4s ease-in-out infinite}
+@keyframes spHaz{0%,100%{opacity:1}50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.splash-coche *{animation:none!important}}
 #splash .splash-nombre{font-size:24px;font-weight:900;letter-spacing:.5px;margin-top:4px}
 #splash .splash-barra{width:min(220px,60vw);height:6px;border-radius:6px;background:var(--s3);overflow:hidden}
 #splashBar{width:0;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--info),var(--money));transition:width .4s ease-in-out}

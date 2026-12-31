@@ -10,6 +10,7 @@
   try { if (localStorage.getItem("uberCambioDiseno") === "clasico") location.replace(new URL("clasica/index.html", location.href).href); } catch (e) {}
 </script>
 <link rel="stylesheet" href="styles.css">
+<link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <style>
   /* ==================== DISEÑO ESCRITORIO (PC / TABLET): calendario en columnas ==================== */
@@ -41,7 +42,69 @@
 
 <!-- ============ PANTALLA DE CARGA ============ -->
 <div id="splash">
-  <img src="icon-loading.png" alt="Gestor VTC" class="splash-icon" onerror="this.style.display='none'">
+  <svg class="splash-coche" role="img" aria-label="Gestor VTC" xmlns="http://www.w3.org/2000/svg" viewBox="0 26 108 50"><defs>
+  <linearGradient id="bgsp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2633"/><stop offset=".55" stop-color="#0c1218"/><stop offset="1" stop-color="#05080b"/></linearGradient>
+  <radialGradient id="luzsp" cx=".5" cy=".52" r=".5"><stop offset="0" stop-color="#2ee59d" stop-opacity=".22"/><stop offset="1" stop-color="#2ee59d" stop-opacity="0"/></radialGradient>
+  <linearGradient id="carsp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".42" stop-color="#eef2f5"/><stop offset=".72" stop-color="#c6d0d9"/><stop offset="1" stop-color="#8794a1"/></linearGradient>
+  <linearGradient id="crisp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#506478"/><stop offset=".5" stop-color="#1a2531"/><stop offset="1" stop-color="#0a1016"/></linearGradient>
+  <linearGradient id="hazsp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2ee59d" stop-opacity=".6"/><stop offset="1" stop-color="#2ee59d" stop-opacity="0"/></linearGradient>
+  <radialGradient id="somsp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <radialGradient id="suelosp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2ee59d" stop-opacity=".35"/><stop offset="1" stop-color="#2ee59d" stop-opacity="0"/></radialGradient>
+  <radialGradient id="llantasp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#d6dee5"/><stop offset="1" stop-color="#66737f"/></radialGradient>
+</defs>
+  <path d="M0 58.2 H 108" stroke="#1d2833" stroke-width="1.2"/>
+  
+  <g transform="translate(46 0)"><g>
+    <animateTransform attributeName="transform" type="translate" dur="4.2s" repeatCount="indefinite" keyTimes="0;.38;.52;.6;1" values="0 0;0 0;-9 0;-12 0;-12 0"/>
+    <animate attributeName="opacity" dur="4.2s" repeatCount="indefinite" keyTimes="0;.06;.52;.6;1" values="0;1;1;0;0"/>
+    <g><animateTransform attributeName="transform" type="translate" dur=".8s" repeatCount="indefinite" values="0 0;0 -1.6;0 0"/>
+      <path d="M50 30.5 a4.2 4.2 0 0 1 4.2 4.2 c0 3.1-4.2 7.3-4.2 7.3 s-4.2-4.2-4.2-7.3 a4.2 4.2 0 0 1 4.2-4.2z" fill="#2ee59d"/><circle cx="50" cy="34.7" r="1.6" fill="#07120d"/></g>
+    <circle cx="50" cy="45.6" r="2.6" fill="#e8edf2"/>
+    <path d="M46.6 57.5 v-6.4 c0-1.9 1.5-3.2 3.4-3.2 s3.4 1.3 3.4 3.2 v6.4 z" fill="#e8edf2"/>
+    <path d="M53.3 51.5 l2.2 3.4" stroke="#e8edf2" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="54.6" y="54.4" width="3" height="3.4" rx=".6" fill="#3aa0ff"/>
+  </g></g>
+  <ellipse cx="54" cy="70" rx="46" ry="3" fill="url(#suelosp)" opacity=".6"/>
+  <path d="M0 72.4 H 108" stroke="#2ee59d" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="5 8" opacity=".4"/>
+  <g>
+    <animateTransform attributeName="transform" type="translate" dur="4.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.36;.64;1" keySplines="0.2 0.7 0.35 1;0 0 1 1;0.6 0 0.9 0.4" values="-96 0;-4 0;-4 0;112 0"/>
+    <path class="rc-haz" d="M92.6 55.4 L 106 50.5 L 106 62.5 Z" fill="url(#hazsp)"/>
+    
+  <ellipse cx="58" cy="69.3" rx="36" ry="3.4" fill="url(#somsp)"/>
+  <!-- carrocería -->
+  <path d="M24.5 62.5 L23.4 57.2 Q23.2 53.4 26.6 52.7 L35.2 51.7 C38.2 51 41.2 47.1 44.6 44.7 Q47.1 43.2 50.6 43 L61 42.8 Q64.6 42.9 67.1 45 L74.6 50.6 L88.2 52.7 Q92.2 53.4 93.1 56.6 L93.5 60.4 Q93.5 62.5 91.4 62.5 Z" fill="url(#carsp)"/>
+  <!-- pasos de rueda -->
+  <path d="M28.6 62.5 a7.8 7.8 0 0 1 15.6 0 M71.4 62.5 a7.8 7.8 0 0 1 15.6 0" fill="#0b1015"/>
+  <!-- cristales -->
+  <path d="M38.6 50.8 C41 48.8 43.6 46.3 46 45.1 Q48 44.2 51 44.1 L60.6 44 Q63.6 44.1 65.7 45.8 L71.6 50.8 Z" fill="url(#crisp)" stroke="#a8b7c4" stroke-width=".5"/>
+  <path d="M56.2 44 V 50.8" stroke="#dfe6ec" stroke-width="1.5"/>
+  <path d="M48 47.6 l3.4-2.4" stroke="#fff" stroke-width=".9" opacity=".35" stroke-linecap="round"/>
+  <!-- brillo del techo y línea de hombro -->
+  <path d="M46.6 44.3 Q48.6 43.4 51 43.4 L60.8 43.3 Q63.8 43.4 65.9 45" stroke="#fff" stroke-width="1" fill="none"/>
+  <path d="M26.8 54.9 Q55 53.6 88 54.7" stroke="#fff" stroke-width=".85" fill="none" opacity=".7"/>
+  <path d="M30 59.6 Q58 58.9 86 59.6" stroke="#7d8a97" stroke-width=".6" fill="none" opacity=".75"/>
+  <!-- puertas, manetas y retrovisor -->
+  <path d="M44.4 51 c-.6 3 -.4 6 .4 8.4 M56.2 51 v8.6 M68.4 51 c.4 3 .2 6 -.4 8.6" stroke="#93a1ae" stroke-width=".55" fill="none"/>
+  <path d="M50.6 53.4 h3 M62.4 53.4 h3" stroke="#7f8e9c" stroke-width="1" stroke-linecap="round"/>
+  <path d="M70.6 50.4 l2.6.2 c.5 0 .8.5.5.9 l-.7.8 -2.7-.4 z" fill="#18222c"/>
+  <!-- faro (verde, alargado) y piloto (rojo) -->
+  <path d="M85.6 53.4 L91.4 54.3 Q92.4 54.8 92.3 55.8 L86.4 55.2 Z" fill="#2ee59d"/>
+  <path d="M23.6 53.9 L27.6 53.4 L27.8 55.3 L23.5 55.6 Z" fill="#ff4d5a"/>
+  <!-- calandra baja -->
+  <path d="M89 59.4 h3.6" stroke="#1a2430" stroke-width="1.3" stroke-linecap="round"/>
+  <g><animateTransform attributeName="transform" type="rotate" dur="4.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.36;.64;1" keySplines="0.2 0.7 0.35 1;0 0 1 1;0.6 0 0.9 0.4" values="0 36.4 62.5;900 36.4 62.5;900 36.4 62.5;1900 36.4 62.5"/>
+  <circle cx="36.4" cy="62.5" r="6.7" fill="#06080b"/>
+  <circle cx="36.4" cy="62.5" r="4.4" fill="url(#llantasp)"/>
+  <g stroke="#36414d" stroke-width=".95"><path d="M36.4 62.5 l0.00 -3.90"/><path d="M36.4 62.5 l3.71 -1.21"/><path d="M36.4 62.5 l2.29 3.16"/><path d="M36.4 62.5 l-2.29 3.16"/><path d="M36.4 62.5 l-3.71 -1.21"/></g>
+  <circle cx="36.4" cy="62.5" r="4.4" fill="none" stroke="#2ee59d" stroke-width="1.1"/>
+  <circle cx="36.4" cy="62.5" r="1.2" fill="#2ee59d"/></g><g><animateTransform attributeName="transform" type="rotate" dur="4.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.36;.64;1" keySplines="0.2 0.7 0.35 1;0 0 1 1;0.6 0 0.9 0.4" values="0 79.2 62.5;900 79.2 62.5;900 79.2 62.5;1900 79.2 62.5"/>
+  <circle cx="79.2" cy="62.5" r="6.7" fill="#06080b"/>
+  <circle cx="79.2" cy="62.5" r="4.4" fill="url(#llantasp)"/>
+  <g stroke="#36414d" stroke-width=".95"><path d="M79.2 62.5 l0.00 -3.90"/><path d="M79.2 62.5 l3.71 -1.21"/><path d="M79.2 62.5 l2.29 3.16"/><path d="M79.2 62.5 l-2.29 3.16"/><path d="M79.2 62.5 l-3.71 -1.21"/></g>
+  <circle cx="79.2" cy="62.5" r="4.4" fill="none" stroke="#2ee59d" stroke-width="1.1"/>
+  <circle cx="79.2" cy="62.5" r="1.2" fill="#2ee59d"/></g>
+  </g>
+</svg>
   <div class="splash-nombre">Gestor VTC</div>
   <div class="splash-barra"><div id="splashBar"></div></div>
   <div class="splash-sub">Cargando...</div>

@@ -55,7 +55,8 @@ async function init(){
   
   const updateSplash = (txt, pct) => { 
     if(splashText) splashText.textContent = sinEmoji(txt); 
-    if(splashBar) splashBar.style.width = pct + "%";
+    if(splashBar && pct !== undefined) splashBar.style.width = pct + "%";
+    if(pct !== undefined) { try { splashCoche.progreso(pct); } catch(e){} }
   };
 
   try {
@@ -131,15 +132,22 @@ async function init(){
       safeStorage.set("uberCambioUltimaVersionVista", String(APP_VERSION));
     } else updateSplash("¡Listo!");
   } catch(e) { updateSplash("¡Listo!"); }
-  // Damos un momento para que se lea el mensaje y no sea un parpadeo
-  setTimeout(() => {
+  // Barra al 100 %: el coche recoge al pasajero y se va. La pantalla se quita cuando
+  // se ha leído el mensaje y el coche ha salido (lo que tarde más).
+  if (splashBar) splashBar.style.width = "100%";
+  try { splashCoche.progreso(100); } catch(e){}
+  let pendientes = 2;
+  const ocultarSplash = () => {
+    if (--pendientes > 0) return;
     const s = document.getElementById("splash");
     if(s){ 
       s.classList.add("oculto"); 
       document.body.classList.remove("splash-active"); 
       setTimeout(()=>{ if(s.parentNode) s.parentNode.removeChild(s); },500); 
     }
-  }, msListo);
+  };
+  setTimeout(ocultarSplash, msListo);
+  try { splashCoche.salir(ocultarSplash); } catch(e){ ocultarSplash(); }
 }
 
 /* ==================== ARRANQUE ==================== */

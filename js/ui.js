@@ -112,3 +112,43 @@ function pintarIconos(raiz) {
   });
 }
 pintarIconos(document);
+
+
+/* Coche de la pantalla de carga al ritmo de la barra:
+   se va acercando según avanza la carga, frena, recoge al pasajero cuando llega al 100 % y se va.
+   La animación (SMIL, dentro del SVG) se para y se mueve a mano con setCurrentTime. */
+const splashCoche = (() => {
+  const VEL = 2.2;      // segundos de animación por segundo real (como mucho)
+  const PARADA = 2.6;   // en este punto el coche está parado y el pasajero ya ha subido
+  const TOTAL = 4.2;    // final: el coche ha salido por la derecha
+  let svg = null, t = 0, objetivo = 0, fin = null, ultimo = 0, raf = 0;
+  function el() {
+    if (!svg) {
+      const s = document.querySelector("#splash .splash-coche");
+      if (s && typeof s.pauseAnimations === "function") { s.pauseAnimations(); try { s.setCurrentTime(0); } catch (e) {} svg = s; }
+    }
+    return svg;
+  }
+  function paso(ts) {
+    const s = el(); if (!s || !s.isConnected) { raf = 0; return; }
+    const dt = ultimo ? Math.min(0.1, (ts - ultimo) / 1000) : 0; ultimo = ts;
+    if (t < objetivo) { t = Math.min(objetivo, t + dt * VEL); try { s.setCurrentTime(t); } catch (e) {} }
+    if (fin && t >= TOTAL - 0.01) { const f = fin; fin = null; f(); }
+    raf = requestAnimationFrame(paso);
+  }
+  function arrancar() { if (!raf) { ultimo = 0; raf = requestAnimationFrame(paso); } }
+  return {
+    progreso(pct) {
+      if (!el()) return;
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      objetivo = Math.max(objetivo, (p / 100) * PARADA);
+      arrancar();
+    },
+    salir(cb) {
+      if (!el()) { cb(); return; }
+      objetivo = TOTAL; fin = cb; arrancar();
+      // Por si el navegador no pinta (pantalla apagada…): no se queda nunca esperando
+      setTimeout(() => { if (fin) { const f = fin; fin = null; f(); } }, Math.ceil(((TOTAL - t) / VEL) * 1000) + 600);
+    }
+  };
+})();

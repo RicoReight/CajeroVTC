@@ -585,10 +585,18 @@ body.mapa-grande #navInferior{display:none}
 .pc-festivos-list{display:flex;flex-direction:column}
 .fe{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .fe:last-child{border-bottom:none}
-.fe>i{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+/* Ficha de fecha: día grande y mes, con una franja del color del estado */
+.fe-fecha{position:relative;flex-shrink:0;width:46px;height:50px;border-radius:12px;background:var(--s2);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.fe-fecha::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.fe-fecha b{font-size:19px;font-weight:900;line-height:1}
+.fe-fecha small{font-size:10px;font-weight:800;letter-spacing:.8px;color:var(--tx3);margin-top:3px}
+.fe-fecha.libre{background:rgba(34,211,238,.10);border-color:rgba(34,211,238,.45)}
+.fe-fecha.libre small{color:#22d3ee}
 .fe-t{flex:1;min-width:0}
-.fe-t b{display:block;font-size:13.5px}
-.fe-t small{display:block;font-size:12px;color:var(--tx2);margin-top:1px}
+.fe-t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fe-t small{display:block;font-size:12px;color:var(--tx2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fe-t .fe-libre{color:#22d3ee;font-weight:700}
 .fe-dis{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;margin-top:3px}
 .fe-dis .ico{width:13px;height:13px}
 .fe-e{text-align:right;flex-shrink:0}

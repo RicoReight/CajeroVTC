@@ -609,6 +609,12 @@ test("calendario: un año se borra solo cuando ya ha pasado febrero y no queda n
   const prueba = async (fecha, extra) => {
     const { page, ctx } = await abrirApp(URL_APP, { fecha, datos: { ...datos, ...(extra || {}) } });
     const r = await page.evaluate(() => { archivarAniosAntiguos(); return festivos.filter(f => f.fecha.startsWith("2026")).length; });
+    if (fecha === "2027-03-01T10:00:00" && !extra) {
+      await page.clock.runFor(1200);
+      const res = await page.evaluate(() => ({ lista: cargarResumenesAnios(), modal: (document.getElementById("modalResumenAnio") || {}).innerText || "" }));
+      assert.equal(res.lista[0].anio, 2026); assert.equal(res.lista[0].disfrutados, 1);
+      assert.match(res.modal, /Resumen de 2026/);
+    }
     await ctx.close(); return r;
   };
   assert.equal(await prueba("2027-02-20T10:00:00"), 2, "en febrero aún no se borra");
@@ -632,8 +638,8 @@ test("festivos: cada uno dice en qué día de la semana cayó y si era tu día l
     const modal = document.getElementById("modalFestivo").innerText;
     return { lista, modal, e1: estadoFestivo(festivos[0]), e2: estadoFestivo(festivos[1]) };
   });
-  assert.match(r.lista, /San Juan · miércoles · día de trabajo/);
-  assert.match(r.lista, /Hispanidad · lunes · tu día libre/);
+  assert.match(r.lista, /San Juan\s*Miércoles · día de trabajo/);
+  assert.match(r.lista, /Hispanidad\s*Lunes · tu día libre/i);
   assert.match(r.modal, /lunes, tu día libre/);
   assert.equal(r.e1, "caducado");
   assert.notEqual(r.e2, "caducado");
@@ -760,6 +766,35 @@ test("globito: la web le manda al APK el color del estado y gestiona el permiso"
   assert.equal(r.conPermiso, "ON"); assert.equal(r.tras, "OFF"); assert.equal(r.activa, false);
   assert.notEqual(r.filaJ, "none"); assert.equal(r.jor1, "ON"); assert.equal(r.jor2, "OFF"); assert.match(r.ultimaLlamada, /\|true$/);
   assert.ok(r.llamadas.length >= 1 && /^#[0-9a-f]{6}\|(true|false)$/.test(r.llamadas[0]), JSON.stringify(r.llamadas));
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test("festivo de hoy: no es acumulado hasta acabar la jornada; si el día pasa sin jornada, no trabajado", async () => {
+  const fest = (fecha, extra) => Object.assign({ fecha, nombre: "F", trabajado: true, solicitado: false, aprobado: false, fechaSolicitud: null, fechaDisfrute: null, sacrificado: false }, extra || {});
+  const { page, errores, ctx } = await abrirApp(URL_APP, { fecha: "2027-01-06T08:00:00", datos: {
+    uberCambioDiasNoTrabajados: JSON.stringify([0, 1]),
+    uberCambioHistorialJornadas: JSON.stringify([{ fecha: "2026-12-20", totalJornada: 30000 }, { fecha: "2027-01-05", totalJornada: 30000 }]),
+    uberCambioFestivos: JSON.stringify([fest("2027-01-01"), fest("2027-01-04"), fest("2027-01-06"), fest("2027-01-02", { confirmado: true }), fest("2026-12-25")]) } });
+  const r = await page.evaluate(() => {
+    const est = (d) => estadoFestivo(festivos.find(f => f.fecha === d));
+    revisarFestivosNoTrabajados();
+    const a = { hoy: est("2027-01-06"), lunes: est("2027-01-04"), sinJornada: est("2027-01-01"), auto: festivos.find(f => f.fecha === "2027-01-01").autoNoTrabajado, manual: est("2027-01-02"), viejo: est("2026-12-25") };
+    // termina la jornada de hoy: ya cuenta como acumulado
+    safeStorage.set("uberCambioHistorialJornadas", JSON.stringify([{ fecha: "2026-12-20" }, { fecha: "2027-01-05" }, { fecha: "2027-01-06", totalJornada: 30000 }]));
+    a.trasJornada = est("2027-01-06");
+    abrirModalFestivo("2027-01-01"); a.modal = document.getElementById("modalFestivo").innerText;
+    setFestivoTrabajado(true); a.trasManual = est("2027-01-01"); revisarFestivosNoTrabajados(); a.sigueManual = est("2027-01-01");
+    return a;
+  });
+  assert.equal(r.hoy, "hoy");
+  assert.notEqual(r.lunes, "libre", "un festivo en día libre no se toca");
+  assert.equal(r.sinJornada, "libre"); assert.equal(r.auto, true);
+  assert.notEqual(r.manual, "libre", "si lo marcaste a mano no se cambia");
+  assert.notEqual(r.viejo, "libre", "los de antes de 2027 no se tocan");
+  assert.equal(r.trasJornada, "acumulado");
+  assert.match(r.modal, /no hiciste jornada/);
+  assert.notEqual(r.trasManual, "libre"); assert.notEqual(r.sigueManual, "libre");
   assert.deepEqual(errores, []);
   await ctx.close();
 });

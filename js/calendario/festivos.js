@@ -35,6 +35,7 @@ function abrirModalFestivo(fechaStr){
       ${op(f.trabajado, "#4ade80", "Trabajado", "setFestivoTrabajado(true)", "briefcase")}
       ${op(!f.trabajado, "#94a3b8", "No trabajado", "setFestivoTrabajado(false)", "circle-dot")}
     </div>
+    ${f.autoNoTrabajado ? `<div class="alert i" style="margin:-4px 0 14px">${ico("info")}<div>Puesto como no trabajado porque ese día no hiciste jornada en la app. Si sí trabajaste, pulsa <b>Trabajado</b>.</div></div>` : ""}
     ${f.trabajado ? `
       <div class="lbl" style="margin-bottom:8px">¿LO HAS SOLICITADO?</div>
       <div class="campos2" style="margin-bottom:14px">
@@ -75,6 +76,7 @@ function setFestivoTrabajado(v){
   const f = festivos.find(x => x.fecha === festivoModalFecha);
   if(!f) return;
   f.trabajado = v;
+  f.confirmado = true; delete f.autoNoTrabajado;   // marcado a mano: la app ya no lo cambia sola
   if(!v){ f.solicitado = false; f.aprobado = false; f.fechaDisfrute = null; }
   saveFestivos();
   abrirModalFestivo(festivoModalFecha);

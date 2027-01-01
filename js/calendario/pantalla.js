@@ -53,6 +53,7 @@ function renderDiasTrabajo(){
   const cont = document.getElementById("diasContenido");
   if(!cont) return;
 
+  try { revisarFestivosNoTrabajados(); } catch(e){}
   const anioActual = new Date().getFullYear();
   const anioSiguiente = anioActual + 1;
   const hoyStr = fechaLocalStr();
@@ -204,6 +205,15 @@ function renderDiasTrabajo(){
     }
   }
 
+  // 6c. AÑOS CERRADOS (resúmenes)
+  {
+    const res = cargarResumenesAnios();
+    if(res.length && diasAnioVista === anioActual){
+      html += `<div class="card" style="margin-top:12px"><div class="lbl">${ico("archive")} AÑOS CERRADOS</div>
+        <div class="menu" style="margin-top:8px">${res.map(r => `<button type="button" class="it" onclick="verResumenAnio(${r.anio})"><span class="ic">${ico("calendar-check")}</span><div>${r.anio}<small>${r.trabajo ? r.trabajo.dias + " jornadas · " + r.trabajo.km.toLocaleString("es-ES") + " km · " : ""}${r.disfrutados} festivos disfrutados</small></div>${ico("chevron-right")}</button>`).join("")}</div></div>`;
+    }
+  }
+
   // 7. FESTIVOS
   html += `<div class="pc-festivos card"><div class="dc-cab"><span class="lbl">${ico("party-popper")} FESTIVOS ${diasAnioVista}</span></div>`;
   if(festivosAnio.length === 0){
@@ -219,6 +229,8 @@ function renderDiasTrabajo(){
       if(est === "porCaducar") txtDias = `<small class="wr">${dl} d</small>`;
       else if(est === "caducado") txtDias = `<small class="mal">caducado</small>`;
       else if(est === "acumulado") txtDias = `<small>${dl} d</small>`;
+      else if(est === "hoy") txtDias = `<small>sin trabajar aún</small>`;
+      else if(est === "hoyTrabajando") txtDias = `<small>en jornada</small>`;
       if(f.solicitado && f.fechaDisfrute && !f.sacrificado){
         const disfrutado = f.fechaDisfrute < hoyStr;
         const colorTxt = disfrutado ? 'var(--tx3)' : (f.aprobado ? '#4ade80' : '#ec4899');
@@ -227,8 +239,8 @@ function renderDiasTrabajo(){
       if(f.sacrificado) txtDisfrute = `<div class="fe-dis" style="color:#fde68a">${ico("flame")} Sacrificado</div>`;
       html += `
         <div class="fe" onclick="abrirModalFestivo('${f.fecha}')">
-          <i style="background:${col}"></i>
-          <div class="fe-t"><b>${formatearFechaBonita(f.fecha)}</b><small>${f.nombre} · ${etiquetaDiaFestivo(f.fecha)}</small>${txtDisfrute}</div>
+          ${fichaFechaFestivo(f.fecha, col)}
+          <div class="fe-t"><b>${f.nombre}</b><small>${etiquetaDiaCorta(f.fecha)}</small>${txtDisfrute}</div>
           <div class="fe-e"><span style="color:${col}">${estaEnVacaciones ? "VACACIONES" : nombreEstado(est)}</span>${txtDias}</div>
         </div>`;
     });
